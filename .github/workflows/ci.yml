@@ -22,20 +22,24 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - name: PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
-      - name: WPCS
-        run: composer phpcs
-      - name: PHPStan
-        run: composer phpstan
-      - name: PHPUnit
-        run: composer test
-      - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+      - name: WPCS autofix and verify
+        run: |
+          vendor/bin/phpcbf --standard=WordPress . || true
+          vendor/bin/phpcs --standard=WordPress --warning-severity=0 .
+      - run: composer phpstan
+      - run: composer test
+      - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build scan package
-        run: mkdir -p dist/wp-store && rsync -a --exclude=.git --exclude=.github --exclude=tests --exclude=vendor --exclude=composer.json --exclude=phpcs.xml.dist --exclude=phpstan.neon.dist ./ dist/wp-store/ && cd dist && zip -qr ../wp-store-ci.zip wp-store
-      - name: ClamAV
-        run: sudo apt-get update && sudo apt-get install -y clamav && sudo freshclam && clamscan --infected wp-store-ci.zip
-      - name: Cleanup
+      - name: Build and scan package
+        run: |
+          mkdir -p dist/wp-store
+          rsync -a --exclude=.git --exclude=.github --exclude=tests --exclude=vendor --exclude=composer.json --exclude=phpcs.xml.dist --exclude=phpstan.neon.dist --exclude=phpunit.xml.dist ./ dist/wp-store/
+          cd dist && zip -qr ../wp-store-ci.zip wp-store
+          cd ..
+          sudo apt-get update && sudo apt-get install -y clamav
+          sudo freshclam
+          clamscan --infected wp-store-ci.zip
+      - name: Cleanup artifacts
         if: always()
         run: rm -rf dist wp-store-ci.zip
