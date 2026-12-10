@@ -12,16 +12,16 @@ use PHPUnit\Framework\TestCase;
  */
 final class WP_Store_Sources_Test extends TestCase {
 	/**
-	 * Reset option state before each test.
+	 * Reset option and transient state before each test.
 	 *
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options'] = array();
+		$GLOBALS['wp_store_test_options']    = array();
+		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_github_response'] = null;
 	}
-
-	/**
-	 * Serve the last known-good repository list when GitHub is rate-limited.
+ repository list when GitHub is rate-limited.
 	 *
 	 * @return void
 	 */
