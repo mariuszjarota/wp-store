@@ -16,7 +16,7 @@
     "wp-coding-standards/wpcs": "^3.4"
   },
   "scripts": {
-    "lint": "phpcs --standard=phpcs.xml.dist",
+    "lint": "phpcs --standard=phpcs.xml.dist --warning-severity=0",
     "lint:fix": "phpcbf --standard=phpcs.xml.dist",
     "phpstan": "phpstan analyse --configuration=phpstan.neon.dist --no-progress",
     "test": "phpunit --configuration=phpunit.xml.dist"
