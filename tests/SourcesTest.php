@@ -40,6 +40,35 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Serve the normalized catalog from local cache without rebuilding it.
+	 *
+	 * @return void
+	 */
+	public function test_catalog_reads_cached_repositories_without_github_refresh() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$cached = array(
+			array(
+				'source_id'   => $source['id'],
+				'priority'    => 100,
+				'owner'       => 'ExampleOrg',
+				'repo'        => 'cached-plugin',
+				'full'        => 'ExampleOrg/cached-plugin',
+				'private'     => false,
+				'description' => 'Cached description',
+				'url'         => 'https://github.com/ExampleOrg/cached-plugin',
+				'type'        => 'plugin',
+				'version'     => '1.2.3',
+				'image'       => '',
+				'tags'        => array(),
+			),
+		);
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = $cached;
+
+		$this->assertSame( $cached, WP_Store_Sources::all_repos( 'plugin' ) );
+		$this->assertSame( array(), WP_Store_Sources::all_repos( 'theme' ) );
+	}
+
+	/**
 	 * Use an explicit manifest as the authoritative resource type.
 	 *
 	 * @return void
