@@ -99,9 +99,9 @@ final class WP_Store_Zip {
 				}
 			}
 			$seen_paths[ $path_key ] = $is_directory ? 'directory' : 'file';
-			$roots[ $segments[0] ]  = true;
-			$size                  = isset( $stat['size'] ) ? absint( $stat['size'] ) : 0;
-			$expanded_size        += $size;
+			$roots[ $segments[0] ]   = true;
+			$size                    = isset( $stat['size'] ) ? absint( $stat['size'] ) : 0;
+			$expanded_size          += $size;
 			if ( $expanded_size > self::MAX_EXPANDED_SIZE ) {
 				$error = new WP_Error( 'wp_store_zip_size', __( 'The expanded ZIP archive exceeds 100 MB.', 'wp-store' ) );
 				break;
@@ -186,7 +186,7 @@ final class WP_Store_Zip {
 					$error = new WP_Error( 'wp_store_zip_manifest_size', __( 'The package manifest is missing, unreadable or larger than 64 KB.', 'wp-store' ) );
 					break;
 				}
-				$decoded  = json_decode( $contents, true );
+				$decoded = json_decode( $contents, true );
 				if ( ! is_array( $decoded ) ) {
 					$error = new WP_Error( 'wp_store_zip_manifest', __( 'The package manifest is not valid JSON.', 'wp-store' ) );
 					break;

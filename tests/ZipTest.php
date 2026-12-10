@@ -89,5 +89,4 @@ final class WP_Store_Zip_Test extends TestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
 		unlink( $file );
 	}
-
 }
