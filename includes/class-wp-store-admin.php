@@ -33,7 +33,7 @@ final class WP_Store_Admin {
   * Handle guard.
   *
   * @param mixed $a Input value.
-  * @param mixed $cap='manage_options' Input value.
+  * @param mixed $cap Input value.
   * @return void
   */
  private static function guard($a,$cap='manage_options'){if(!current_user_can($cap))wp_die('Insufficient permissions');check_admin_referer($a);}
