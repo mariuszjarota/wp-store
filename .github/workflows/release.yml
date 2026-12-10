@@ -28,13 +28,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="$(sed -n 's/^ *\\* Version: *//p' wp-store.php | head -n 1)"
-          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]]; then
+          VERSION="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -n 1)"
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Invalid release version: $VERSION (expected MAJOR.MINOR.PATCH)" >&2
             exit 1
           fi
-          CONSTANT="$(sed -n "s/.*define( 'WP_STORE_VERSION', '\\([^']*\\)' ).*/\\1/p" wp-store.php | head -n 1)"
-          README_VERSION="$(sed -n 's/^<!-- WP_STORE_VERSION=\\([^ ]*\\) -->$/\\1/p' README.md | head -n 1)"
+          CONSTANT="$(sed -n "s/.*define( 'WP_STORE_VERSION', '\([^']*\)' ).*/\1/p" wp-store.php | head -n 1)"
+          README_VERSION="$(sed -n 's/^<!-- WP_STORE_VERSION=\([^ ]*\) -->$/\1/p' README.md | head -n 1)"
           test "$VERSION" = "$CONSTANT"
           test "$VERSION" = "$README_VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -54,7 +54,7 @@ jobs:
           if [ -n "$LATEST" ] && [ "$LATEST" = "$VERSION" ]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "Version $VERSION is already published."
-          elif [ -n "$LATEST" ] && [ "$(printf '%s\\n' "$LATEST" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+          elif [ -n "$LATEST" ] && [ "$(printf '%s\n' "$LATEST" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
             echo "Refusing to publish older version $VERSION over $LATEST." >&2
             exit 1
           else
@@ -100,11 +100,11 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           rm -rf dist "wp-store-$VERSION.zip"
           mkdir -p dist/wp-store
-          rsync -a ./ dist/wp-store/ \\
-            --exclude='.git' --exclude='.gitignore' --exclude='.github' \\
-            --exclude='AGENTS.md' --exclude='CONTRIBUTING.md' --exclude='docs' \\
-            --exclude='tests' --exclude='vendor' --exclude='dist' \\
-            --exclude='composer.json' --exclude='composer.lock' \\
+          rsync -a ./ dist/wp-store/ \
+            --exclude='.git' --exclude='.gitignore' --exclude='.github' \
+            --exclude='AGENTS.md' --exclude='CONTRIBUTING.md' --exclude='docs' \
+            --exclude='tests' --exclude='vendor' --exclude='dist' \
+            --exclude='composer.json' --exclude='composer.lock' \
             --exclude='phpcs.xml.dist' --exclude='phpstan.neon.dist' --exclude='phpunit.xml.dist'
           cd dist
           zip -qr "../wp-store-$VERSION.zip" wp-store
@@ -112,7 +112,7 @@ jobs:
           unzip -t "wp-store-$VERSION.zip"
           unzip -Z1 "wp-store-$VERSION.zip" | grep -Fx 'wp-store/wp-store.php'
           unzip -Z1 "wp-store-$VERSION.zip" | grep -Fx 'wp-store/assets/logo.svg'
-          if unzip -Z1 "wp-store-$VERSION.zip" | grep -Eq '(^|/)(tests|vendor|\\.github)/'; then
+          if unzip -Z1 "wp-store-$VERSION.zip" | grep -Eq '(^|/)(tests|vendor|\.github)/'; then
             echo 'Development files found in release ZIP.' >&2
             exit 1
           fi
@@ -143,8 +143,8 @@ jobs:
             exit 1
           fi
           gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
-          gh release create "$TAG" "wp-store-${{ steps.version.outputs.version }}.zip" \\
-            --title "WP-Store ${{ steps.version.outputs.version }}" \\
+          gh release create "$TAG" "wp-store-${{ steps.version.outputs.version }}.zip" \
+            --title "WP-Store ${{ steps.version.outputs.version }}" \
             --generate-notes
 
       - name: Upload validated package artifact
