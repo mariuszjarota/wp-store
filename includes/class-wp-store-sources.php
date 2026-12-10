@@ -352,7 +352,11 @@ final class WP_Store_Sources {
 		$stale     = get_transient( $stale_key );
 		$cached    = get_transient( $cache_key );
 		$repository_updated = isset( $repository['updated_at'] ) ? (string) $repository['updated_at'] : '';
-		if ( is_array( $cached ) && ( '' === $repository_updated || ( isset( $cached['repository_updated_at'] ) && $cached['repository_updated_at'] === $repository_updated ) ) ) {
+		$cache_is_current   = is_array( $cached ) && (
+			'' === $repository_updated ||
+			( isset( $cached['repository_updated_at'] ) && $cached['repository_updated_at'] === $repository_updated )
+		);
+		if ( $cache_is_current ) {
 			return $cached;
 		}
 
