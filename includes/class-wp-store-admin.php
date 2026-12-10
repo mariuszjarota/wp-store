@@ -21,6 +21,7 @@ final class WP_Store_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'wp_ajax_wp_store_install', array( __CLASS__, 'install_ajax' ) );
 		add_action( 'wp_ajax_wp_store_check_updates', array( __CLASS__, 'check_updates_ajax' ) );
+		add_action( 'wp_ajax_wp_store_sync_catalog', array( __CLASS__, 'sync_catalog_ajax' ) );
 
 		foreach ( array( 'add_source', 'set_token', 'install', 'settings', 'priorities', 'pin_source', 'activate', 'activate_theme', 'toggle_plugin', 'delete' ) as $action ) {
 			add_action( 'admin_post_wp_store_' . $action, array( __CLASS__, $action ) );
@@ -126,6 +127,10 @@ final class WP_Store_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( isset( $_GET['updated'] ) ) {
 			echo '<div class="notice notice-success"><p>' . esc_html__( 'Zapisano.', 'wp-store' ) . '</p></div>';
+		}
+
+		if ( in_array( $tab, array( 'plugins', 'themes' ), true ) && WP_Store_Sources::needs_initial_catalog_sync() ) {
+			echo '<div class="wp-store-sync-overlay" role="status" aria-live="polite" aria-busy="true"><div class="wp-store-sync-dialog"><span class="wp-store-sync-spinner" aria-hidden="true"></span><h2>' . esc_html__( 'Pobieranie danych z GitHub…', 'wp-store' ) . '</h2><p>' . esc_html__( 'Przygotowujemy katalog. To może chwilę potrwać.', 'wp-store' ) . '</p><p class="wp-store-sync-error" hidden></p><button type="button" class="button button-primary wp-store-sync-retry" hidden>' . esc_html__( 'Spróbuj ponownie', 'wp-store' ) . '</button></div></div>';
 		}
 
 		if ( 'sources' === $tab ) {
@@ -658,6 +663,26 @@ final class WP_Store_Admin {
 		}
 
 		self::go( 'theme' === $type ? 'themes' : 'plugins' );
+	}
+
+	/**
+	 * Build the initial GitHub catalog without blocking the WordPress page request.
+	 *
+	 * @return void
+	 */
+	public static function sync_catalog_ajax() {
+		check_ajax_referer( 'wp_store_ajax', 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do synchronizacji katalogu.', 'wp-store' ) ), 403 );
+		}
+		if ( ! WP_Store_Sources::needs_initial_catalog_sync() ) {
+			wp_send_json_success();
+		}
+		WP_Store_Sources::refresh_catalogs();
+		if ( WP_Store_Sources::needs_initial_catalog_sync() ) {
+			wp_send_json_error( array( 'message' => __( 'Nie udało się pobrać katalogu GitHub. Sprawdź połączenie i spróbuj ponownie.', 'wp-store' ) ), 502 );
+		}
+		wp_send_json_success();
 	}
 
 	/**
