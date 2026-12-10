@@ -29,23 +29,57 @@ final class WP_Store_Installer {
 	 * @param array         $hook_extra Upgrade metadata.
 	 * @return bool|WP_Error
 	 */
+	/**
+	 * Download and validate every mapped GitHub update package.
+	 *
+	 * @param bool|WP_Error $reply Existing pre-download result.
+	 * @param string        $package Package URL.
+	 * @param WP_Upgrader   $upgrader Upgrader instance.
+	 * @param array         $hook_extra Upgrade metadata.
+	 * @return bool|string|WP_Error
+	 */
 	public static function pre_download( $reply, $package, $upgrader, $hook_extra ) {
-		unset( $upgrader, $hook_extra );
+		unset( $upgrader );
 		if ( false !== $reply || ! is_string( $package ) || 0 !== strpos( $package, 'https://api.github.com/repos/' ) ) {
 			return $reply;
 		}
-		$path  = wp_parse_url( $package, PHP_URL_PATH );
-		$parts = explode( '/', trim( (string) $path, '/' ) );
+		$type    = isset( $hook_extra['type'] ) ? sanitize_key( $hook_extra['type'] ) : '';
+		$mapping = null;
+		if ( 'plugin' === $type && ! empty( $hook_extra['plugin'] ) ) {
+			$mapping = WP_Store_Manifest::by_file( $hook_extra['plugin'] );
+		} elseif ( 'theme' === $type && ! empty( $hook_extra['theme'] ) ) {
+			foreach ( WP_Store_Manifest::all() as $item ) {
+				if ( 'theme' === $item['type'] && $hook_extra['theme'] === $item['stylesheet'] ) {
+					$mapping = $item;
+					break;
+				}
+			}
+		}
+		if ( ! is_array( $mapping ) || $type !== $mapping['type'] ) {
+			return new WP_Error( 'wp_store_update_mapping', __( 'The GitHub update package has no matching ownership manifest.', 'wp-store' ) );
+		}
+		$parts = explode( '/', trim( (string) wp_parse_url( $package, PHP_URL_PATH ), '/' ) );
 		if ( count( $parts ) < 5 || 'repos' !== $parts[0] ) {
-			return new WP_Error( 'wp_store_private_package', __( 'Invalid private GitHub package URL.', 'wp-store' ) );
+			return new WP_Error( 'wp_store_update_url', __( 'Invalid GitHub update package URL.', 'wp-store' ) );
 		}
-		$owner = rawurldecode( $parts[1] );
-		$id    = 'github-' . strtolower( $owner );
-		$source = WP_Store_Sources::get( $id );
+		$repo = rawurldecode( $parts[1] ) . '/' . rawurldecode( $parts[2] );
+		if ( strtolower( $repo ) !== strtolower( $mapping['repo_full_name'] ) ) {
+			return new WP_Error( 'wp_store_update_repo', __( 'The update package repository does not match the installed resource manifest.', 'wp-store' ) );
+		}
+		$source = WP_Store_Sources::get( $mapping['source_id'] );
 		if ( ! $source ) {
-			return new WP_Error( 'wp_store_private_source', __( 'No configured GitHub source matches this package.', 'wp-store' ) );
+			return new WP_Error( 'wp_store_update_source', __( 'The GitHub update source is no longer configured.', 'wp-store' ) );
 		}
-		return WP_Store_GitHub::download( $package, $source );
+		$file = WP_Store_GitHub::download( $package, $source );
+		if ( is_wp_error( $file ) ) {
+			return $file;
+		}
+		$valid = WP_Store_Zip::validate( $file, $type );
+		if ( is_wp_error( $valid ) ) {
+			wp_delete_file( $file );
+			return $valid;
+		}
+		return $file;
 	}
 
 	/**
