@@ -1,0 +1,8 @@
+parameters:
+  level: 0
+  paths:
+    - wp-store.php
+    - includes
+  excludePaths:
+    analyse:
+      - vendor
