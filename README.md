@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.5.0 -->
+<!-- WP_STORE_VERSION=1.6.0 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -22,6 +22,8 @@
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
 
 ## Features
+
+- Fetch the initial GitHub catalog asynchronously with a centered loading state confined to the WP Store panel; reuse cached data on subsequent visits.
 
 - Integrates directly into **Plugins → Dodaj wtyczkę**; no separate top-level WP Store menu is added.
 - Keeps **Plugins → Zainstalowane wtyczki** and other plugins' submenu entries intact.

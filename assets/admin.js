@@ -17,6 +17,38 @@ document.addEventListener(
 			}
 		}
 
+		var syncOverlay = document.querySelector( '.wp-store-sync-overlay' );
+		if (syncOverlay) {
+			var syncError = syncOverlay.querySelector( '.wp-store-sync-error' );
+			var retryButton = syncOverlay.querySelector( '.wp-store-sync-retry' );
+			var syncCatalog = function () {
+				retryButton.hidden = true;
+				syncError.hidden = true;
+				syncOverlay.setAttribute( 'aria-busy', 'true' );
+				var payload = new FormData();
+				payload.set( 'action', 'wp_store_sync_catalog' );
+				payload.set( 'nonce', WPStoreAdmin.nonce );
+				fetch( WPStoreAdmin.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: payload } )
+				.then( function (response) {
+					return response.json().then( function (data) {
+						if ( ! response.ok || ! data.success) {
+							throw new Error( data && data.data && data.data.message ? data.data.message : 'Nie udało się pobrać katalogu.' );
+						}
+						return data;
+					} );
+				} )
+				.then( function () { window.location.reload(); } )
+				.catch( function (failure) {
+					syncOverlay.setAttribute( 'aria-busy', 'false' );
+					syncError.textContent = failure.message || 'Nie udało się pobrać katalogu.';
+					syncError.hidden = false;
+					retryButton.hidden = false;
+				} );
+			};
+			retryButton.addEventListener( 'click', syncCatalog );
+			syncCatalog();
+		}
+
 		document.querySelectorAll( '.wp-store form:not(.wp-store-install-form)' ).forEach(
 			function (form) {
 				form.addEventListener(

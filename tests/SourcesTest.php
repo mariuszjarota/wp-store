@@ -12,14 +12,15 @@ use PHPUnit\Framework\TestCase;
  */
 final class WP_Store_Sources_Test extends TestCase {
 	/**
-	 * Reset option state before each test.
+	 * Reset option and transient state before each test.
 	 *
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options'] = array();
+		$GLOBALS['wp_store_test_options']    = array();
+		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_github_response'] = null;
 	}
-
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
 	 *
@@ -66,6 +67,19 @@ final class WP_Store_Sources_Test extends TestCase {
 
 		$this->assertSame( $cached, WP_Store_Sources::all_repos( 'plugin' ) );
 		$this->assertSame( array(), WP_Store_Sources::all_repos( 'theme' ) );
+	}
+
+	/**
+	 * Request an initial sync only when an enabled source has no current or stale catalog.
+	 *
+	 * @return void
+	 */
+	public function test_initial_catalog_sync_is_required_only_without_cached_catalog() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$this->assertTrue( WP_Store_Sources::needs_initial_catalog_sync() );
+
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) . '_stale' ] = array();
+		$this->assertFalse( WP_Store_Sources::needs_initial_catalog_sync() );
 	}
 
 	/**
