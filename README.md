@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.1.2 -->
+<!-- WP_STORE_VERSION=1.2.0 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP-Store logo" width="220">
@@ -23,7 +23,10 @@ WP-Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 
 ## Features
 
-- Browse WordPress.org plugins/themes and GitHub repositories in the WordPress admin.
+- Browse WordPress.org plugins/themes and GitHub repositories in a WordPress-native App Store interface.
+- Display normalized icons/screenshots, author, version, ratings, install counts and tags for WordPress.org listings.
+- Set numeric source priorities; higher-priority GitHub sources win slug collisions before WordPress.org.
+- Pin an installed GitHub-managed plugin or theme to a specific matching source to control its update provider.
 - Install GitHub-hosted plugins and themes after ZIP structure and metadata validation.
 - Track the origin of installed resources to prevent unrelated packages taking over updates.
 - Receive GitHub Release updates through WordPress' native update flow.
