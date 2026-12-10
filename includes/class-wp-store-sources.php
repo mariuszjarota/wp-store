@@ -239,7 +239,7 @@ final class WP_Store_Sources {
 		}
 		set_transient( $cache_key, $repositories, 12 * HOUR_IN_SECONDS );
 		// Retain the last successful repository list for outages and API limits.
-		set_transient( $stale_key, $repositories, 30 * DAY_IN_SECONDS );
+		set_transient( $stale_key, $repositories, 30 * 24 * HOUR_IN_SECONDS );
 		return $repositories;
 	}
 
@@ -480,8 +480,8 @@ final class WP_Store_Sources {
 			'description' => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
 			'repository_updated_at' => $repository_updated,
 		);
-		set_transient( $cache_key, $metadata, 30 * DAY_IN_SECONDS );
-		set_transient( $stale_key, $metadata, 30 * DAY_IN_SECONDS );
+		set_transient( $cache_key, $metadata, 30 * 24 * HOUR_IN_SECONDS );
+		set_transient( $stale_key, $metadata, 30 * 24 * HOUR_IN_SECONDS );
 		return $metadata;
 	}
 
@@ -557,8 +557,8 @@ final class WP_Store_Sources {
 				continue;
 			}
 			$cache_key = 'wps_catalog_' . md5( $id );
-			set_transient( $cache_key, $catalog, 30 * DAY_IN_SECONDS );
-			set_transient( $cache_key . '_stale', $catalog, 30 * DAY_IN_SECONDS );
+			set_transient( $cache_key, $catalog, 30 * 24 * HOUR_IN_SECONDS );
+			set_transient( $cache_key . '_stale', $catalog, 30 * 24 * HOUR_IN_SECONDS );
 		}
 	}
 
@@ -587,8 +587,8 @@ final class WP_Store_Sources {
 				if ( is_wp_error( $catalog ) ) {
 					continue;
 				}
-				set_transient( $cache_key, $catalog, 30 * DAY_IN_SECONDS );
-				set_transient( $cache_key . '_stale', $catalog, 30 * DAY_IN_SECONDS );
+				set_transient( $cache_key, $catalog, 30 * 24 * HOUR_IN_SECONDS );
+				set_transient( $cache_key . '_stale', $catalog, 30 * 24 * HOUR_IN_SECONDS );
 			}
 			foreach ( $catalog as $repository ) {
 				// Priorities are administrator settings and may change independently of cached metadata.
