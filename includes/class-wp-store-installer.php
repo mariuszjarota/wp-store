@@ -22,15 +22,6 @@ final class WP_Store_Installer {
 	}
 
 	/**
-	 * Download private GitHub update packages using the stored source token.
-	 *
-	 * @param bool|WP_Error $reply Existing pre-download result.
-	 * @param string        $package Package URL.
-	 * @param WP_Upgrader   $upgrader Upgrader instance.
-	 * @param array         $hook_extra Upgrade metadata.
-	 * @return bool|WP_Error
-	 */
-	/**
 	 * Download and validate every mapped GitHub update package.
 	 *
 	 * @param bool|WP_Error $reply Existing pre-download result.
@@ -78,7 +69,7 @@ final class WP_Store_Installer {
 		if ( is_wp_error( $file ) ) {
 			return $file;
 		}
-		$valid = WP_Store_Zip::validate( $file, $type );
+		$valid = WP_Store_Zip::validate( $file, $type, $mapping['slug'] );
 		if ( is_wp_error( $valid ) ) {
 			wp_delete_file( $file );
 			return $valid;
@@ -124,7 +115,7 @@ final class WP_Store_Installer {
 		if ( is_wp_error( $temp_file ) ) {
 			return $temp_file;
 		}
-		$valid = WP_Store_Zip::validate( $temp_file, $type );
+		$valid = WP_Store_Zip::validate( $temp_file, $type, $slug );
 		if ( is_wp_error( $valid ) ) {
 			wp_delete_file( $temp_file );
 			return $valid;
