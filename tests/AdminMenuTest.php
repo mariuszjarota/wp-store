@@ -7,6 +7,8 @@
 
 use PHPUnit\Framework\TestCase;
 
+require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
+
 $GLOBALS['wp_store_test_admin_menu'] = array();
 
 /**
