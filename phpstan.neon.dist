@@ -1,8 +1,11 @@
 parameters:
-  level: 0
+  level: 1
   paths:
     - wp-store.php
     - includes
+  scanFiles:
+    - vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
   excludePaths:
     analyse:
       - vendor
+      - tests
