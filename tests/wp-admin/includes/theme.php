@@ -1,2 +1,6 @@
 <?php
-/** WordPress.org theme API test fixture. */
+/**
+ * WordPress.org API test include fixture.
+ *
+ * @package WP_Store
+ */
