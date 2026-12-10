@@ -692,7 +692,6 @@ final class WP_Store_Admin {
 		foreach ( WP_Store_Manifest::all() as $mapping ) {
 			if ( ! empty( $mapping['repo_full_name'] ) ) {
 				delete_transient( 'wps_release_' . md5( strtolower( $mapping['repo_full_name'] ) ) );
-				delete_transient( 'wps_release_' . md5( $mapping['repo_full_name'] ) );
 			}
 		}
 		delete_site_transient( 'update_plugins' );
