@@ -114,6 +114,43 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Find configured repositories matching installed plugin directory slugs without loading every repository's metadata.
+	 *
+	 * @param array $plugins Installed plugin headers.
+	 * @return array
+	 */
+	private static function matching_plugin_repositories( $plugins ) {
+		$slugs = array();
+		foreach ( $plugins as $plugin_file => $plugin_data ) {
+			unset( $plugin_data );
+			$directory = dirname( $plugin_file );
+			$slugs[]   = '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory );
+		}
+		$slugs        = array_unique( $slugs );
+		$repositories = array();
+		foreach ( WP_Store_Sources::ordered() as $source_id => $source ) {
+			if ( empty( $source['enabled'] ) ) {
+				continue;
+			}
+			$items = WP_Store_Sources::repos( $source_id );
+			if ( is_wp_error( $items ) ) {
+				continue;
+			}
+			foreach ( $items as $item ) {
+				if ( empty( $item['name'] ) || ! in_array( sanitize_title( $item['name'] ), $slugs, true ) ) {
+					continue;
+				}
+				$repositories[] = array(
+					'source_id' => $source_id,
+					'full'      => $source['owner'] . '/' . $item['name'],
+					'repo'      => $item['name'],
+				);
+			}
+		}
+		return $repositories;
+	}
+
+	/**
 	 * Create source mappings for installed plugins whose directory exactly matches a configured GitHub repository.
 	 *
 	 * This recovers plugins installed manually or through a local ZIP, which cannot
@@ -185,7 +222,7 @@ final class WP_Store_Updater {
 		if ( function_exists( 'get_plugins' ) ) {
 			$installed_plugins = get_plugins();
 			if ( is_array( $installed_plugins ) ) {
-				self::map_installed_plugins( $installed_plugins, WP_Store_Sources::all_repos( 'plugin' ) );
+				self::map_installed_plugins( $installed_plugins, self::matching_plugin_repositories( $installed_plugins ) );
 			}
 		}
 
