@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Tests ZIP package validation.
  */
-final class WPStoreZipTest extends TestCase {
+final class WP_Store_Zip_Test extends TestCase {
 	/**
 	 * Reject arbitrary non-ZIP files.
 	 *
