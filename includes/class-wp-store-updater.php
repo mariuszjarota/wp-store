@@ -69,8 +69,8 @@ final class WP_Store_Updater {
 			'package' => $package,
 			'url'     => isset( $release['html_url'] ) ? $release['html_url'] : '',
 		);
-		set_transient( $cache_key, $offer, 15 * MINUTE_IN_SECONDS );
-		set_transient( $cache_key . '_stale', $offer, 7 * DAY_IN_SECONDS );
+		set_transient( $cache_key, $offer, 15 * 60 );
+		set_transient( $cache_key . '_stale', $offer, 7 * 86400 );
 		return $offer;
 	}
 	/**
