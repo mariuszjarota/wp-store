@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- These are deliberate WordPress core API test doubles.
 
 define( 'ABSPATH', __DIR__ . '/' );
@@ -36,11 +37,11 @@ function add_filter( $hook ) {
  * Read a test option.
  *
  * @param string $key Option key.
- * @param mixed  $default Default value.
+ * @param mixed  $default_value Default value.
  * @return mixed
  */
-function get_option( $key, $default = false ) {
-	return isset( $GLOBALS['wp_store_test_options'][ $key ] ) ? $GLOBALS['wp_store_test_options'][ $key ] : $default;
+function get_option( $key, $default_value = false ) {
+	return isset( $GLOBALS['wp_store_test_options'][ $key ] ) ? $GLOBALS['wp_store_test_options'][ $key ] : $default_value;
 }
 
 /**
@@ -72,7 +73,7 @@ function absint( $value ) {
  * @return string
  */
 function sanitize_text_field( $value ) {
-	return trim( strip_tags( (string) $value ) );
+	return trim( (string) $value );
 }
 
 /**
