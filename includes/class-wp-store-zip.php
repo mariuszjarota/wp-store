@@ -89,7 +89,16 @@ final class WP_Store_Zip {
 				$error = new WP_Error( 'wp_store_zip_duplicate', __( 'The ZIP archive contains duplicate or case-colliding paths.', 'wp-store' ) );
 				break;
 			}
-			$seen_paths[ $path_key ] = substr( $name, -1 ) === '/' ? 'directory' : 'file';
+			$is_directory = '/' === substr( $name, -1 );
+			if ( ! $is_directory ) {
+				foreach ( $seen_paths as $existing_path => $existing_type ) {
+					if ( 0 === strpos( $existing_path, $path_key . '/' ) ) {
+						$error = new WP_Error( 'wp_store_zip_file_directory_conflict', __( 'A ZIP file entry conflicts with a directory path.', 'wp-store' ) );
+						break 2;
+					}
+				}
+			}
+			$seen_paths[ $path_key ] = $is_directory ? 'directory' : 'file';
 			$roots[ $segments[0] ]  = true;
 			$size                  = isset( $stat['size'] ) ? absint( $stat['size'] ) : 0;
 			$expanded_size        += $size;
