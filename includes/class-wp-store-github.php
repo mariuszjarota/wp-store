@@ -127,7 +127,7 @@ final class WP_Store_GitHub {
 				foreach ( $tags as $tag ) {
 					$name    = isset( $tag['name'] ) ? (string) $tag['name'] : '';
 					$version = ltrim( $name, 'vV' );
-					if ( ! preg_match( '/^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$/', $version ) ) {
+					if ( ! preg_match( '/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/', $version ) ) {
 						continue;
 					}
 					if ( '' === $latest || version_compare( $version, ltrim( $latest, 'vV' ), '>' ) ) {
