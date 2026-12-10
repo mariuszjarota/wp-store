@@ -28,12 +28,14 @@ final class WP_Store_Admin {
 	}
 
 	/**
-	 * Register the WP-Store menu.
+	 * Replace the native Add Plugins screen with the WP Store catalog.
+	 * Keep the Plugins parent and every other plugin submenu intact.
 	 *
 	 * @return void
 	 */
 	public static function menu() {
-		add_menu_page( 'WP-Store', 'WP-Store', 'manage_options', 'wp-store', array( __CLASS__, 'page' ), 'dashicons-admin-plugins', 58 );
+		remove_submenu_page( 'plugins.php', 'plugin-install.php' );
+		add_submenu_page( 'plugins.php', __( 'WP Store', 'wp-store' ), __( 'Dodaj wtyczkę', 'wp-store' ), 'manage_options', 'wp-store', array( __CLASS__, 'page' ) );
 	}
 
 	/**
@@ -43,7 +45,7 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function assets( $hook ) {
-		if ( 'toplevel_page_wp-store' !== $hook ) {
+		if ( 'plugins_page_wp-store' !== $hook ) {
 			return;
 		}
 		add_thickbox();
@@ -104,7 +106,7 @@ final class WP_Store_Admin {
 		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 
 		$logo_url = WP_STORE_URL . 'assets/logo.svg';
-		echo '<div class="wrap wp-store"><div class="wp-store-brand"><img src="' . esc_url( $logo_url ) . '" alt="' . esc_attr__( 'WP-Store', 'wp-store' ) . '" /><div><h1>WP-Store</h1><p>' . esc_html__( 'Katalog wtyczek i motywów WordPress', 'wp-store' ) . '</p></div></div><nav class="nav-tab-wrapper">';
+		echo '<div class="wrap wp-store"><div class="wp-store-brand"><img src="' . esc_url( $logo_url ) . '" alt="' . esc_attr__( 'WP Store', 'wp-store' ) . '" /><div><h1>WP Store</h1><p>' . esc_html__( 'Katalog wtyczek i motywów WordPress', 'wp-store' ) . '</p></div></div><nav class="nav-tab-wrapper">';
 
 		$tabs = array(
 			'plugins'   => __( 'Wtyczki', 'wp-store' ),
