@@ -288,6 +288,23 @@ final class WP_Store_Sources {
 		return $sources;
 	}
 
+
+	/**
+	 * Find the highest-priority repository matching a resource slug.
+	 *
+	 * @param string $slug WordPress plugin or theme slug.
+	 * @return array|null
+	 */
+	public static function preferred_repo( $slug ) {
+		$slug = sanitize_title( $slug );
+		foreach ( self::all_repos() as $repository ) {
+			if ( sanitize_title( $repository['repo'] ) === $slug ) {
+				return $repository;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Flatten repository results across configured sources.
 	 *
