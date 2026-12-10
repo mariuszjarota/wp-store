@@ -18,12 +18,11 @@ final class WP_Store_Admin {
 	 */
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 99 );
-		add_action( 'admin_menu', array( __CLASS__, 'hide_native_menus' ), 999 );
-		add_action( 'load-plugins.php', array( __CLASS__, 'redirect_plugins_screen' ) );
-		add_action( 'load-update-core.php', array( __CLASS__, 'redirect_updates_screen' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'wp_ajax_wp_store_install', array( __CLASS__, 'install_ajax' ) );
+		add_action( 'wp_ajax_wp_store_check_updates', array( __CLASS__, 'check_updates_ajax' ) );
 
-		foreach ( array( 'add_source', 'set_token', 'install', 'settings', 'priorities', 'pin_source', 'activate', 'activate_theme', 'delete' ) as $action ) {
+		foreach ( array( 'add_source', 'set_token', 'install', 'settings', 'priorities', 'pin_source', 'activate', 'activate_theme', 'toggle_plugin', 'delete' ) as $action ) {
 			add_action( 'admin_post_wp_store_' . $action, array( __CLASS__, $action ) );
 		}
 	}
@@ -35,48 +34,6 @@ final class WP_Store_Admin {
 	 */
 	public static function menu() {
 		add_menu_page( 'WP-Store', 'WP-Store', 'manage_options', 'wp-store', array( __CLASS__, 'page' ), 'dashicons-admin-plugins', 58 );
-	}
-
-	/**
-	 * Hide the native Plugins and Updates menu entries in favor of WP-Store.
-	 *
-	 * @return void
-	 */
-	public static function hide_native_menus() {
-		remove_menu_page( 'plugins.php' );
-		remove_submenu_page( 'index.php', 'update-core.php' );
-	}
-
-	/**
-	 * Redirect the native plugin management screen to WP-Store.
-	 *
-	 * @return void
-	 */
-	public static function redirect_plugins_screen() {
-		if ( current_user_can( 'manage_options' ) ) {
-			wp_safe_redirect( admin_url( 'admin.php?page=wp-store&tab=installed' ) );
-			exit;
-		}
-	}
-
-	/**
-	 * Redirect direct Updates access while allowing the WP-Store hand-off.
-	 *
-	 * @return void
-	 */
-	public static function redirect_updates_screen() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only hand-off flag.
-		if ( isset( $_GET['wp-store-native'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wp-store-native'] ) ) ) {
-			return;
-		}
-		$request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : 'GET';
-		if ( 'POST' === strtoupper( $request_method ) || isset( $_GET['action'] ) ) {
-			return;
-		}
-		if ( current_user_can( 'update_core' ) ) {
-			wp_safe_redirect( admin_url( 'admin.php?page=wp-store&tab=updates' ) );
-			exit;
-		}
 	}
 
 	/**
@@ -92,6 +49,21 @@ final class WP_Store_Admin {
 		add_thickbox();
 		wp_enqueue_style( 'wp-store', WP_STORE_URL . 'assets/admin.css', array( 'thickbox' ), WP_STORE_VERSION );
 		wp_enqueue_script( 'wp-store', WP_STORE_URL . 'assets/admin.js', array(), WP_STORE_VERSION, true );
+		wp_localize_script(
+			'wp-store',
+			'WPStoreAdmin',
+			array(
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'nonce'   => wp_create_nonce( 'wp_store_ajax' ),
+				'i18n'    => array(
+					'installing' => __( 'Instalowanie…', 'wp-store' ),
+					'installed'  => __( 'Zainstalowano', 'wp-store' ),
+					'failed'     => __( 'Nie udało się zainstalować dodatku.', 'wp-store' ),
+					'checking'   => __( 'Sprawdzanie aktualizacji…', 'wp-store' ),
+					'checked'    => __( 'Sprawdzanie zakończone.', 'wp-store' ),
+				)
+			)
+		);
 	}
 
 	/**
@@ -390,11 +362,12 @@ final class WP_Store_Admin {
 		} elseif ( $installed ) {
 			echo '<button type="button" class="button wp-store-card-action" disabled>' . esc_html__( 'Zainstalowano', 'wp-store' ) . '</button>';
 		} else {
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_install">';
+			echo '<form class="wp-store-install-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-resource-name="' . esc_attr( $name ) . '"><input type="hidden" name="action" value="wp_store_install">';
 			echo '<input type="hidden" name="source_id" value="' . esc_attr( $source ) . '"><input type="hidden" name="repo" value="' . esc_attr( $repo ) . '">';
 			echo '<input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="slug" value="' . esc_attr( $slug ) . '">';
 			wp_nonce_field( 'wp_store_install' );
 			submit_button( __( 'Zainstaluj', 'wp-store' ), 'primary', 'submit', false );
+			echo '<div class="wp-store-install-progress" hidden aria-live="polite"><div class="wp-store-progress-track"><span></span></div><p>' . esc_html__( 'Przygotowywanie bezpiecznego pakietu…', 'wp-store' ) . '</p></div><p class="wp-store-install-error" role="alert" hidden></p>';
 			echo '</form>';
 		}
 		echo '</article>';
@@ -429,13 +402,10 @@ final class WP_Store_Admin {
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
 			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'plugin', $file ) . '</td><td>';
 
-			if ( ! is_plugin_active( $file ) ) {
-				echo '<form class="inline" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-				echo '<input type="hidden" name="action" value="wp_store_activate">';
-				echo '<input type="hidden" name="plugin" value="' . esc_attr( $file ) . '">';
-				wp_nonce_field( 'wp_store_activate' );
-				submit_button( __( 'Aktywuj', 'wp-store' ), 'secondary', 'submit', false );
-				echo '</form> ';
+			if ( current_user_can( 'activate_plugins' ) ) {
+				echo '<form class="wp-store-plugin-toggle-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_toggle_plugin"><input type="hidden" name="plugin" value="' . esc_attr( $file ) . '">';
+				wp_nonce_field( 'wp_store_toggle_plugin' );
+				echo '<label class="wp-store-inline-toggle"><span>' . esc_html( is_plugin_active( $file ) ? __( 'Aktywna', 'wp-store' ) : __( 'Nieaktywna', 'wp-store' ) ) . '</span><input type="checkbox" ' . checked( is_plugin_active( $file ), true, false ) . ' onchange="this.form.submit()"><span class="wp-store-switch" aria-hidden="true"></span></label></form> ';
 			}
 
 			if ( current_user_can( 'delete_plugins' ) ) {
@@ -563,7 +533,7 @@ final class WP_Store_Admin {
 		$plugin_count = isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0;
 		$theme_count  = isset( $counts['counts']['themes'] ) ? absint( $counts['counts']['themes'] ) : 0;
 
-		echo '<h2>' . esc_html__( 'Aktualizacje', 'wp-store' ) . '</h2>';
+		echo '<div class="wp-store-updates-heading"><div><h2>' . esc_html__( 'Aktualizacje', 'wp-store' ) . '</h2><p>' . esc_html__( 'Zarządzaj aktualizacjami dodatków i WordPress Core z jednego miejsca.', 'wp-store' ) . '</p></div><button type="button" class="button button-primary wp-store-check-updates">' . esc_html__( 'Sprawdź aktualizacje', 'wp-store' ) . '</button></div><div class="wp-store-update-status" aria-live="polite"></div>';
 		echo '<table class="widefat striped"><tbody>';
 		echo '<tr><th>WordPress Core</th><td>' . esc_html( (string) $core_count ) . '</td><td><a class="button" href="' . esc_url( admin_url( 'update-core.php?wp-store-native=1' ) ) . '">' . esc_html__( 'Sprawdź / zainstaluj', 'wp-store' ) . '</a></td></tr>';
 		echo '<tr><th>' . esc_html__( 'Wtyczki', 'wp-store' ) . '</th><td>' . esc_html( (string) $plugin_count ) . '</td><td><a class="button" href="' . esc_url( admin_url( 'update-core.php' ) ) . '">' . esc_html__( 'Zarządzaj', 'wp-store' ) . '</a></td></tr>';
@@ -585,19 +555,35 @@ final class WP_Store_Admin {
 			)
 		);
 
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<section class="wp-store-settings-intro"><h2>' . esc_html__( 'Preferencje sklepu', 'wp-store' ) . '</h2><p>' . esc_html__( 'Zarządzaj źródłami katalogu i zachowaniem automatycznych aktualizacji.', 'wp-store' ) . '</p></section>';
+		echo '<form class="wp-store-settings-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="wp_store_settings">';
 		wp_nonce_field( 'wp_store_settings' );
 
-		echo '<p><label><input type="checkbox" name="wporg" ' . checked( ! empty( $settings['wporg'] ), true, false ) . '> ' . esc_html__( 'Pokaż katalog WordPress.org', 'wp-store' ) . '</label></p>';
+		echo '<section class="wp-store-setting-group"><div><h3>' . esc_html__( 'Źródła katalogu', 'wp-store' ) . '</h3><p>' . esc_html__( 'Wybierz, z których katalogów pobierać dostępne dodatki.', 'wp-store' ) . '</p></div>';
+		self::toggle_field( 'wporg', __( 'Katalog WordPress.org', 'wp-store' ), __( 'Pokazuj oficjalne wtyczki i motywy w wynikach wyszukiwania.', 'wp-store' ), ! empty( $settings['wporg'] ) );
+		echo '</section>';
 
-		echo '<hr><h3>' . esc_html__( 'Automatyczne aktualizacje WordPress Core', 'wp-store' ) . '</h3>';
-		echo '<p><label><input type="checkbox" name="core_auto_updates" ' . checked( ! empty( $settings['core_auto_updates'] ), true, false ) . '> ' . esc_html__( 'Włącz automatyczne aktualizacje Core', 'wp-store' ) . '</label></p>';
-		echo '<p><label><input type="checkbox" name="core_major_auto_updates" ' . checked( ! empty( $settings['core_major_auto_updates'] ), true, false ) . '> ' . esc_html__( 'Włącz automatyczne aktualizacje głównych wersji', 'wp-store' ) . '</label></p>';
-		echo '<p><label><input type="checkbox" name="core_dev_auto_updates" ' . checked( ! empty( $settings['core_dev_auto_updates'] ), true, false ) . '> ' . esc_html__( 'Włącz automatyczne aktualizacje wersji developerskich', 'wp-store' ) . '</label></p>';
-
-		submit_button( __( 'Zapisz', 'wp-store' ) );
+		echo '<section class="wp-store-setting-group"><div><h3>' . esc_html__( 'Automatyczne aktualizacje WordPress', 'wp-store' ) . '</h3><p>' . esc_html__( 'Te ustawienia dotyczą wyłącznie WordPress Core. Wtyczki i motywy zachowują własne ustawienia aktualizacji.', 'wp-store' ) . '</p></div>';
+		self::toggle_field( 'core_auto_updates', __( 'Automatyczne aktualizacje Core', 'wp-store' ), __( 'Pozwól WordPressowi automatycznie instalować aktualizacje Core.', 'wp-store' ), ! empty( $settings['core_auto_updates'] ) );
+		self::toggle_field( 'core_major_auto_updates', __( 'Główne wersje WordPress', 'wp-store' ), __( 'Zezwalaj również na automatyczne aktualizacje głównych wydań.', 'wp-store' ), ! empty( $settings['core_major_auto_updates'] ) );
+		self::toggle_field( 'core_dev_auto_updates', __( 'Wersje developerskie', 'wp-store' ), __( 'Zezwalaj na automatyczne aktualizacje wersji rozwojowych.', 'wp-store' ), ! empty( $settings['core_dev_auto_updates'] ) );
+		echo '</section>';
+		submit_button( __( 'Zapisz ustawienia', 'wp-store' ), 'primary wp-store-save-settings' );
 		echo '</form>';
+	}
+
+	/**
+	 * Render an accessible switch control.
+	 *
+	 * @param string $name Setting key.
+	 * @param string $label Visible label.
+	 * @param string $description Supporting description.
+	 * @param bool   $enabled Current value.
+	 * @return void
+	 */
+	private static function toggle_field( $name, $label, $description, $enabled ) {
+		echo '<label class="wp-store-setting-row"><span class="wp-store-setting-copy"><strong>' . esc_html( $label ) . '</strong><small>' . esc_html( $description ) . '</small></span><input class="wp-store-switch-input" type="checkbox" name="' . esc_attr( $name ) . '" value="1" ' . checked( $enabled, true, false ) . '><span class="wp-store-switch" aria-hidden="true"></span></label>';
 	}
 
 	/**
@@ -669,6 +655,82 @@ final class WP_Store_Admin {
 		}
 
 		self::go( 'theme' === $type ? 'themes' : 'plugins' );
+	}
+
+	/**
+	 * Install a GitHub package through the asynchronous store interface.
+	 *
+	 * @return void
+	 */
+	public static function install_ajax() {
+		check_ajax_referer( 'wp_store_install', '_wpnonce' );
+		$type      = sanitize_key( wp_unslash( $_POST['type'] ?? '' ) );
+		$source_id = sanitize_key( wp_unslash( $_POST['source_id'] ?? '' ) );
+		$repo      = sanitize_text_field( wp_unslash( $_POST['repo'] ?? '' ) );
+		$slug      = sanitize_title( wp_unslash( $_POST['slug'] ?? '' ) );
+		$capability = 'plugin' === $type ? 'install_plugins' : 'install_themes';
+		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || ! current_user_can( $capability ) ) {
+			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do instalacji tego dodatku.', 'wp-store' ) ), 403 );
+		}
+		$result = WP_Store_Installer::install( $source_id, $repo, $type, $slug );
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+		}
+		wp_send_json_success( array( 'message' => __( 'Dodatek został poprawnie zainstalowany.', 'wp-store' ) ) );
+	}
+
+	/**
+	 * Force a fresh check of WordPress.org and mapped GitHub releases.
+	 *
+	 * @return void
+	 */
+	public static function check_updates_ajax() {
+		check_ajax_referer( 'wp_store_ajax', 'nonce' );
+		if ( ! current_user_can( 'update_plugins' ) || ! current_user_can( 'update_themes' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
+		}
+		foreach ( WP_Store_Manifest::all() as $mapping ) {
+			if ( ! empty( $mapping['repo_full_name'] ) ) {
+				delete_transient( 'wps_release_' . md5( strtolower( $mapping['repo_full_name'] ) ) );
+				delete_transient( 'wps_release_' . md5( $mapping['repo_full_name'] ) );
+			}
+		}
+		delete_site_transient( 'update_plugins' );
+		delete_site_transient( 'update_themes' );
+		wp_update_plugins();
+		wp_update_themes();
+		$counts = wp_get_update_data();
+		wp_send_json_success(
+			array(
+				'plugins' => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
+				'themes'  => isset( $counts['counts']['themes'] ) ? absint( $counts['counts']['themes'] ) : 0,
+				'message' => __( 'Sprawdzanie aktualizacji zakończone.', 'wp-store' ),
+			)
+		);
+	}
+
+	/**
+	 * Toggle an installed plugin's activation state.
+	 *
+	 * @return void
+	 */
+	public static function toggle_plugin() {
+		self::guard( 'activate_plugins' );
+		check_admin_referer( 'wp_store_toggle_plugin' );
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		$plugin_file = sanitize_text_field( wp_unslash( $_POST['plugin'] ?? '' ) );
+		if ( 0 !== validate_file( $plugin_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $plugin_file ) ) {
+			wp_die( esc_html__( 'Nieprawidłowy plik wtyczki.', 'wp-store' ) );
+		}
+		if ( is_plugin_active( $plugin_file ) ) {
+			deactivate_plugins( $plugin_file );
+		} else {
+			$result = activate_plugin( $plugin_file );
+			if ( is_wp_error( $result ) ) {
+				wp_die( esc_html( $result->get_error_message() ) );
+			}
+		}
+		self::go( 'installed' );
 	}
 
 	/**
