@@ -21,6 +21,25 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Serve the last known-good repository list when GitHub is rate-limited.
+	 *
+	 * @return void
+	 */
+	public function test_repository_list_uses_stale_cache_when_api_fails() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$cached = array(
+			array(
+				'name'     => 'sample-plugin',
+				'html_url' => 'https://github.com/ExampleOrg/sample-plugin',
+			),
+		);
+		$GLOBALS['wp_store_test_transients'][ 'wps_repos_' . md5( $source['id'] ) . '_stale' ] = $cached;
+		$GLOBALS['wp_store_test_github_response'] = new WP_Error( 'wp_store_github_rate_limit', 'rate limited' );
+
+		$this->assertSame( $cached, WP_Store_Sources::repos( $source['id'], true ) );
+	}
+
+	/**
 	 * Use an explicit manifest as the authoritative resource type.
 	 *
 	 * @return void
