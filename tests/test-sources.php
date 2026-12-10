@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 use PHPUnit\Framework\TestCase;
 
 /**
