@@ -37,6 +37,7 @@ final class WP_Store_Zip_Test extends TestCase {
 		$zip->addFromString( '../evil.php', '<?php echo 1;' );
 		$zip->close();
 		$this->assertInstanceOf( WP_Error::class, WP_Store_Zip::validate( $file ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
 		unlink( $file );
 	}
 
@@ -54,4 +55,38 @@ final class WP_Store_Zip_Test extends TestCase {
 		$this->assertSame( 'sample-plugin', WP_Store_Zip::validate( $file, 'plugin' ) );
 		unlink( $file );
 	}
+	/**
+	 * Reject symbolic links in an otherwise valid plugin archive.
+	 *
+	 * @return void
+	 */
+	public function test_rejects_symbolic_links() {
+		$file = tempnam( sys_get_temp_dir(), 'wpstore' );
+		$zip  = new ZipArchive();
+		$zip->open( $file, ZipArchive::OVERWRITE );
+		$zip->addFromString( 'sample-plugin/sample-plugin.php', "<?php\n/*\nPlugin Name: Sample Plugin\n*/\n" );
+		$zip->addFromString( 'sample-plugin/link', 'target' );
+		$zip->setExternalAttributesName( 'sample-plugin/link', ZipArchive::OPSYS_UNIX, 0120777 << 16 );
+		$zip->close();
+		$this->assertInstanceOf( WP_Error::class, WP_Store_Zip::validate( $file ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
+		unlink( $file );
+	}
+
+	/**
+	 * Reject PHP files with syntax errors without executing the code.
+	 *
+	 * @return void
+	 */
+	public function test_rejects_invalid_php_syntax() {
+		$file = tempnam( sys_get_temp_dir(), 'wpstore' );
+		$zip  = new ZipArchive();
+		$zip->open( $file, ZipArchive::OVERWRITE );
+		$zip->addFromString( 'broken-plugin/broken.php', "<?php\n/*\nPlugin Name: Broken\n*/\nfunction (\n" );
+		$zip->close();
+		$this->assertInstanceOf( WP_Error::class, WP_Store_Zip::validate( $file ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
+		unlink( $file );
+	}
+
 }
