@@ -218,7 +218,7 @@ final class WP_Store_Admin {
 				}
 				$source_repositories = WP_Store_Sources::repos( $source_id );
 				if ( is_wp_error( $source_repositories ) ) {
-					echo '<div class="notice notice-error"><p>' . esc_html( sprintf( __( 'Nie udało się pobrać aplikacji ze źródła %1$s: %2$s', 'wp-store' ), $source_data['label'], $source_repositories->get_error_message() ) ) . '</p></div>';
+					echo '<div class="notice notice-error"><p>' . esc_html( sprintf( /* translators: 1: GitHub source label, 2: API error message. */ __( 'Nie udało się pobrać aplikacji ze źródła %1$s: %2$s', 'wp-store' ), $source_data['label'], $source_repositories->get_error_message() ) ) . '</p></div>';
 				}
 			}
 
