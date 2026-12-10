@@ -26,6 +26,13 @@ final class WP_Store_Zip {
 	const MAX_EXPANDED_SIZE = 104857600;
 
 	/**
+	 * Maximum compressed archive size.
+	 *
+	 * @var int
+	 */
+	const MAX_ARCHIVE_SIZE = 104857600;
+
+	/**
 	 * Validate archive paths, file types, root and WordPress package metadata.
 	 *
 	 * @param string $file ZIP file path.
@@ -34,7 +41,7 @@ final class WP_Store_Zip {
 	 * @return string|WP_Error Root directory name or error.
 	 */
 	public static function validate( $file, $type = 'plugin', $expected_slug = '' ) {
-		if ( ! class_exists( 'ZipArchive' ) || ! is_file( $file ) || ! is_readable( $file ) ) {
+		if ( ! class_exists( 'ZipArchive' ) || ! is_file( $file ) || ! is_readable( $file ) || filesize( $file ) > self::MAX_ARCHIVE_SIZE ) {
 			return new WP_Error( 'wp_store_zip_unavailable', __( 'A readable ZIP archive and ZipArchive are required.', 'wp-store' ) );
 		}
 		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
@@ -49,6 +56,7 @@ final class WP_Store_Zip {
 		$roots         = array();
 		$expanded_size = 0;
 		$files         = array();
+		$seen_paths    = array();
 		$error         = null;
 
 		// ZipArchive exposes this legacy camelCase property by PHP API design.
@@ -72,11 +80,17 @@ final class WP_Store_Zip {
 			}
 			$normalized = rtrim( $name, '/' );
 			$segments   = explode( '/', $normalized );
-			if ( '' === $normalized || in_array( '..', $segments, true ) || in_array( '.', $segments, true ) || '' === $segments[0] ) {
+			if ( '' === $normalized || in_array( '..', $segments, true ) || in_array( '.', $segments, true ) || in_array( '', $segments, true ) || '' === $segments[0] || false !== strpos( $normalized, ':' ) ) {
 				$error = new WP_Error( 'wp_store_zip_traversal', __( 'The ZIP archive contains a path traversal entry.', 'wp-store' ) );
 				break;
 			}
-			$roots[ $segments[0] ] = true;
+						$path_key = strtolower( $normalized );
+			if ( isset( $seen_paths[ $path_key ] ) ) {
+				$error = new WP_Error( 'wp_store_zip_duplicate', __( 'The ZIP archive contains duplicate or case-colliding paths.', 'wp-store' ) );
+				break;
+			}
+			$seen_paths[ $path_key ] = substr( $name, -1 ) === '/' ? 'directory' : 'file';
+			$roots[ $segments[0] ]  = true;
 			$size                  = isset( $stat['size'] ) ? absint( $stat['size'] ) : 0;
 			$expanded_size        += $size;
 			if ( $expanded_size > self::MAX_EXPANDED_SIZE ) {
@@ -94,6 +108,14 @@ final class WP_Store_Zip {
 				}
 			}
 			if ( substr( $name, -1 ) !== '/' ) {
+				$parent = '';
+				foreach ( array_slice( $segments, 0, -1 ) as $segment ) {
+					$parent = '' === $parent ? $segment : $parent . '/' . $segment;
+					if ( isset( $seen_paths[ strtolower( $parent ) ] ) && 'file' === $seen_paths[ strtolower( $parent ) ] ) {
+						$error = new WP_Error( 'wp_store_zip_file_directory_conflict', __( 'A ZIP file entry conflicts with a directory path.', 'wp-store' ) );
+						break 2;
+					}
+				}
 				$files[ $normalized ] = $index;
 			}
 		}
@@ -112,9 +134,26 @@ final class WP_Store_Zip {
 			return new WP_Error( 'wp_store_zip_root_name', __( 'The ZIP root directory name is invalid.', 'wp-store' ) );
 		}
 		$expected_slug = sanitize_title( $expected_slug );
-		if ( '' !== $expected_slug && sanitize_title( $root ) !== $expected_slug && 'wp-store' !== $root ) {
+
+		foreach ( $files as $name => $index ) {
+			if ( preg_match( '/\\.php$/i', $name ) ) {
+				$php_source = $archive->getFromIndex( $index );
+				if ( ! is_string( $php_source ) ) {
+					$error = new WP_Error( 'wp_store_zip_php_read', __( 'A PHP file in the ZIP archive could not be read.', 'wp-store' ) );
+					break;
+				}
+				try {
+					token_get_all( $php_source, TOKEN_PARSE );
+				} catch ( ParseError $parse_error ) {
+					unset( $parse_error );
+					$error = new WP_Error( 'wp_store_zip_php_syntax', __( 'The ZIP archive contains a PHP file with invalid syntax.', 'wp-store' ) );
+					break;
+				}
+			}
+		}
+		if ( null !== $error ) {
 			$archive->close();
-			return new WP_Error( 'wp_store_zip_slug', __( 'The ZIP root does not match the selected resource slug.', 'wp-store' ) );
+			return $error;
 		}
 
 		$valid_metadata = false;
@@ -134,7 +173,11 @@ final class WP_Store_Zip {
 			}
 			if ( $root . '/wp-store.json' === $name ) {
 				$contents = $archive->getFromIndex( $index );
-				$decoded  = is_string( $contents ) ? json_decode( $contents, true ) : null;
+				if ( ! is_string( $contents ) || strlen( $contents ) > 65536 ) {
+					$error = new WP_Error( 'wp_store_zip_manifest_size', __( 'The package manifest is missing, unreadable or larger than 64 KB.', 'wp-store' ) );
+					break;
+				}
+				$decoded  = json_decode( $contents, true );
 				if ( ! is_array( $decoded ) ) {
 					$error = new WP_Error( 'wp_store_zip_manifest', __( 'The package manifest is not valid JSON.', 'wp-store' ) );
 					break;
@@ -151,10 +194,13 @@ final class WP_Store_Zip {
 			return new WP_Error( 'wp_store_zip_metadata', __( 'The archive does not contain a valid plugin header or theme style.css.', 'wp-store' ) );
 		}
 		if ( is_array( $manifest ) ) {
-			if ( isset( $manifest['type'] ) && $type !== $manifest['type'] ) {
+			if ( ! isset( $manifest['type'], $manifest['slug'] ) || ! is_string( $manifest['type'] ) || ! is_string( $manifest['slug'] ) ) {
+				return new WP_Error( 'wp_store_zip_manifest_fields', __( 'The package manifest must define string type and slug fields.', 'wp-store' ) );
+			}
+			if ( $type !== $manifest['type'] ) {
 				return new WP_Error( 'wp_store_zip_manifest_type', __( 'The package manifest resource type does not match the selected type.', 'wp-store' ) );
 			}
-			if ( '' !== $expected_slug && ! empty( $manifest['slug'] ) && sanitize_title( $manifest['slug'] ) !== $expected_slug ) {
+			if ( '' !== $expected_slug && sanitize_title( $manifest['slug'] ) !== $expected_slug ) {
 				return new WP_Error( 'wp_store_zip_manifest_slug', __( 'The package manifest slug does not match the selected slug.', 'wp-store' ) );
 			}
 		}
