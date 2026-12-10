@@ -86,7 +86,6 @@ jobs:
             --exclude='phpcs.xml.dist' \
             --exclude='phpstan.neon.dist' \
             --exclude='phpunit.xml.dist' \
-            --exclude='README.md'
           cd dist
           zip -qr ../wp-store-ci.zip wp-store
           cd ..
