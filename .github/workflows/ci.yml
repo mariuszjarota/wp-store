@@ -11,17 +11,31 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  quality:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist
       - name: PHP syntax
-        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
-      - name: Secret scan
+        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: WPCS
+        run: composer phpcs
+      - name: PHPStan
+        run: composer phpstan
+      - name: PHPUnit
+        run: composer test
+      - name: Gitleaks
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build scan package
+        run: mkdir -p dist/wp-store && rsync -a --exclude=.git --exclude=.github --exclude=tests --exclude=vendor --exclude=composer.json --exclude=phpcs.xml.dist --exclude=phpstan.neon.dist ./ dist/wp-store/ && cd dist && zip -qr ../wp-store-ci.zip wp-store
+      - name: ClamAV
+        run: sudo apt-get update && sudo apt-get install -y clamav && sudo freshclam && clamscan --infected wp-store-ci.zip
+      - name: Cleanup
+        if: always()
+        run: rm -rf dist wp-store-ci.zip
