@@ -43,11 +43,7 @@ final class WP_Store_Updater {
 		if ( ! $source || empty( $mapping['repo_full_name'] ) ) {
 			return false;
 		}
-		$cache_key = 'wps_release_' . md5( $mapping['repo_full_name'] );
-		$release   = get_transient( $cache_key );
-		if ( false === $release ) {
-			$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'] );
-		}
+		$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'] );
 		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
 			return false;
 		}
@@ -75,6 +71,9 @@ final class WP_Store_Updater {
 	public static function plugins( $transient ) {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
+		}
+		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
+			$transient->response = array();
 		}
 		foreach ( WP_Store_Manifest::all() as $mapping ) {
 			if ( 'plugin' !== $mapping['type'] || empty( $mapping['plugin_file'] ) || ! isset( $transient->checked[ $mapping['plugin_file'] ] ) ) {
@@ -105,6 +104,9 @@ final class WP_Store_Updater {
 	public static function themes( $transient ) {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
+		}
+		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
+			$transient->response = array();
 		}
 		foreach ( WP_Store_Manifest::all() as $mapping ) {
 			if ( 'theme' !== $mapping['type'] || empty( $mapping['stylesheet'] ) || ! isset( $transient->checked[ $mapping['stylesheet'] ] ) ) {
