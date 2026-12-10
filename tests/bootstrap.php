@@ -143,6 +143,27 @@ function __( $text, $domain = 'default' ) {
 	return $text;
 }
 
+/**
+ * Strip markup from a test string.
+ *
+ * @param string $value Input.
+ * @return string
+ */
+function wp_strip_all_tags( $value ) {
+	return strip_tags( (string) $value );
+}
+
+/**
+ * Sanitize a URL for tests.
+ *
+ * @param string $value Input.
+ * @return string
+ */
+function esc_url_raw( $value ) {
+	return filter_var( (string) $value, FILTER_SANITIZE_URL );
+}
+
+
 require __DIR__ . '/class-wp-error.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-crypto.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';
