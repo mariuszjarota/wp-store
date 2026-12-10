@@ -77,19 +77,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -n 1)"
-          LATEST="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/dev/null || true)"
-          if [ "$LATEST" != "v$VERSION" ]; then
-            echo "issue=true" >> "$GITHUB_OUTPUT"
-            echo "detail=main declares $VERSION but latest published release is ${LATEST:-missing}." >> "$GITHUB_OUTPUT"
-          else
-            ASSET="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.assets[]?.name' | grep -Fx "wp-store-$VERSION.zip" || true)"
-            if [ -z "$ASSET" ]; then
-              echo "issue=true" >> "$GITHUB_OUTPUT"
-              echo "detail=Release v$VERSION does not contain wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
-            else
-              echo "issue=false" >> "$GITHUB_OUTPUT"
+          VERSION="$(sed -n 's/^ *\\* Version: *//p' wp-store.php | head -n 1)"
+          RELEASE_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" 2>/dev/null || true)"
+          LATEST="$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')"
+          AHEAD=0
+          if [ -n "$LATEST" ]; then
+            RELEASE_SHA="$(git rev-list -n 1 "$LATEST" 2>/dev/null || true)"
+            if [ -n "$RELEASE_SHA" ]; then
+              AHEAD="$(git rev-list --count "$RELEASE_SHA"..HEAD)"
             fi
+          fi
+          ASSET="$(printf '%s' "$RELEASE_JSON" | jq -r '.assets[]?.name' | grep -Fx "wp-store-$VERSION.zip" || true)"
+          if [ "$LATEST" != "v$VERSION" ] || [ -z "$ASSET" ] || [ "$AHEAD" -gt 0 ]; then
+            echo "issue=true" >> "$GITHUB_OUTPUT"
+            echo "detail=main version=$VERSION; latest release=${LATEST:-missing}; commits since release=$AHEAD; expected asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
+          else
+            echo "issue=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create or update one health issue
