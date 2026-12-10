@@ -38,7 +38,16 @@ final class WP_Store_Sources_Test extends TestCase {
 	public function test_repository_topics_and_theme_header_classify_resources() {
 		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ) ) );
 		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-plugin' ) ) ) );
-		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\\nTheme Name: Example Theme\\n*/" ) );
+		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\nTheme Name: Example Theme\n*/" ) );
+	}
+
+	/**
+	 * Detect a WordPress plugin header and prefer it over theme heuristics.
+	 *
+	 * @return void
+	 */
+	public function test_repository_plugin_header_classifies_plugin() {
+		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\\nTheme Name: Conflicting Theme\\n*/", "<?php\\n/*\\nPlugin Name: Example Plugin\\n*/" ) );
 	}
 
 	/**
