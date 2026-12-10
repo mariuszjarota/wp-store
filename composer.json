@@ -1,1 +1,22 @@
-{"name":"mariuszjarota/wp-store","type":"wordpress-plugin","require":{"php":">=7.4"},"require-dev":{"squizlabs/php_codesniffer":"^3.10","wp-coding-standards/wpcs":"^3.1","phpstan/phpstan":"^1.12","phpunit/phpunit":"^9.6"},"scripts":{"phpcs":"phpcs --standard=WordPress .","phpstan":"phpstan analyse includes wp-store.php --no-progress","test":"phpunit"}}
+{
+  "name": "mariuszjarota/wp-store",
+  "description": "Source-aware WordPress plugin and theme catalog, installer and updater",
+  "type": "wordpress-plugin",
+  "require": {"php": ">=7.4"},
+  "require-dev": {
+    "squizlabs/php_codesniffer": "^3.10",
+    "wp-coding-standards/wpcs": "^3.1",
+    "phpstan/phpstan": "^1.12",
+    "phpunit/phpunit": "^9.6"
+  },
+  "scripts": {
+    "phpcs": "phpcs --standard=WordPress .",
+    "phpstan": "phpstan analyse includes wp-store.php --no-progress",
+    "test": "phpunit"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  }
+}
