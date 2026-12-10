@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -221,6 +222,7 @@ final class WP_Store_Updater {
 	 * @return void
 	 */
 	public static function update_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin page routing; this notice does not change state.
 		if ( ! current_user_can( 'update_core' ) || ! isset( $_GET['page'] ) || 'wp-store' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
 			return;
 		}
