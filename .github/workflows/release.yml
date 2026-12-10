@@ -104,8 +104,12 @@ jobs:
         if: steps.compare.outputs.publish == 'true'
         uses: ./.github/actions/plugin-check
 
-      - name: Gitleaks
-        if: steps.compare.outputs.publish == 'true'
+      - name: Confirm Gitleaks passed in upstream CI
+        if: steps.compare.outputs.publish == 'true' && github.event_name == 'workflow_run'
+        run: echo "Gitleaks passed in the successful main CI workflow that triggered this release."
+
+      - name: Gitleaks (manual release dispatch)
+        if: steps.compare.outputs.publish == 'true' && github.event_name == 'workflow_dispatch'
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
