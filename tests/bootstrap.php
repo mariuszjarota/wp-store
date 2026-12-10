@@ -34,6 +34,7 @@ function update_option() {}
  *
  * @return mixed
  */
+function sanitize_text_field($v) { return trim(strip_tags((string) $v)); }
 function sanitize_key($v) { return preg_replace('/[^a-z0-9_\-]/', '', strtolower($v)); }
 /**
  * Provide a WordPress test stub.
