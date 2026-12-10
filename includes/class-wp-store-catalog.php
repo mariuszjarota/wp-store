@@ -27,10 +27,6 @@ final class WP_Store_Catalog {
 	 * @return void
 	 */
 	public static function takeover() {
-		$settings = get_option( 'wp_store_settings', array() );
-		if ( empty( $settings['takeover'] ) ) {
-			return;
-		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only installer navigation query.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The theme query only preserves native read-only detail views.
