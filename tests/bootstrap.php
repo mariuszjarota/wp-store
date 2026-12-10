@@ -52,3 +52,4 @@ function is_wp_error($v) { return $v instanceof WP_Error; }
  */
 class WP_Error { public function __construct($code = '', $message = '') {} }
 require dirname(__DIR__) . '/includes/class-wp-store-zip.php';
+require dirname(__DIR__) . '/includes/class-wp-store-sources.php';
