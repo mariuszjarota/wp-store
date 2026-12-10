@@ -125,14 +125,6 @@ final class WP_Store_GitHub {
 		$release = self::release( $source, $full_name );
 		if ( ! is_wp_error( $release ) && ! empty( $release['tag_name'] ) ) {
 			$tag = $release['tag_name'];
-			if ( empty( $source['token'] ) && ! empty( $release['assets'] ) ) {
-				foreach ( $release['assets'] as $asset ) {
-					$download = isset( $asset['browser_download_url'] ) ? $asset['browser_download_url'] : '';
-					if ( ! empty( $asset['name'] ) && preg_match( '/\.zip$/i', $asset['name'] ) && 0 === strpos( $download, 'https://github.com/' . $full_name . '/releases/download/' ) ) {
-						return $download;
-					}
-				}
-			}
 		}
 		$tag = '' !== $tag ? $tag : 'HEAD';
 		return sprintf(
