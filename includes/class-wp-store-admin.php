@@ -323,7 +323,7 @@ final class WP_Store_Admin {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$source  = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
 
-			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . '</td><td>';
+			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'plugin', $file ) . '</td><td>';
 
 			if ( ! is_plugin_active( $file ) ) {
 				echo '<form class="inline" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -357,7 +357,7 @@ final class WP_Store_Admin {
 			}
 			$source = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
 
-			echo '<tr><td>' . esc_html( $theme->get( 'Name' ) ) . '</td><td>' . esc_html__( 'Motyw', 'wp-store' ) . '</td><td>' . esc_html( $source ) . '</td><td>';
+			echo '<tr><td>' . esc_html( $theme->get( 'Name' ) ) . '</td><td>' . esc_html__( 'Motyw', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'theme', $slug ) . '</td><td>';
 
 			if ( get_stylesheet() !== $slug && current_user_can( 'switch_themes' ) ) {
 				echo '<form class="inline" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -382,6 +382,30 @@ final class WP_Store_Admin {
 		}
 
 		echo '</tbody></table>';
+	}
+
+
+	/**
+	 * Render an explicit source pin selector for a managed installed resource.
+	 *
+	 * @param array|null $mapping Existing source mapping.
+	 * @param string     $type Resource type.
+	 * @param string     $installed_file Plugin file or theme stylesheet.
+	 * @return string
+	 */
+	private static function pin_source_form( $mapping, $type, $installed_file ) {
+		if ( ! is_array( $mapping ) ) { return ''; }
+		$options = '';
+		foreach ( WP_Store_Sources::all_repos() as $repository ) {
+			if ( sanitize_title( $repository['repo'] ) !== $mapping['slug'] ) { continue; }
+			$selected = selected( $mapping['source_id'], $repository['source_id'], false );
+			$options .= '<option value="' . esc_attr( $repository['source_id'] ) . '" data-repo="' . esc_attr( $repository['full'] ) . '" ' . $selected . '>' . esc_html( $repository['full'] ) . '</option>';
+		}
+		if ( '' === $options ) { return ''; }
+		$field = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
+		return '<form class="wp-store-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $installed_file ) . '"><input type="hidden" name="repo" value="' . esc_attr( $mapping['repo_full_name'] ) . '"><input type="hidden" name="source_id" value="' . esc_attr( $mapping['source_id'] ) . '"><select name="target" aria-label="' . esc_attr__( 'Przypnij źródło', 'wp-store' ) . '">' . $options . '</select>';
+		$form_nonce = wp_nonce_field( 'wp_store_pin_source', '_wpnonce', true, false );
+		return $form_nonce . '<button type="submit" class="button button-small">' . esc_html__( 'Zmień źródło', 'wp-store' ) . '</button></form>';
 	}
 
 	/**
@@ -590,6 +614,54 @@ final class WP_Store_Admin {
 			}
 		}
 
+		self::go( 'installed' );
+	}
+
+
+	/**
+	 * Save numeric priorities for configured sources.
+	 *
+	 * @return void
+	 */
+	public static function priorities() {
+		self::guard();
+		check_admin_referer( 'wp_store_priorities' );
+		$priorities = isset( $_POST['priorities'] ) && is_array( $_POST['priorities'] ) ? wp_unslash( $_POST['priorities'] ) : array();
+		WP_Store_Sources::update_priorities( $priorities );
+		self::go( 'sources' );
+	}
+
+	/**
+	 * Pin an installed plugin or theme to a selected GitHub source.
+	 *
+	 * @return void
+	 */
+	public static function pin_source() {
+		self::guard();
+		check_admin_referer( 'wp_store_pin_source' );
+		$type = sanitize_key( wp_unslash( $_POST['type'] ?? '' ) );
+		$source_id = sanitize_key( wp_unslash( $_POST['target'] ?? '' ) );
+		$repo = sanitize_text_field( wp_unslash( $_POST['repo'] ?? '' ) );
+		$installed_file = sanitize_text_field( wp_unslash( $_POST['plugin_file'] ?? $_POST['stylesheet'] ?? '' ) );
+		$slug = 'plugin' === $type ? sanitize_title( dirname( $installed_file ) ) : sanitize_title( $installed_file );
+		if ( '.' === $slug || '' === $slug ) { $slug = sanitize_title( basename( $installed_file, '.php' ) ); }
+		$valid = false;
+		foreach ( WP_Store_Sources::all_repos() as $candidate ) {
+			if ( $candidate['source_id'] === $source_id && $candidate['full'] === $repo && sanitize_title( $candidate['repo'] ) === $slug ) { $valid = true; break; }
+		}
+		$mapping = 'plugin' === $type ? WP_Store_Manifest::by_file( $installed_file ) : null;
+		if ( 'theme' === $type ) {
+			foreach ( WP_Store_Manifest::all() as $candidate_mapping ) {
+				if ( 'theme' === $candidate_mapping['type'] && $candidate_mapping['stylesheet'] === $installed_file ) { $mapping = $candidate_mapping; break; }
+			}
+		}
+		if ( ! $valid || ! is_array( $mapping ) || ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
+			wp_die( esc_html__( 'Nie można przypisać wybranego źródła do tego zasobu.', 'wp-store' ) );
+		}
+		$mapping['source_id'] = $source_id;
+		$mapping['repo_full_name'] = $repo;
+		$result = WP_Store_Manifest::put( $mapping );
+		if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ) ); }
 		self::go( 'installed' );
 	}
 
