@@ -696,6 +696,7 @@ final class WP_Store_Admin {
 		}
 		delete_site_transient( 'update_plugins' );
 		delete_site_transient( 'update_themes' );
+		require_once ABSPATH . 'wp-admin/includes/update.php';
 		wp_update_plugins();
 		wp_update_themes();
 		$counts = wp_get_update_data();
