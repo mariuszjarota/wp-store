@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -29,7 +30,14 @@ final class WP_Store_Manifest {
 	public static function put( $mapping ) {
 		foreach ( array( 'source_id', 'repo_full_name', 'type', 'slug' ) as $required ) {
 			if ( empty( $mapping[ $required ] ) ) {
-				return new WP_Error( 'wp_store_manifest_required', sprintf( __( 'Missing manifest field: %s', 'wp-store' ), $required ) );
+				return new WP_Error(
+					'wp_store_manifest_required',
+					sprintf(
+						/* translators: %s: missing manifest field name. */
+						__( 'Missing manifest field: %s', 'wp-store' ),
+						$required
+					)
+				);
 			}
 		}
 		if ( ! in_array( $mapping['type'], array( 'plugin', 'theme' ), true ) || ! preg_match( '#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $mapping['repo_full_name'] ) ) {
