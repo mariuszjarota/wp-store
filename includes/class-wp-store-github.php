@@ -112,7 +112,7 @@ final class WP_Store_GitHub {
 		}
 		$release = self::get( $url, $source );
 		if ( ! is_wp_error( $release ) ) {
-			set_transient( $cache_key, $release, HOUR_IN_SECONDS );
+			set_transient( $cache_key, $release, 5 * MINUTE_IN_SECONDS );
 		}
 		return $release;
 	}
