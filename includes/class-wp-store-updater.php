@@ -63,6 +63,57 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Build the update offer for WP Store itself.
+	 *
+	 * WP Store is not stored in its own installed-resource manifest. Its updater
+	 * therefore has to register the plugin explicitly or WordPress can never
+	 * discover a newer WP Store release.
+	 *
+	 * @param string $plugin_file Installed plugin basename.
+	 * @param string $installed_version Installed version from WordPress' checked transient.
+	 * @return object|null
+	 */
+	private static function self_update_offer( $plugin_file, $installed_version ) {
+		$source  = array(
+			'owner' => 'mariuszjarota',
+			'token' => '',
+		);
+		$release = WP_Store_GitHub::release( $source, 'mariuszjarota/wp-store' );
+		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
+			return null;
+		}
+		$version = ltrim( (string) $release['tag_name'], 'vV' );
+		if ( ! preg_match( '/^\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) || version_compare( $version, $installed_version, '<=' ) ) {
+			return null;
+		}
+
+		$package = '';
+		if ( ! empty( $release['assets'] ) && is_array( $release['assets'] ) ) {
+			$asset_name = 'wp-store-' . $version . '.zip';
+			foreach ( $release['assets'] as $asset ) {
+				if ( isset( $asset['name'], $asset['browser_download_url'] ) && $asset_name === $asset['name'] && 0 === strpos( $asset['browser_download_url'], 'https://github.com/mariuszjarota/wp-store/releases/download/' ) ) {
+					$package = esc_url_raw( $asset['browser_download_url'] );
+					break;
+				}
+			}
+		}
+		if ( '' === $package ) {
+			$package = WP_Store_GitHub::package( $source, 'mariuszjarota/wp-store', $release['tag_name'] );
+			if ( is_wp_error( $package ) ) {
+				return null;
+			}
+		}
+
+		return (object) array(
+			'slug'        => 'wp-store',
+			'plugin'      => $plugin_file,
+			'new_version' => $version,
+			'url'         => isset( $release['html_url'] ) ? esc_url_raw( $release['html_url'] ) : 'https://github.com/mariuszjarota/wp-store',
+			'package'     => $package,
+		);
+	}
+
+	/**
 	 * Inject plugin update offers.
 	 *
 	 * @param object $transient Update transient.
@@ -75,6 +126,15 @@ final class WP_Store_Updater {
 		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
 			$transient->response = array();
 		}
+		$store_plugin_file = plugin_basename( WP_STORE_DIR . 'wp-store.php' );
+		if ( isset( $transient->checked[ $store_plugin_file ] ) ) {
+			unset( $transient->response[ $store_plugin_file ] );
+			$self_offer = self::self_update_offer( $store_plugin_file, $transient->checked[ $store_plugin_file ] );
+			if ( $self_offer ) {
+				$transient->response[ $store_plugin_file ] = $self_offer;
+			}
+		}
+
 		foreach ( WP_Store_Manifest::all() as $mapping ) {
 			if ( 'plugin' !== $mapping['type'] || empty( $mapping['plugin_file'] ) || ! isset( $transient->checked[ $mapping['plugin_file'] ] ) ) {
 				continue;
