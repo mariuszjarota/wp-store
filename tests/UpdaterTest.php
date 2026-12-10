@@ -281,7 +281,7 @@ final class WP_Store_Updater_Test extends TestCase {
 			'tag_name' => 'v3.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v3.0.0',
 		);
-		$second = WP_Store_Updater::plugins(
+		$second                           = WP_Store_Updater::plugins(
 			(object) array(
 				'checked'  => array( 'sample/sample.php' => '1.0.0' ),
 				'response' => array(),
@@ -290,5 +290,4 @@ final class WP_Store_Updater_Test extends TestCase {
 
 		$this->assertSame( '2.0.0', $second->response['sample/sample.php']->new_version );
 	}
-
 }
