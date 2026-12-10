@@ -54,8 +54,8 @@
 .wp-store .wp-store-settings-intro{margin:12px 0 18px}
 .wp-store .wp-store-settings-intro h2{margin:0 0 5px;font-size:24px;letter-spacing:-.35px}
 .wp-store .wp-store-settings-intro p{margin:0;color:var(--wps-muted)}
-.wp-store .wp-store-setting-group{display:grid;grid-template-columns:minmax(180px,1fr) minmax(320px,1.4fr);gap:18px 32px;align-items:center}
-.wp-store .wp-store-setting-group>div:first-child{grid-row:1 / span 5}
+.wp-store .wp-store-setting-group{display:block}
+.wp-store .wp-store-setting-group>div:first-child{margin-bottom:14px}
 .wp-store .wp-store-setting-group h3{margin:0 0 6px}
 .wp-store .wp-store-setting-group>div:first-child p{margin:0;max-width:340px}
 .wp-store .wp-store-setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:52px;padding:8px 0;border-bottom:1px solid #f0f1f2;cursor:pointer}
@@ -87,6 +87,6 @@
 .wp-store .wp-store-plugin-toggle-form{display:inline-block;margin:0}
 .wp-store .wp-store-inline-toggle .wp-store-switch{vertical-align:middle}
 @keyframes wp-store-progress{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
-@media(max-width:900px){.wp-store .wp-store-setting-group{grid-template-columns:1fr;gap:10px}.wp-store .wp-store-setting-group>div:first-child{grid-row:auto}}
+
 @media(max-width:782px){.wp-store{padding-right:12px}.wp-store .wp-store-brand{gap:12px}.wp-store .wp-store-brand img{width:54px;height:54px}.wp-store .wp-store-brand h1{font-size:24px}.wp-store .wp-store-grid{grid-template-columns:1fr}.wp-store .wp-store-card-description{min-height:0}.wp-store .wp-store-source-section,.wp-store .wp-store-setting-group{padding:16px}.wp-store .wp-store-updates-heading{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.wp-store *,#TB_window{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
