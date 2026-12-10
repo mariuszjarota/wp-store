@@ -290,14 +290,178 @@ final class WP_Store_Sources {
 
 
 	/**
+	 * Classify a repository using explicit WordPress metadata.
+	 *
+	 * An explicit manifest wins, followed by repository topics and the WordPress
+	 * theme header. Ambiguous repositories are plugins, never themes.
+	 *
+	 * @param array       $repository GitHub repository metadata.
+	 * @param array       $root Root directory entries.
+	 * @param array       $manifest Decoded wp-store.json manifest.
+	 * @param string      $style_content Root style.css contents.
+	 * @param string      $plugin_content Plugin PHP file contents.
+	 * @return string
+	 */
+	public static function classify_repository( $repository, $root = array(), $manifest = array(), $style_content = '', $plugin_content = '' ) {
+		if ( isset( $manifest['type'] ) && in_array( $manifest['type'], array( 'plugin', 'theme' ), true ) ) {
+			return $manifest['type'];
+		}
+		$topics = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
+		if ( in_array( 'wordpress-plugin', $topics, true ) || in_array( 'wp-plugin', $topics, true ) ) {
+			return 'plugin';
+		}
+		if ( preg_match( '/^\\s*Plugin Name\\s*:/mi', $plugin_content ) ) {
+			return 'plugin';
+		}
+		if ( in_array( 'wordpress-theme', $topics, true ) || in_array( 'wp-theme', $topics, true ) ) {
+			return 'theme';
+		}
+		if ( preg_match( '/^\\s*Theme Name\\s*:/mi', $style_content ) ) {
+			return 'theme';
+		}
+		return 'plugin';
+	}
+
+	/**
+	 * Fetch and cache normalized metadata for a GitHub repository.
+	 *
+	 * @param array $source GitHub source.
+	 * @param array $repository Raw GitHub repository record.
+	 * @return array
+	 */
+	private static function repository_metadata( $source, $repository ) {
+		$full_name = $source['owner'] . '/' . $repository['name'];
+		$cache_key = 'wps_repo_meta_' . md5( strtolower( $full_name ) );
+		$cached    = get_transient( $cache_key );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		$branch = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'main';
+		$base   = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] );
+		$root        = WP_Store_GitHub::get( $base . '/contents?ref=' . rawurlencode( $branch ), $source );
+		$files       = array();
+		$directories = array();
+		if ( is_array( $root ) && ! is_wp_error( $root ) ) {
+			foreach ( $root as $entry ) {
+				if ( ! isset( $entry['path'], $entry['type'] ) ) {
+					continue;
+				}
+				if ( 'file' === $entry['type'] ) {
+					$files[ $entry['path'] ] = $entry;
+				} elseif ( 'dir' === $entry['type'] ) {
+					$directories[] = $entry['path'];
+				}
+			}
+		}
+		if ( in_array( 'assets', $directories, true ) ) {
+			$assets = WP_Store_GitHub::get( $base . '/contents/assets?ref=' . rawurlencode( $branch ), $source );
+			if ( is_array( $assets ) && ! is_wp_error( $assets ) ) {
+				foreach ( $assets as $entry ) {
+					if ( isset( $entry['path'], $entry['type'] ) && 'file' === $entry['type'] ) {
+						$files[ $entry['path'] ] = $entry;
+					}
+				}
+			}
+		}
+
+		$manifest = array();
+		if ( isset( $files['wp-store.json'] ) ) {
+			$manifest_response = WP_Store_GitHub::get( $base . '/contents/wp-store.json?ref=' . rawurlencode( $branch ), $source );
+			if ( is_array( $manifest_response ) && ! empty( $manifest_response['content'] ) && 'base64' === ( $manifest_response['encoding'] ?? '' ) ) {
+				$decoded = base64_decode( str_replace( "\n", '', $manifest_response['content'] ), true );
+				$parsed  = is_string( $decoded ) ? json_decode( $decoded, true ) : null;
+				$manifest = is_array( $parsed ) ? $parsed : array();
+			}
+		}
+
+		$style_content  = '';
+		$plugin_content = '';
+		if ( isset( $files['style.css'] ) ) {
+			$style = WP_Store_GitHub::get( $base . '/contents/style.css?ref=' . rawurlencode( $branch ), $source );
+			if ( is_array( $style ) && ! empty( $style['content'] ) && 'base64' === ( $style['encoding'] ?? '' ) ) {
+				$decoded = base64_decode( str_replace( "\n", '', $style['content'] ), true );
+				$style_content = is_string( $decoded ) ? $decoded : '';
+			}
+		}
+
+
+		if ( '' === $plugin_content ) {
+			$php_files = array_slice(
+				array_filter(
+					array_keys( $files ),
+					static function ( $path ) {
+						return '.php' === strtolower( substr( $path, -4 ) );
+					}
+				),
+				0,
+				5
+			);
+			foreach ( $php_files as $php_file ) {
+				$php = WP_Store_GitHub::get( $base . '/contents/' . implode( '/', array_map( 'rawurlencode', explode( '/', $php_file ) ) ) . '?ref=' . rawurlencode( $branch ), $source );
+				if ( is_array( $php ) && ! empty( $php['content'] ) && 'base64' === ( $php['encoding'] ?? '' ) ) {
+					$decoded = base64_decode( str_replace( "\n", '', $php['content'] ), true );
+					$plugin_content = is_string( $decoded ) ? $decoded : '';
+					if ( preg_match( '/^\\s*Plugin Name\\s*:/mi', $plugin_content ) ) {
+						break;
+					}
+				}
+			}
+		}
+
+		$type    = self::classify_repository( $repository, array_values( $files ), $manifest, $style_content, $plugin_content );
+		$release = WP_Store_GitHub::release( $source, $full_name );
+		$version = '';
+		$image   = '';
+		if ( ! is_wp_error( $release ) && is_array( $release ) ) {
+			$version = isset( $release['tag_name'] ) ? ltrim( (string) $release['tag_name'], 'vV' ) : '';
+			if ( empty( $repository['private'] ) && ! empty( $release['assets'] ) && is_array( $release['assets'] ) ) {
+				foreach ( $release['assets'] as $asset ) {
+					$asset_url = isset( $asset['browser_download_url'] ) ? (string) $asset['browser_download_url'] : '';
+					if ( preg_match( '/\\.(?:png|jpe?g|webp|svg)(?:$|\\?)/i', $asset_url ) ) {
+						$image = esc_url_raw( $asset_url );
+						break;
+					}
+				}
+			}
+		} else {
+			$tags = WP_Store_GitHub::get( $base . '/tags?per_page=1', $source );
+			if ( is_array( $tags ) && ! empty( $tags[0]['name'] ) ) {
+				$version = ltrim( (string) $tags[0]['name'], 'vV' );
+			}
+		}
+
+		if ( '' === $image && empty( $repository['private'] ) ) {
+			foreach ( array( 'assets/icon.svg', 'assets/icon.png', 'icon.svg', 'icon.png', 'assets/logo.svg', 'assets/logo.png' ) as $icon_path ) {
+				if ( isset( $files[ $icon_path ] ) ) {
+					$image = 'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) );
+					break;
+				}
+			}
+		}
+
+		$topics = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
+		$metadata = array(
+			'type'        => $type,
+			'version'     => sanitize_text_field( $version ),
+			'image'       => $image,
+			'tags'        => array_slice( array_map( 'sanitize_text_field', $topics ), 0, 6 ),
+			'description' => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
+		);
+		set_transient( $cache_key, $metadata, 6 * HOUR_IN_SECONDS );
+		return $metadata;
+	}
+
+	/**
 	 * Find the highest-priority repository matching a resource slug.
 	 *
 	 * @param string $slug WordPress plugin or theme slug.
+	 * @param string $type Optional resource type.
 	 * @return array|null
 	 */
-	public static function preferred_repo( $slug ) {
+	public static function preferred_repo( $slug, $type = '' ) {
 		$slug = sanitize_title( $slug );
-		foreach ( self::all_repos() as $repository ) {
+		foreach ( self::all_repos( $type ) as $repository ) {
 			if ( sanitize_title( $repository['repo'] ) === $slug ) {
 				return $repository;
 			}
@@ -308,11 +472,12 @@ final class WP_Store_Sources {
 	/**
 	 * Flatten repository results across configured sources.
 	 *
+	 * @param string $type Optional resource type filter.
 	 * @return array
 	 */
-	public static function all_repos() {
+	public static function all_repos( $type = '' ) {
 		$output = array();
-		foreach ( self::all() as $id => $source ) {
+		foreach ( self::ordered() as $id => $source ) {
 			if ( empty( $source['enabled'] ) ) {
 				continue;
 			}
@@ -321,6 +486,13 @@ final class WP_Store_Sources {
 				continue;
 			}
 			foreach ( $repositories as $repository ) {
+				if ( empty( $repository['name'] ) || empty( $repository['html_url'] ) ) {
+					continue;
+				}
+				$metadata = self::repository_metadata( $source, $repository );
+				if ( '' !== $type && $type !== $metadata['type'] ) {
+					continue;
+				}
 				$output[] = array(
 					'source_id'   => $id,
 					'priority'    => self::priority( $id ),
@@ -328,9 +500,12 @@ final class WP_Store_Sources {
 					'repo'        => $repository['name'],
 					'full'        => $source['owner'] . '/' . $repository['name'],
 					'private'     => ! empty( $repository['private'] ),
-					'description' => isset( $repository['description'] ) ? $repository['description'] : '',
+					'description' => $metadata['description'],
 					'url'         => $repository['html_url'],
-					'avatar'      => isset( $repository['owner']['avatar_url'] ) ? esc_url_raw( $repository['owner']['avatar_url'] ) : '',
+					'type'        => $metadata['type'],
+					'version'     => $metadata['version'],
+					'image'       => $metadata['image'],
+					'tags'        => $metadata['tags'],
 				);
 			}
 		}

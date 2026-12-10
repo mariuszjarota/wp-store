@@ -18,6 +18,9 @@ final class WP_Store_Admin {
 	 */
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 99 );
+		add_action( 'admin_menu', array( __CLASS__, 'hide_native_menus' ), 999 );
+		add_action( 'load-plugins.php', array( __CLASS__, 'redirect_plugins_screen' ) );
+		add_action( 'load-update-core.php', array( __CLASS__, 'redirect_updates_screen' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 
 		foreach ( array( 'add_source', 'set_token', 'install', 'settings', 'priorities', 'pin_source', 'activate', 'activate_theme', 'delete' ) as $action ) {
@@ -31,7 +34,49 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function menu() {
-		add_menu_page( 'WP-Store', 'WP-Store', 'manage_options', 'wp-store', array( __CLASS__, 'page' ), 'dashicons-store', 58 );
+		add_menu_page( 'WP-Store', 'WP-Store', 'manage_options', 'wp-store', array( __CLASS__, 'page' ), 'dashicons-admin-plugins', 58 );
+	}
+
+	/**
+	 * Hide the native Plugins and Updates menu entries in favor of WP-Store.
+	 *
+	 * @return void
+	 */
+	public static function hide_native_menus() {
+		remove_menu_page( 'plugins.php' );
+		remove_submenu_page( 'index.php', 'update-core.php' );
+	}
+
+	/**
+	 * Redirect the native plugin management screen to WP-Store.
+	 *
+	 * @return void
+	 */
+	public static function redirect_plugins_screen() {
+		if ( current_user_can( 'manage_options' ) ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=wp-store&tab=installed' ) );
+			exit;
+		}
+	}
+
+	/**
+	 * Redirect direct Updates access while allowing the WP-Store hand-off.
+	 *
+	 * @return void
+	 */
+	public static function redirect_updates_screen() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only hand-off flag.
+		if ( isset( $_GET['wp-store-native'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wp-store-native'] ) ) ) {
+			return;
+		}
+		$request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : 'GET';
+		if ( 'POST' === strtoupper( $request_method ) || isset( $_GET['action'] ) ) {
+			return;
+		}
+		if ( current_user_can( 'update_core' ) ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=wp-store&tab=updates' ) );
+			exit;
+		}
 	}
 
 	/**
@@ -131,7 +176,7 @@ final class WP_Store_Admin {
 	 */
 	private static function sources() {
 		$sources = WP_Store_Sources::ordered();
-		echo '<div class="wp-store-section-heading"><div><h2>' . esc_html__( 'Hierarchia źródeł', 'wp-store' ) . '</h2><p>' . esc_html__( 'Niższy numer oznacza wyższy priorytet. W przypadku kolizji slugu wygrywa źródło z najniższym numerem.', 'wp-store' ) . '</p></div></div>';
+		echo '<section class="wp-store-source-section"><div class="wp-store-section-heading"><div><h2>' . esc_html__( 'Hierarchia źródeł', 'wp-store' ) . '</h2><p>' . esc_html__( 'Niższy numer oznacza wyższy priorytet. W przypadku kolizji slugu wygrywa źródło z najniższym numerem.', 'wp-store' ) . '</p></div></div>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="wp_store_priorities">';
 		wp_nonce_field( 'wp_store_priorities' );
@@ -143,15 +188,16 @@ final class WP_Store_Admin {
 		}
 		echo '<tr><td><strong>WordPress.org</strong></td><td>' . esc_html__( 'Oficjalny katalog', 'wp-store' ) . '</td><td><input type="number" value="9999" class="small-text" disabled></td><td>' . esc_html__( 'Publiczne', 'wp-store' ) . '</td></tr>';
 		echo '</tbody></table>';
+		echo '<p class="description">' . esc_html__( 'WordPress.org ma stały priorytet 9999 i jest zawsze ostatnim źródłem. Dzięki temu katalog GitHub ma pierwszeństwo przy kolizji slugów, a WordPress.org pozostaje bezpiecznym źródłem zapasowym.', 'wp-store' ) . '</p>';
 		submit_button( __( 'Zapisz priorytety', 'wp-store' ), 'primary' );
-		echo '</form>';
-		echo '<h2>' . esc_html__( 'Dodaj konto lub organizację', 'wp-store' ) . '</h2>';
+		echo '</form></section>';
+		echo '<section class="wp-store-source-section"><h2>' . esc_html__( 'Dodaj konto lub organizację', 'wp-store' ) . '</h2>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_add_source">';
 		wp_nonce_field( 'wp_store_add_source' );
 		echo '<input class="regular-text" name="owner" required pattern="[A-Za-z0-9-]+" placeholder="GitHub owner"> ';
 		submit_button( __( 'Dodaj źródło', 'wp-store' ), 'primary', 'submit', false );
-		echo '</form>';
-		echo '<h2>' . esc_html__( 'Podłącz token do istniejącego źródła', 'wp-store' ) . '</h2>';
+		echo '</form></section>';
+		echo '<section class="wp-store-source-section"><h2>' . esc_html__( 'Podłącz token do istniejącego źródła', 'wp-store' ) . '</h2>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_set_token">';
 		wp_nonce_field( 'wp_store_set_token' );
 		echo '<select name="source_id">';
@@ -160,7 +206,7 @@ final class WP_Store_Admin {
 		}
 		echo '</select> <input type="password" class="regular-text" name="token" autocomplete="new-password" required> ';
 		submit_button( __( 'Zapisz token', 'wp-store' ), 'primary', 'submit', false );
-		echo '</form><p>' . esc_html__( 'Token fine-grained powinien mieć uprawnienia Metadata: read i Contents: read-only. Token jest przypisywany do istniejącego źródła.', 'wp-store' ) . '</p>';
+		echo '</form><p>' . esc_html__( 'Token fine-grained powinien mieć uprawnienia Metadata: read i Contents: read-only. Token jest przypisywany do istniejącego źródła.', 'wp-store' ) . '</p></section>';
 	}
 
 	/**
@@ -192,7 +238,7 @@ final class WP_Store_Admin {
 
 		// Render GitHub sources first because their configured priority wins slug collisions.
 		if ( 'wordpress.org' !== $source ) {
-			foreach ( WP_Store_Sources::all_repos() as $repository ) {
+			foreach ( WP_Store_Sources::all_repos( $type ) as $repository ) {
 				if ( 'all' !== $source && $source !== $repository['source_id'] ) {
 					continue; }
 				$slug = sanitize_title( $repository['repo'] );
@@ -205,10 +251,10 @@ final class WP_Store_Admin {
 					'name'              => $repository['repo'],
 					'slug'              => $slug,
 					'author'            => $repository['owner'],
-					'version'           => '',
+					'version'           => $repository['version'] ?? '',
 					'short_description' => $repository['description'],
-					'image'             => $repository['avatar'] ?? '',
-					'tags'              => array(),
+					'image'             => $repository['image'] ?? '',
+					'tags'              => $repository['tags'] ?? array(),
 				);
 				self::card( $item, $type, $repository['source_id'], $repository['full'], $repository['priority'] ?? 100 );
 			}
@@ -376,16 +422,10 @@ final class WP_Store_Admin {
 				$plugin_slug = sanitize_title( dirname( $file ) );
 				if ( '.' === $plugin_slug ) {
 					$plugin_slug = sanitize_title( basename( $file, '.php' ) ); }
-				$preferred = WP_Store_Sources::preferred_repo( $plugin_slug );
+				$preferred = WP_Store_Sources::preferred_repo( $plugin_slug, 'plugin' );
 				if ( $preferred ) {
 					$source = $preferred['full']; }
 			}
-			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
-				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
-				if ( $preferred ) {
-					$source = $preferred['full']; }
-			}
-
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
 			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'plugin', $file ) . '</td><td>';
 
@@ -421,12 +461,7 @@ final class WP_Store_Admin {
 			}
 			$source = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
 			if ( ! is_array( $mapping ) ) {
-				$preferred = WP_Store_Sources::preferred_repo( $slug );
-				if ( $preferred ) {
-					$source = $preferred['full']; }
-			}
-			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
-				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+				$preferred = WP_Store_Sources::preferred_repo( $slug, 'theme' );
 				if ( $preferred ) {
 					$source = $preferred['full']; }
 			}
@@ -474,7 +509,7 @@ final class WP_Store_Admin {
 			if ( '.' === $slug || '' === $slug ) {
 				$slug = sanitize_title( basename( $installed_file, '.php' ) );
 			}
-			$preferred = WP_Store_Sources::preferred_repo( $slug );
+			$preferred = WP_Store_Sources::preferred_repo( $slug, $type );
 			if ( ! $preferred ) {
 				return ''; }
 			$mapping = array(
@@ -488,14 +523,7 @@ final class WP_Store_Admin {
 		$options        = '';
 		$current_source = $mapping['source_id'];
 		$current_repo   = $mapping['repo_full_name'];
-		if ( empty( $mapping['source_pinned'] ) ) {
-			$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
-			if ( $preferred ) {
-				$current_source = $preferred['source_id'];
-				$current_repo   = $preferred['full'];
-			}
-		}
-		foreach ( WP_Store_Sources::all_repos() as $repository ) {
+		foreach ( WP_Store_Sources::all_repos( $type ) as $repository ) {
 			if ( sanitize_title( $repository['repo'] ) !== $mapping['slug'] ) {
 				continue; }
 			$selected = selected( $current_source, $repository['source_id'], false );
@@ -537,7 +565,7 @@ final class WP_Store_Admin {
 
 		echo '<h2>' . esc_html__( 'Aktualizacje', 'wp-store' ) . '</h2>';
 		echo '<table class="widefat striped"><tbody>';
-		echo '<tr><th>WordPress Core</th><td>' . esc_html( (string) $core_count ) . '</td><td><a class="button" href="' . esc_url( admin_url( 'update-core.php' ) ) . '">' . esc_html__( 'Sprawdź / zainstaluj', 'wp-store' ) . '</a></td></tr>';
+		echo '<tr><th>WordPress Core</th><td>' . esc_html( (string) $core_count ) . '</td><td><a class="button" href="' . esc_url( admin_url( 'update-core.php?wp-store-native=1' ) ) . '">' . esc_html__( 'Sprawdź / zainstaluj', 'wp-store' ) . '</a></td></tr>';
 		echo '<tr><th>' . esc_html__( 'Wtyczki', 'wp-store' ) . '</th><td>' . esc_html( (string) $plugin_count ) . '</td><td><a class="button" href="' . esc_url( admin_url( 'update-core.php' ) ) . '">' . esc_html__( 'Zarządzaj', 'wp-store' ) . '</a></td></tr>';
 		echo '<tr><th>' . esc_html__( 'Motywy', 'wp-store' ) . '</th><td>' . esc_html( (string) $theme_count ) . '</td><td><a class="button" href="' . esc_url( admin_url( 'update-core.php' ) ) . '">' . esc_html__( 'Zarządzaj', 'wp-store' ) . '</a></td></tr>';
 		echo '</tbody></table>';
@@ -553,8 +581,7 @@ final class WP_Store_Admin {
 		$settings = get_option(
 			'wp_store_settings',
 			array(
-				'takeover' => true,
-				'wporg'    => true,
+				'wporg' => true,
 			)
 		);
 
@@ -562,7 +589,6 @@ final class WP_Store_Admin {
 		echo '<input type="hidden" name="action" value="wp_store_settings">';
 		wp_nonce_field( 'wp_store_settings' );
 
-		echo '<p><label><input type="checkbox" name="takeover" ' . checked( ! empty( $settings['takeover'] ), true, false ) . '> ' . esc_html__( 'Przejmij natywne ekrany Dodaj wtyczkę / Dodaj motyw', 'wp-store' ) . '</label></p>';
 		echo '<p><label><input type="checkbox" name="wporg" ' . checked( ! empty( $settings['wporg'] ), true, false ) . '> ' . esc_html__( 'Pokaż katalog WordPress.org', 'wp-store' ) . '</label></p>';
 
 		echo '<hr><h3>' . esc_html__( 'Automatyczne aktualizacje WordPress Core', 'wp-store' ) . '</h3>';
@@ -750,7 +776,7 @@ final class WP_Store_Admin {
 		}
 
 		$selected_repository = null;
-		foreach ( WP_Store_Sources::all_repos() as $candidate ) {
+		foreach ( WP_Store_Sources::all_repos( $type ) as $candidate ) {
 			if ( $candidate['source_id'] === $source_id && $candidate['full'] === $repo ) {
 				$selected_repository = $candidate;
 				break;
@@ -819,7 +845,6 @@ final class WP_Store_Admin {
 		update_option(
 			'wp_store_settings',
 			array(
-				'takeover'                => isset( $_POST['takeover'] ),
 				'wporg'                   => isset( $_POST['wporg'] ),
 				'core_auto_updates'       => isset( $_POST['core_auto_updates'] ),
 				'core_major_auto_updates' => isset( $_POST['core_major_auto_updates'] ),

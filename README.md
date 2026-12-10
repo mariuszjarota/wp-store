@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.2.0 -->
+<!-- WP_STORE_VERSION=1.3.0 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP-Store logo" width="220">
@@ -24,7 +24,7 @@ WP-Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 ## Features
 
 - Browse WordPress.org plugins/themes and GitHub repositories in a WordPress-native App Store interface.
-- Display normalized icons/screenshots, author, version, ratings, install counts and tags for WordPress.org listings.
+- Display normalized icons/screenshots, author, version, ratings, install counts and tags for WordPress.org listings and GitHub repositories.
 - Set numeric source priorities; higher-priority GitHub sources win slug collisions before WordPress.org.
 - Pin an installed GitHub-managed plugin or theme to a specific matching source to control its update provider.
 - Install GitHub-hosted plugins and themes after ZIP structure and metadata validation.
@@ -66,9 +66,9 @@ Keep the secret outside source control and back it up securely. If the key chang
 
 ## Catalog and resource lifecycle
 
-- Plugin and theme views are separate. The resource type is selected by the current view; GitHub does not provide a reliable WordPress-specific type classification.
+- Plugin and theme views are separated using an explicit `wp-store.json` manifest, WordPress repository topics and theme headers. Ambiguous GitHub repositories default to plugins and are never shown as themes.
 - WordPress.org queries use the native `plugins_api()` and `themes_api()` APIs.
-- GitHub repository lists are paginated through the GitHub REST API and cached briefly.
+- GitHub repository lists and normalized release metadata are paginated/cached through the GitHub REST API. Resource icons use repository or release artwork, never the account avatar.
 - Installing a GitHub resource validates the ZIP before passing it to `Plugin_Upgrader` or `Theme_Upgrader`.
 - Installed source, repository, resource type, slug, plugin file or theme stylesheet and installed version are stored in the ownership manifest.
 - Installed resources can be activated, updated and deleted from the WP-Store interface.
