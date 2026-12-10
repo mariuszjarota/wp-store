@@ -47,9 +47,7 @@ function sanitize_title($v) { return strtolower(trim(preg_replace('/[^a-z0-9]+/'
  * @return mixed
  */
 function is_wp_error($v) { return $v instanceof WP_Error; }
-/**
- * Minimal WordPress error object.
- */
-class WP_Error { public function __construct($code = '', $message = '') {} }
 require dirname(__DIR__) . '/includes/class-wp-store-zip.php';
 require dirname(__DIR__) . '/includes/class-wp-store-sources.php';
+
+require __DIR__ . '/class-wp-error-stub.php';
