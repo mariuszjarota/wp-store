@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,11 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.4.2 =
+* Add a dedicated GitHub Release update offer for WP Store itself, independent of the installed-resource manifest.
+* Prefer the validated, version-matched clean release ZIP when WordPress updates WP Store.
+
 
 = 1.4.1 =
 * Remove the standalone WP Store admin menu and integrate the catalog into Plugins > Add Plugin.
