@@ -198,8 +198,12 @@ final class WP_Store_Sources {
 		}
 		$repositories = array();
 		for ( $page = 1; $page <= 10; $page++ ) {
-			$url = sprintf( 'https://api.github.com/users/%s/repos?per_page=100&page=%d&sort=updated', rawurlencode( $source['owner'] ), $page );
+			$url  = sprintf( 'https://api.github.com/users/%s/repos?per_page=100&page=%d&sort=updated', rawurlencode( $source['owner'] ), $page );
 			$data = WP_Store_GitHub::get( $url, $source );
+			if ( is_wp_error( $data ) && 'wp_store_github_not_found' === $data->get_error_code() ) {
+				$url  = sprintf( 'https://api.github.com/orgs/%s/repos?per_page=100&page=%d&sort=updated', rawurlencode( $source['owner'] ), $page );
+				$data = WP_Store_GitHub::get( $url, $source );
+			}
 			if ( is_wp_error( $data ) ) {
 				return $data;
 			}
