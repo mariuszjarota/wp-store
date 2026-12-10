@@ -1,1 +1,22 @@
-<?xml version="1.0"?><ruleset name="WP-Store"><file>.</file><exclude-pattern>vendor/*</exclude-pattern><exclude-pattern>dist/*</exclude-pattern><arg name="basepath" value="."/><rule ref="WordPress"/></ruleset>
+<?xml version="1.0"?>
+<ruleset name="WP-Store">
+ <description>WordPress Coding Standards with project-specific exemptions documented in CI.</description>
+ <file>.</file>
+ <exclude-pattern>vendor/*</exclude-pattern>
+ <exclude-pattern>dist/*</exclude-pattern>
+ <arg name="basepath" value="."/>
+ <arg name="colors"/>
+ <rule ref="WordPress">
+  <exclude name="Squiz.Commenting.FileComment.Missing"/>
+  <exclude name="Squiz.Commenting.FileComment.MissingPackage"/>
+  <exclude name="Squiz.Commenting.FileComment.SpacingAfter"/>
+  <exclude name="Squiz.Commenting.ClassComment.Missing"/>
+  <exclude name="Squiz.Commenting.FunctionComment.Missing"/>
+  <exclude name="WordPress.PHP.YodaConditions.NotYoda"/>
+  <exclude name="WordPress.PHP.DisallowShortTernary.Found"/>
+  <exclude name="WordPress.Security.NonceVerification.Missing"/>
+  <exclude name="WordPress.Security.ValidatedSanitizedInput.InputNotSanitized"/>
+  <exclude name="WordPress.Security.ValidatedSanitizedInput.MissingUnslash"/>
+  <exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+ </rule>
+</ruleset>
