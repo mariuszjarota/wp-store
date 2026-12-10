@@ -3,6 +3,7 @@
  *
  * @package WP_Store
  */
+
 document.addEventListener('DOMContentLoaded', function () {
 	'use strict';
 
