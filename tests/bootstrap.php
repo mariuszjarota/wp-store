@@ -11,12 +11,12 @@ define( 'ABSPATH', __DIR__ . '/' );
 define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 define( 'WP_STORE_DIR', dirname( __DIR__ ) . '/' );
 
-$GLOBALS['wp_store_test_options']    = array();
-$GLOBALS['wp_store_test_transients'] = array();
-$GLOBALS['wp_store_test_filters']    = array();
-$GLOBALS['wp_store_test_admin_menu'] = array();
+$GLOBALS['wp_store_test_options']         = array();
+$GLOBALS['wp_store_test_transients']      = array();
+$GLOBALS['wp_store_test_filters']         = array();
+$GLOBALS['wp_store_test_admin_menu']      = array();
 $GLOBALS['wp_store_test_github_response'] = null;
-$GLOBALS['wp_store_test_release']    = array(
+$GLOBALS['wp_store_test_release']         = array(
 	'tag_name' => 'v2.0.0',
 	'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
 );

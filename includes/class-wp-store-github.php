@@ -50,7 +50,7 @@ final class WP_Store_GitHub {
 		}
 
 		// Stop sending requests while GitHub has explicitly rate-limited this source.
-		$source_id = isset( $source['id'] ) ? sanitize_key( $source['id'] ) : sanitize_key( $source['owner'] ?? 'default' );
+		$source_id     = isset( $source['id'] ) ? sanitize_key( $source['id'] ) : sanitize_key( $source['owner'] ?? 'default' );
 		$blocked_until = get_transient( 'wps_github_limit_' . md5( $source_id ) );
 		if ( is_numeric( $blocked_until ) && (int) $blocked_until > time() ) {
 			return new WP_Error(

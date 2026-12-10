@@ -348,9 +348,9 @@ final class WP_Store_Sources {
 			return $cached;
 		}
 
-		$branch      = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'main';
-		$base        = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] );
-		$root        = WP_Store_GitHub::get( $base . '/contents?ref=' . rawurlencode( $branch ), $source );
+		$branch = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'main';
+		$base   = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] );
+		$root   = WP_Store_GitHub::get( $base . '/contents?ref=' . rawurlencode( $branch ), $source );
 		if ( is_wp_error( $root ) && is_array( $stale ) ) {
 			return $stale;
 		}
@@ -453,7 +453,7 @@ final class WP_Store_Sources {
 			}
 		}
 
-		$topics   = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
+		$topics = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
 		// A rate limit may interrupt later metadata requests after the root listing.
 		$source_id = isset( $source['id'] ) ? sanitize_key( $source['id'] ) : '';
 		if ( '' !== $source_id && false !== get_transient( 'wps_github_limit_' . md5( $source_id ) ) && is_array( $stale ) ) {
