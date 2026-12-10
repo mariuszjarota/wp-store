@@ -53,6 +53,7 @@ final class WP_Store_Zip_Test extends TestCase {
 		$zip->addFromString( 'sample-plugin/sample-plugin.php', "<?php\n/*\nPlugin Name: Sample Plugin\nVersion: 1.0.0\n*/\n" );
 		$zip->close();
 		$this->assertSame( 'sample-plugin', WP_Store_Zip::validate( $file, 'plugin' ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
 		unlink( $file );
 	}
 	/**
