@@ -1,0 +1,103 @@
+<?php
+/**
+ * Source-aware update detection regression tests.
+ *
+ * @package WP_Store
+ */
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Ensures GitHub updates are injected into cached WordPress update transients.
+ */
+final class WP_Store_Updater_Test extends TestCase {
+	/**
+	 * Reset source and transient state.
+	 *
+	 * @return void
+	 */
+	protected function setUp(): void {
+		$GLOBALS['wp_store_test_options']   = array();
+		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_filters']   = array();
+		$GLOBALS['wp_store_test_release']   = array(
+			'tag_name' => 'v2.0.0',
+			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
+		);
+	}
+
+	/**
+	 * Register GitHub update filters on transient reads, not only transient writes.
+	 *
+	 * @return void
+	 */
+	public function test_update_filters_are_registered_for_cached_transients() {
+		WP_Store_Updater::init();
+
+		$registered = array_map(
+			static function ( $filter ) {
+				return array( $filter[0], $filter[1][1], $filter[2] );
+			},
+			$GLOBALS['wp_store_test_filters']
+		);
+
+		$this->assertContains( array( 'site_transient_update_plugins', 'plugins', 100 ), $registered );
+		$this->assertContains( array( 'site_transient_update_themes', 'themes', 100 ), $registered );
+	}
+
+	/**
+	 * Add a mapped GitHub plugin to a transient that WordPress already cached.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_update_is_detected_from_cached_transient() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$transient = (object) array(
+			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+			'response' => array(),
+		);
+
+		$result = WP_Store_Updater::plugins( $transient );
+
+		$this->assertArrayHasKey( 'sample/sample.php', $result->response );
+		$this->assertSame( '2.0.0', $result->response['sample/sample.php']->new_version );
+		$this->assertSame( true, $result->response['sample/sample.php']->_wp_store_source );
+	}
+
+	/**
+	 * Add a mapped GitHub theme to a transient that WordPress already cached.
+	 *
+	 * @return void
+	 */
+	public function test_theme_update_is_detected_from_cached_transient() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample-theme',
+				'type'           => 'theme',
+				'slug'           => 'sample-theme',
+				'stylesheet'     => 'sample-theme',
+			)
+		);
+		$transient = (object) array(
+			'checked'  => array( 'sample-theme' => '1.0.0' ),
+			'response' => array(),
+		);
+
+		$result = WP_Store_Updater::themes( $transient );
+
+		$this->assertArrayHasKey( 'sample-theme', $result->response );
+		$this->assertSame( '2.0.0', $result->response['sample-theme']['new_version'] );
+		$this->assertSame( true, $result->response['sample-theme']['_wp_store_source'] );
+	}
+}
