@@ -69,7 +69,8 @@ final class WP_Store_Admin {
 		if ( isset( $_GET['wp-store-native'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wp-store-native'] ) ) ) {
 			return;
 		}
-		if ( 'POST' === strtoupper( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) || isset( $_GET['action'] ) ) {
+		$request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : 'GET';
+		if ( 'POST' === strtoupper( $request_method ) || isset( $_GET['action'] ) ) {
 			return;
 		}
 		if ( current_user_can( 'update_core' ) ) {
