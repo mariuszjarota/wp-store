@@ -44,7 +44,8 @@ final class WP_Store_Admin {
 		if ( 'toplevel_page_wp-store' !== $hook ) {
 			return;
 		}
-		wp_enqueue_style( 'wp-store', WP_STORE_URL . 'assets/admin.css', array(), WP_STORE_VERSION );
+		add_thickbox();
+		wp_enqueue_style( 'wp-store', WP_STORE_URL . 'assets/admin.css', array( 'thickbox' ), WP_STORE_VERSION );
 		wp_enqueue_script( 'wp-store', WP_STORE_URL . 'assets/admin.js', array(), WP_STORE_VERSION, true );
 	}
 
