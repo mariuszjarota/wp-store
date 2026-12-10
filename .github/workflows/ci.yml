@@ -24,8 +24,8 @@ jobs:
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - name: WPCS autofix and verify
         run: |
-          vendor/bin/phpcbf --standard=WordPress . || true
-          vendor/bin/phpcs --standard=WordPress --warning-severity=0 .
+          vendor/bin/phpcbf --standard=phpcs.xml.dist . || true
+          vendor/bin/phpcs --standard=phpcs.xml.dist --warning-severity=0 .
       - run: composer phpstan
       - run: composer test
       - uses: gitleaks/gitleaks-action@v2
