@@ -65,6 +65,9 @@ jobs:
       - name: PHPUnit
         run: composer test
 
+      - name: Official WordPress Plugin Check
+        uses: ./.github/actions/plugin-check
+
       - name: Gitleaks
         uses: gitleaks/gitleaks-action@v2
         env:
