@@ -51,4 +51,4 @@ function is_wp_error($v) { return $v instanceof WP_Error; }
 require dirname(__DIR__) . '/includes/class-wp-store-zip.php';
 require dirname(__DIR__) . '/includes/class-wp-store-sources.php';
 
-require __DIR__ . '/class-wp-error-stub.php';
+require __DIR__ . '/class-wp-error.php';
