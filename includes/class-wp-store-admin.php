@@ -706,6 +706,9 @@ final class WP_Store_Admin {
 				delete_transient( 'wps_release_' . md5( strtolower( $mapping['repo_full_name'] ) ) );
 			}
 		}
+		// WP Store is not stored in the installed-resource manifest; invalidate its
+		// dedicated release cache too so the manual check always queries GitHub.
+		delete_transient( 'wps_release_' . md5( 'mariuszjarota/wp-store' ) );
 		delete_site_transient( 'update_plugins' );
 		delete_site_transient( 'update_themes' );
 		require_once ABSPATH . 'wp-admin/includes/update.php';
