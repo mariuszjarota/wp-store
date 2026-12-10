@@ -21,7 +21,8 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_transients'] = array();
 		$GLOBALS['wp_store_test_github_response'] = null;
 	}
- repository list when GitHub is rate-limited.
+	/**
+	 * Serve the last known-good repository list when GitHub is rate-limited.
 	 *
 	 * @return void
 	 */
