@@ -91,8 +91,9 @@ final class WP_Store_Catalog {
 			return new WP_Error( 'wp_store_invalid_response', __( 'WordPress.org returned an invalid catalog response.', 'wp-store' ) );
 		}
 
-		$pages   = isset( $response->info['pages'] ) ? absint( $response->info['pages'] ) : 1;
-		$results = isset( $response->info['results'] ) ? absint( $response->info['results'] ) : count( $response->{$list_key} );
+		$info   = isset( $response->info ) ? (array) $response->info : array();
+		$pages   = isset( $info['pages'] ) ? absint( $info['pages'] ) : 1;
+		$results = isset( $info['results'] ) ? absint( $info['results'] ) : count( $response->{$list_key} );
 
 		return array(
 			'items'    => $response->{$list_key},
