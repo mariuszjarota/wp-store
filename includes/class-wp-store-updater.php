@@ -1,11 +1,231 @@
 <?php
-defined('ABSPATH')||exit;
-final class WP_Store_Updater{
- public static function init(){add_filter('pre_set_site_transient_update_plugins',array(__CLASS__,'plugins'),99);add_filter('pre_set_site_transient_update_themes',array(__CLASS__,'themes'),99);add_filter('pre_set_site_transient_update_core',array(__CLASS__,'core'),99);add_filter('site_transient_update_plugins',array(__CLASS__,'guard_plugins'),99);add_filter('site_transient_update_themes',array(__CLASS__,'guard_themes'),99);}
- private static function offer($m){$s=WP_Store_Sources::get($m['source_id']);if(!$s)return false;$k='wps_release_'.md5($m['repo_full_name']);$r=get_transient($k);if(false===$r){$r=WP_Store_GitHub::release($s,$m['repo_full_name']);if(is_wp_error($r))return false;} $v=ltrim((string)($r['tag_name']??''),'vV');if(!preg_match('/^\d+(?:\.\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/',$v))return false;$pkg=WP_Store_GitHub::package($s,$m['repo_full_name'],$r['tag_name']??$v);return is_wp_error($pkg)?false:array($v,$pkg,$r['html_url']??'');}
- public static function plugins($t){if(!is_object($t)||empty($t->checked))return $t;foreach(WP_Store_Manifest::all() as $m){if(($m['type']??'')!=='plugin'||empty($m['plugin_file'])||!isset($t->checked[$m['plugin_file']]))continue;unset($t->response[$m['plugin_file']]);$o=self::offer($m);if($o&&version_compare($o[0],$t->checked[$m['plugin_file']],'>'))$t->response[$m['plugin_file']]=(object)array('slug'=>$m['slug'],'plugin'=>$m['plugin_file'],'new_version'=>$o[0],'url'=>$o[2],'package'=>$o[1],'_wp_store_source'=>true);}return $t;}
- public static function themes($t){if(!is_object($t)||empty($t->checked))return $t;foreach(WP_Store_Manifest::all() as $m){if(($m['type']??'')!=='theme'||empty($m['stylesheet'])||!isset($t->checked[$m['stylesheet']]))continue;unset($t->response[$m['stylesheet']]);$o=self::offer($m);if($o&&version_compare($o[0],$t->checked[$m['stylesheet']],'>'))$t->response[$m['stylesheet']]=array('theme'=>$m['stylesheet'],'new_version'=>$o[0],'url'=>$o[2],'package'=>$o[1],'_wp_store_source'=>true);}return $t;}
- public static function guard_plugins($t){if(!is_object($t)||empty($t->response))return $t;foreach(WP_Store_Manifest::all() as $m){if(($m['type']??'')!=='plugin'||($m['source_id']??'')==='wordpress.org'||empty($m['plugin_file']))continue;$o=$t->response[$m['plugin_file']]??null;if($o&&!isset($o->_wp_store_source))unset($t->response[$m['plugin_file']]);}return $t;}
- public static function guard_themes($t){if(!is_object($t)||empty($t->response))return $t;foreach(WP_Store_Manifest::all() as $m){if(($m['type']??'')!=='theme'||($m['source_id']??'')==='wordpress.org'||empty($m['stylesheet']))continue;$o=$t->response[$m['stylesheet']]??null;if($o&&empty($o['_wp_store_source']))unset($t->response[$m['stylesheet']]);}return $t;}
- public static function core($t){return $t;}
+/**
+ * Source-aware update providers and core update policy.
+ *
+ * @package WP_Store
+ */
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Supplies GitHub updates while protecting mapped resources from WP.org takeover.
+ */
+final class WP_Store_Updater {
+	/**
+	 * Register update hooks.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'plugins' ), 99 );
+		add_filter( 'pre_set_site_transient_update_themes', array( __CLASS__, 'themes' ), 99 );
+		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'guard_plugins' ), 99 );
+		add_filter( 'site_transient_update_themes', array( __CLASS__, 'guard_themes' ), 99 );
+		add_filter( 'auto_update_core', array( __CLASS__, 'core_auto_update' ), 99, 2 );
+		add_filter( 'allow_minor_auto_core_updates', array( __CLASS__, 'allow_minor_core' ), 99 );
+		add_filter( 'allow_major_auto_core_updates', array( __CLASS__, 'allow_major_core' ), 99 );
+		add_filter( 'allow_dev_auto_core_updates', array( __CLASS__, 'allow_dev_core' ), 99 );
+		add_action( 'admin_notices', array( __CLASS__, 'update_notice' ) );
+	}
+
+	/**
+	 * Retrieve a valid GitHub release and package URL.
+	 *
+	 * @param array $mapping Resource mapping.
+	 * @return array|false
+	 */
+	private static function offer( $mapping ) {
+		$source = WP_Store_Sources::get( $mapping['source_id'] );
+		if ( ! $source || empty( $mapping['repo_full_name'] ) ) {
+			return false;
+		}
+		$cache_key = 'wps_release_' . md5( $mapping['repo_full_name'] );
+		$release   = get_transient( $cache_key );
+		if ( false === $release ) {
+			$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'] );
+		}
+		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
+			return false;
+		}
+		$version = ltrim( (string) $release['tag_name'], 'vV' );
+		if ( ! preg_match( '/^\d+(?:\.\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) ) {
+			return false;
+		}
+		$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'] );
+		if ( is_wp_error( $package ) ) {
+			return false;
+		}
+		return array(
+			'version' => $version,
+			'package' => $package,
+			'url'     => isset( $release['html_url'] ) ? $release['html_url'] : '',
+		);
+	}
+
+	/**
+	 * Inject plugin update offers.
+	 *
+	 * @param object $transient Update transient.
+	 * @return object
+	 */
+	public static function plugins( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
+			return $transient;
+		}
+		foreach ( WP_Store_Manifest::all() as $mapping ) {
+			if ( 'plugin' !== $mapping['type'] || empty( $mapping['plugin_file'] ) || ! isset( $transient->checked[ $mapping['plugin_file'] ] ) ) {
+				continue;
+			}
+			unset( $transient->response[ $mapping['plugin_file'] ] );
+			$offer = self::offer( $mapping );
+			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['plugin_file'] ], '>' ) ) {
+				$transient->response[ $mapping['plugin_file'] ] = (object) array(
+					'slug'            => $mapping['slug'],
+					'plugin'          => $mapping['plugin_file'],
+					'new_version'     => $offer['version'],
+					'url'             => $offer['url'],
+					'package'         => $offer['package'],
+					'_wp_store_source'=> true,
+				);
+			}
+		}
+		return $transient;
+	}
+
+	/**
+	 * Inject theme update offers.
+	 *
+	 * @param object $transient Update transient.
+	 * @return object
+	 */
+	public static function themes( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
+			return $transient;
+		}
+		foreach ( WP_Store_Manifest::all() as $mapping ) {
+			if ( 'theme' !== $mapping['type'] || empty( $mapping['stylesheet'] ) || ! isset( $transient->checked[ $mapping['stylesheet'] ] ) ) {
+				continue;
+			}
+			unset( $transient->response[ $mapping['stylesheet'] ] );
+			$offer = self::offer( $mapping );
+			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['stylesheet'] ], '>' ) ) {
+				$transient->response[ $mapping['stylesheet'] ] = array(
+					'theme'           => $mapping['stylesheet'],
+					'new_version'     => $offer['version'],
+					'url'             => $offer['url'],
+					'package'         => $offer['package'],
+					'_wp_store_source'=> true,
+				);
+			}
+		}
+		return $transient;
+	}
+
+	/**
+	 * Prevent WP.org from replacing a mapped GitHub plugin update.
+	 *
+	 * @param object $transient Update transient.
+	 * @return object
+	 */
+	public static function guard_plugins( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->response ) ) {
+			return $transient;
+		}
+		foreach ( WP_Store_Manifest::all() as $mapping ) {
+			if ( 'plugin' !== $mapping['type'] || 'wordpress.org' === $mapping['source_id'] || empty( $mapping['plugin_file'] ) ) {
+				continue;
+			}
+			$offer = isset( $transient->response[ $mapping['plugin_file'] ] ) ? $transient->response[ $mapping['plugin_file'] ] : null;
+			if ( $offer && empty( $offer->_wp_store_source ) ) {
+				unset( $transient->response[ $mapping['plugin_file'] ] );
+			}
+		}
+		return $transient;
+	}
+
+	/**
+	 * Prevent WP.org from replacing a mapped GitHub theme update.
+	 *
+	 * @param object $transient Update transient.
+	 * @return object
+	 */
+	public static function guard_themes( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->response ) ) {
+			return $transient;
+		}
+		foreach ( WP_Store_Manifest::all() as $mapping ) {
+			if ( 'theme' !== $mapping['type'] || 'wordpress.org' === $mapping['source_id'] || empty( $mapping['stylesheet'] ) ) {
+				continue;
+			}
+			$offer = isset( $transient->response[ $mapping['stylesheet'] ] ) ? $transient->response[ $mapping['stylesheet'] ] : null;
+			if ( $offer && empty( $offer['_wp_store_source'] ) ) {
+				unset( $transient->response[ $mapping['stylesheet'] ] );
+			}
+		}
+		return $transient;
+	}
+
+	/**
+	 * Apply the explicit WP-Store automatic Core update setting.
+	 *
+	 * WordPress Core packages remain downloaded from the official WordPress update API.
+	 *
+	 * @param bool  $update Whether Core should update automatically.
+	 * @param array $item Core update data.
+	 * @return bool
+	 */
+	public static function core_auto_update( $update, $item ) {
+		unset( $item );
+		$settings = get_option( 'wp_store_settings', array() );
+		if ( isset( $settings['core_auto_updates'] ) ) {
+			return (bool) $settings['core_auto_updates'];
+		}
+		return $update;
+	}
+
+	/**
+	 * Preserve or disable minor Core automatic updates.
+	 *
+	 * @param bool $allow Whether minor updates are allowed.
+	 * @return bool
+	 */
+	public static function allow_minor_core( $allow ) {
+		$settings = get_option( 'wp_store_settings', array() );
+		return isset( $settings['core_auto_updates'] ) ? (bool) $settings['core_auto_updates'] : $allow;
+	}
+
+	/**
+	 * Preserve or disable major Core automatic updates.
+	 *
+	 * @param bool $allow Whether major updates are allowed.
+	 * @return bool
+	 */
+	public static function allow_major_core( $allow ) {
+		$settings = get_option( 'wp_store_settings', array() );
+		return isset( $settings['core_major_auto_updates'] ) ? (bool) $settings['core_major_auto_updates'] : $allow;
+	}
+
+	/**
+	 * Preserve or disable development Core automatic updates.
+	 *
+	 * @param bool $allow Whether development updates are allowed.
+	 * @return bool
+	 */
+	public static function allow_dev_core( $allow ) {
+		$settings = get_option( 'wp_store_settings', array() );
+		return isset( $settings['core_dev_auto_updates'] ) ? (bool) $settings['core_dev_auto_updates'] : $allow;
+	}
+
+	/**
+	 * Explain the Core update channel and current policy.
+	 *
+	 * @return void
+	 */
+	public static function update_notice() {
+		if ( ! current_user_can( 'update_core' ) || ! isset( $_GET['page'] ) || 'wp-store' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
+			return;
+		}
+		echo '<div class="notice notice-info"><p>';
+		esc_html_e( 'WordPress Core updates are checked and installed by the native WordPress updater. WP-Store controls automatic Core update policy; GitHub sources are used only for mapped plugins and themes.', 'wp-store' );
+		echo '</p></div>';
+	}
 }
