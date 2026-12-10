@@ -102,6 +102,39 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
+	 * Detect updates when a repository publishes SemVer tags but no GitHub Release.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_update_accepts_tag_only_repository_version() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/tag-only-plugin',
+				'type'           => 'plugin',
+				'slug'           => 'tag-only-plugin',
+				'plugin_file'    => 'tag-only-plugin/tag-only-plugin.php',
+			)
+		);
+		$GLOBALS['wp_store_test_release'] = array(
+			'tag_name' => 'v1.8.0',
+			'html_url' => 'https://github.com/ExampleOrg/tag-only-plugin/releases/tag/v1.8.0',
+			'assets'   => array(),
+		);
+		$transient = (object) array(
+			'checked'  => array( 'tag-only-plugin/tag-only-plugin.php' => '1.2.0' ),
+			'response' => array(),
+		);
+
+		$result = WP_Store_Updater::plugins( $transient );
+
+		$this->assertArrayHasKey( 'tag-only-plugin/tag-only-plugin.php', $result->response );
+		$this->assertSame( '1.8.0', $result->response['tag-only-plugin/tag-only-plugin.php']->new_version );
+		$this->assertSame( 'https://api.github.com/repos/ExampleOrg/tag-only-plugin/zipball/v1.8.0', $result->response['tag-only-plugin/tag-only-plugin.php']->package );
+	}
+
+	/**
 	 * Initialize a missing response collection before adding a mapped GitHub update.
 	 *
 	 * @return void
