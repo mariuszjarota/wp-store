@@ -47,7 +47,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_repository_plugin_header_classifies_plugin() {
-		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\\nTheme Name: Conflicting Theme\\n*/", "<?php\\n/*\\nPlugin Name: Example Plugin\\n*/" ) );
+		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\nTheme Name: Conflicting Theme\n*/", "<?php\n/*\nPlugin Name: Example Plugin\n*/" ) );
 	}
 
 	/**
