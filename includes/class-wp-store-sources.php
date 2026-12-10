@@ -230,7 +230,7 @@ final class WP_Store_Sources {
 				break;
 			}
 		}
-		set_transient( $cache_key, $repositories, 10 * 60 );
+		set_transient( $cache_key, $repositories, 12 * HOUR_IN_SECONDS );
 		// Keep a longer-lived fallback separately from the short freshness cache.
 		set_transient( $stale_key, $repositories, 7 * 24 * 60 * 60 );
 		return $repositories;
@@ -467,7 +467,7 @@ final class WP_Store_Sources {
 			'tags'        => array_slice( array_map( 'sanitize_text_field', $topics ), 0, 6 ),
 			'description' => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
 		);
-		set_transient( $cache_key, $metadata, 6 * 60 * 60 );
+		set_transient( $cache_key, $metadata, 12 * HOUR_IN_SECONDS );
 		set_transient( $stale_key, $metadata, 7 * 24 * HOUR_IN_SECONDS );
 		return $metadata;
 	}
