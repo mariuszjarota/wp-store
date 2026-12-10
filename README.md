@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.4.3 -->
+<!-- WP_STORE_VERSION=1.4.4 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">

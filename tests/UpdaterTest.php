@@ -74,6 +74,32 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
+	 * Recover a GitHub update mapping for a plugin installed from a local ZIP.
+	 *
+	 * @return void
+	 */
+	public function test_local_plugin_install_is_mapped_to_exact_matching_github_repository() {
+		$source = WP_Store_Sources::add( 'mariuszjarota' );
+		WP_Store_Updater::map_installed_plugins(
+			array(
+				'wp-quick-install/wp-quick-install.php' => array( 'Version' => '1.6.0' ),
+			),
+			array(
+				array(
+					'source_id' => $source['id'],
+					'full'      => 'mariuszjarota/wp-quick-install',
+					'repo'      => 'wp-quick-install',
+				),
+			)
+		);
+
+		$mapping = WP_Store_Manifest::by_file( 'wp-quick-install/wp-quick-install.php' );
+		$this->assertIsArray( $mapping );
+		$this->assertSame( 'mariuszjarota/wp-quick-install', $mapping['repo_full_name'] );
+		$this->assertSame( '1.6.0', $mapping['version'] );
+	}
+
+	/**
 	 * Add a mapped GitHub plugin to a transient that WordPress already cached.
 	 *
 	 * @return void
