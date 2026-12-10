@@ -15,6 +15,7 @@ $GLOBALS['wp_store_test_options']    = array();
 $GLOBALS['wp_store_test_transients'] = array();
 $GLOBALS['wp_store_test_filters']    = array();
 $GLOBALS['wp_store_test_admin_menu'] = array();
+$GLOBALS['wp_store_test_github_response'] = new WP_Error( 'wp_store_test_unconfigured', 'No GitHub response configured.' );
 $GLOBALS['wp_store_test_release']    = array(
 	'tag_name' => 'v2.0.0',
 	'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
