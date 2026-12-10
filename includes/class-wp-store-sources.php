@@ -460,6 +460,11 @@ final class WP_Store_Sources {
 					}
 				}
 			}
+		} else {
+			$tags = WP_Store_GitHub::get( $base . '/tags?per_page=1', $source );
+			if ( is_array( $tags ) && ! empty( $tags[0]['name'] ) ) {
+				$version = ltrim( (string) $tags[0]['name'], 'vV' );
+			}
 		}
 
 		if ( '' === $image ) {
