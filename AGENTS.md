@@ -25,7 +25,14 @@ Use SemVer `MAJOR.MINOR.PATCH` with three numeric components and no leading zero
 
 Before merge and before release, run PHP syntax, WPCS, PHPStan, PHPUnit, Gitleaks, and the official WordPress Plugin Check (`wp plugin check wp-store`). The release pipeline must also build the clean ZIP and scan that exact archive using ClamAV. Never suppress a real finding merely to get a green badge; fix it or document a narrowly justified exception.
 
-## Source priority and ownership\n\n- GitHub sources have numeric priorities: lower values win. `mariuszjarota` defaults to 10, other owners to 100 and WordPress.org is always last (9999).\n- The combined catalog must render only the highest-priority source for a duplicate plugin/theme slug. A source-specific filter may intentionally show that source's own entry.\n- Installed GitHub-managed resources can be explicitly pinned to a matching configured source. The manifest's `source_id` and `repo_full_name` are authoritative for update delivery; do not silently change them during discovery.\n- WordPress.org API records must be normalized for both plugin and theme response shapes before rendering. Add regression tests for icons/screenshots, title, author, version, description and tags.\n\n## Packaging
+## Source priority and ownership
+
+- GitHub sources have numeric priorities: lower values win. `mariuszjarota` defaults to 10, other owners to 100 and WordPress.org is always last (9999).
+- The combined catalog must render only the highest-priority source for a duplicate plugin/theme slug. A source-specific filter may intentionally show that source's own entry.
+- Installed GitHub-managed resources can be explicitly pinned to a matching configured source. The manifest's `source_id` and `repo_full_name` are authoritative for update delivery; do not silently change them during discovery.
+- WordPress.org API records must be normalized for both plugin and theme response shapes before rendering. Add regression tests for icons/screenshots, title, author, version, description and tags.
+
+## Packaging
 
 The release ZIP must contain a single top-level `wp-store/` directory, production PHP and runtime assets (including `assets/logo.svg`), and the README/license. Exclude tests, vendor, Composer files, PHPCS/PHPStan/PHPUnit configuration, Git metadata and developer workflows. Verify the archive contents before publishing.
 
