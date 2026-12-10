@@ -122,7 +122,7 @@ final class WP_Store_Updater_Test extends TestCase {
 			'html_url' => 'https://github.com/ExampleOrg/tag-only-plugin/releases/tag/v1.8.0',
 			'assets'   => array(),
 		);
-		$transient = (object) array(
+		$transient                        = (object) array(
 			'checked'  => array( 'tag-only-plugin/tag-only-plugin.php' => '1.2.0' ),
 			'response' => array(),
 		);
