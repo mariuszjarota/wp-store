@@ -1,0 +1,6 @@
+<?php
+defined('ABSPATH')||exit;
+final class WP_Store_Installer{
+ public static function init(){add_filter('upgrader_source_selection',array('WP_Store_Zip','normalize'),20,4);}
+ public static function install($id,$repo,$type,$slug,$tag=''){if(!in_array($type,array('plugin','theme'),true))return new WP_Error('type','Invalid type');if(!current_user_can($type==='plugin'?'install_plugins':'install_themes'))return new WP_Error('cap','Insufficient permissions');$s=WP_Store_Sources::get($id);if(!$s)return new WP_Error('source','Unknown source');$url=WP_Store_GitHub::package($s,$repo,$tag);if(is_wp_error($url))return $url;$tmp=download_url($url,60);if(is_wp_error($tmp))return $tmp;$valid=WP_Store_Zip::validate($tmp);if(is_wp_error($valid)){@unlink($tmp);return $valid;}set_transient('wps_pending',array('source_id'=>$id,'repo_full_name'=>$repo,'type'=>$type,'slug'=>sanitize_title($slug),'version'=>$tag),15*MINUTE_IN_SECONDS);require_once ABSPATH.'wp-admin/includes/class-wp-upgrader.php';$skin=new Automatic_Upgrader_Skin();$u=$type==='plugin'?new Plugin_Upgrader($skin):new Theme_Upgrader($skin);$r=$u->install($tmp,array('overwrite_package'=>true,'clear_destination'=>false,'abort_if_destination_exists'=>false));@unlink($tmp);if(is_wp_error($r)||!$r){delete_transient('wps_pending');return is_wp_error($r)?$r:new WP_Error('install','Install failed');}return true;}
+}
