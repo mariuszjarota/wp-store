@@ -68,6 +68,19 @@ final class WP_Store_Manifest {
 	}
 
 	/**
+	 * Remove a plugin mapping by its installed plugin file.
+	 *
+	 * @param string $plugin_file Plugin basename.
+	 * @return void
+	 */
+	public static function remove_by_file( $plugin_file ) {
+		$mapping = self::by_file( $plugin_file );
+		if ( $mapping ) {
+			self::remove( 'plugin', $mapping['slug'] );
+		}
+	}
+
+	/**
 	 * Find a plugin mapping by its plugin file.
 	 *
 	 * @param string $plugin_file Plugin basename.
