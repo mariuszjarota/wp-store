@@ -729,7 +729,7 @@ final class WP_Store_Admin {
 				}
 			}
 		}
-		if ( is_array( $mapping ) && $mapping['slug'] !== sanitize_title( $selected_repository['repo'] ) ) {
+		if ( is_array( $mapping ) && sanitize_title( $selected_repository['repo'] ) !== $mapping['slug'] ) {
 			wp_die( esc_html__( 'Wybrane repozytorium ma inny slug niż zainstalowany zasób.', 'wp-store' ) );
 		}
 		if ( ! is_array( $mapping ) ) {
