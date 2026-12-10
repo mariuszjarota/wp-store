@@ -1,45 +1,119 @@
 name: CI
+
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
   security-events: write
+  actions: write
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
-  checks:
+  quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          coverage: none
           tools: composer:v2
-      - run: composer install --no-interaction --prefer-dist
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
       - name: PHP syntax
-        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
-      - name: WPCS autofix and verify
         run: |
-          vendor/bin/phpcbf --standard=phpcs.xml.dist . || true
-          vendor/bin/phpcs --standard=phpcs.xml.dist --warning-severity=0 .
-      - run: composer phpstan
-      - run: composer test
-      - uses: gitleaks/gitleaks-action@v2
+          find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+
+      - name: WordPress Coding Standards
+        run: composer lint
+
+      - name: PHPStan
+        run: composer phpstan
+
+      - name: PHPUnit
+        run: composer test
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and scan package
+
+      - name: Build distributable ZIP
+        shell: bash
         run: |
+          set -euo pipefail
+          rm -rf dist wp-store-ci.zip
           mkdir -p dist/wp-store
-          rsync -a --exclude=.git --exclude=.github --exclude=tests --exclude=vendor --exclude=composer.json --exclude=phpcs.xml.dist --exclude=phpstan.neon.dist --exclude=phpunit.xml.dist ./ dist/wp-store/
-          cd dist && zip -qr ../wp-store-ci.zip wp-store
+          rsync -a ./ dist/wp-store/ \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='tests' \
+            --exclude='vendor' \
+            --exclude='dist' \
+            --exclude='composer.json' \
+            --exclude='composer.lock' \
+            --exclude='phpcs.xml.dist' \
+            --exclude='phpstan.neon.dist' \
+            --exclude='phpunit.xml.dist' \
+            --exclude='README.md'
+          cd dist
+          zip -qr ../wp-store-ci.zip wp-store
           cd ..
-          sudo apt-get update && sudo apt-get install -y clamav
+          unzip -t wp-store-ci.zip
+          unzip -Z1 wp-store-ci.zip | grep -Fx 'wp-store/wp-store.php'
+          if unzip -Z1 wp-store-ci.zip | grep -Eq '(^|/)(tests|vendor|\.github)/'; then
+            echo 'Development files found in distributable.' >&2
+            exit 1
+          fi
+
+      - name: Install and update ClamAV signatures
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clamav
+          sudo systemctl stop clamav-freshclam || true
           sudo freshclam
-          clamscan --infected wp-store-ci.zip
-      - name: Cleanup artifacts
+
+      - name: Scan distributable
+        run: clamscan --infected --no-summary wp-store-ci.zip
+
+      - name: Upload validated package
+        uses: actions/upload-artifact@v4
+        with:
+          name: wp-store-ci-${{ github.sha }}
+          path: wp-store-ci.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Delete expired repository artifacts and caches
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set +e
+          gh cache delete --all --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == true) | .id' |
+            while read -r artifact_id; do
+              [ -n "$artifact_id" ] && gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id" >/dev/null 2>&1
+            done
+
+      - name: Clean runner workspace
         if: always()
-        run: rm -rf dist wp-store-ci.zip
+        run: |
+          rm -rf dist wp-store-ci.zip
+          rm -rf "${RUNNER_TEMP:?}/_"* 2>/dev/null || true
