@@ -29,7 +29,10 @@ function add_action( $hook ) {
 /**
  * Stub WordPress filter registration.
  *
- * @param string $hook Hook name.
+ * @param string   $hook Hook name.
+ * @param callable $callback Filter callback.
+ * @param int      $priority Filter priority.
+ * @param int      $accepted_args Number of accepted arguments.
  * @return bool
  */
 function add_filter( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {
@@ -197,35 +200,7 @@ require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-sources.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-manifest.php';
 
-/**
- * GitHub API test double for updater tests.
- */
-class WP_Store_GitHub {
-	/**
-	 * Return the configured test release.
-	 *
-	 * @param array  $source Source.
-	 * @param string $full_name Repository.
-	 * @return array
-	 */
-	public static function release( $source, $full_name ) {
-		unset( $source, $full_name );
-		return $GLOBALS['wp_store_test_release'];
-	}
-
-	/**
-	 * Return a deterministic test package URL.
-	 *
-	 * @param array  $source Source.
-	 * @param string $full_name Repository.
-	 * @param string $tag Release tag.
-	 * @return string
-	 */
-	public static function package( $source, $full_name, $tag = '' ) {
-		unset( $source );
-		return 'https://api.github.com/repos/' . $full_name . '/zipball/' . $tag;
-	}
-}
+require __DIR__ . '/class-wp-store-github.php';
 
 require dirname( __DIR__ ) . '/includes/class-wp-store-updater.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-catalog.php';
