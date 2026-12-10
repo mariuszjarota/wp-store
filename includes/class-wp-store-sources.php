@@ -153,7 +153,9 @@ final class WP_Store_Sources {
 		$source['access'] = 'private';
 		self::save( $source );
 		delete_transient( 'wps_repos_' . md5( $id ) );
+		delete_transient( 'wps_repos_' . md5( $id ) . '_stale' );
 		delete_transient( 'wps_catalog_' . md5( $id ) );
+		delete_transient( 'wps_catalog_' . md5( $id ) . '_stale' );
 		return true;
 	}
 
