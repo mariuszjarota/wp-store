@@ -11,3 +11,4 @@
    - MAJOR for breaking changes.
 7. A release-worthy PR must update `Version:` in `wp-store.php`, `WP_STORE_VERSION`, and the README version reference together. The release workflow creates the matching `vX.Y.Z` tag only after all checks and the ClamAV archive scan pass.
 8. After merge, verify the GitHub Release and its `wp-store-X.Y.Z.zip` asset. See [Release process](README.md#release-process).
+\n\n## Catalog behavior and source precedence\n\nWhen changing catalog code, preserve the normalized WordPress.org plugin/theme model and source-priority rules documented in [AGENTS.md](AGENTS.md). Add regression tests for both API response shapes. Lower numeric source priority wins slug collisions; the installed manifest remains the source of truth for updates.\n
