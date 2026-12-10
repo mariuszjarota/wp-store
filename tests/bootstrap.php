@@ -249,3 +249,31 @@ require __DIR__ . '/class-wp-store-github.php';
 
 require dirname( __DIR__ ) . '/includes/class-wp-store-updater.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-catalog.php';
+
+/**
+ * Stub removal of a top-level admin menu.
+ *
+ * @param string $menu_slug Menu slug.
+ * @return bool
+ */
+function remove_menu_page( $menu_slug ) {
+	$GLOBALS['wp_store_test_admin_menu']['removed'][] = $menu_slug;
+	return true;
+}
+
+/**
+ * Stub registration of a top-level admin menu.
+ *
+ * @param string   $page_title Page title.
+ * @param string   $menu_title Menu title.
+ * @param string   $capability Required capability.
+ * @param string   $menu_slug Menu slug.
+ * @param callable $callback Page callback.
+ * @param string   $icon_url Menu icon.
+ * @param int      $position Menu position.
+ * @return string
+ */
+function add_menu_page( $page_title, $menu_title, $capability, $menu_slug, $callback, $icon_url = '', $position = null ) {
+	$GLOBALS['wp_store_test_admin_menu']['added'][] = array( $page_title, $menu_title, $capability, $menu_slug, $callback, $icon_url, $position );
+	return 'toplevel_page_' . $menu_slug;
+}
