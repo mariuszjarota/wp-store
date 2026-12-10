@@ -340,6 +340,12 @@ final class WP_Store_Admin {
 		foreach ( $plugins as $file => $plugin ) {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$source  = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
+			if ( ! is_array( $mapping ) ) {
+				$plugin_slug = sanitize_title( dirname( $file ) );
+				if ( '.' === $plugin_slug ) { $plugin_slug = sanitize_title( basename( $file, '.php' ) ); }
+				$preferred = WP_Store_Sources::preferred_repo( $plugin_slug );
+				if ( $preferred ) { $source = $preferred['full']; }
+			}
 			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
 				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
 				if ( $preferred ) { $source = $preferred['full']; }
@@ -379,6 +385,10 @@ final class WP_Store_Admin {
 				}
 			}
 			$source = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
+			if ( ! is_array( $mapping ) ) {
+				$preferred = WP_Store_Sources::preferred_repo( $slug );
+				if ( $preferred ) { $source = $preferred['full']; }
+			}
 			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
 				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
 				if ( $preferred ) { $source = $preferred['full']; }
