@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
 
 /**
- * Ensure WP Store replaces only the native Add Plugins entry.
+ * Ensure the top-level Plugins entry opens WP Store directly.
  */
 final class WP_Store_Admin_Menu_Test extends TestCase {
 	/**
@@ -19,25 +19,24 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_admin_menu'] = array();
+		$GLOBALS['wp_store_test_admin_menu'] = array(
+			'removed' => array(),
+			'added'   => array(),
+		);
 	}
 
 	/**
-	 * Keep the Plugins parent, installed plugins and unrelated submenus intact.
+	 * Replace the native Plugins menu with the WP Store catalog.
 	 *
 	 * @return void
 	 */
-	public function test_store_replaces_only_the_native_add_plugins_submenu() {
+	public function test_store_replaces_the_native_plugins_menu(): void {
 		WP_Store_Admin::menu();
 
-		$this->assertSame(
-			array( array( 'plugins.php', 'plugin-install.php' ) ),
-			$GLOBALS['wp_store_test_admin_menu']['removed']
-		);
+		$this->assertSame( array( 'plugins.php' ), $GLOBALS['wp_store_test_admin_menu']['removed'] );
 		$this->assertCount( 1, $GLOBALS['wp_store_test_admin_menu']['added'] );
-		$this->assertSame( 'plugins.php', $GLOBALS['wp_store_test_admin_menu']['added'][0][0] );
-		$this->assertSame( 'WP Store', $GLOBALS['wp_store_test_admin_menu']['added'][0][1] );
-		$this->assertSame( 'Dodaj wtyczkę', $GLOBALS['wp_store_test_admin_menu']['added'][0][2] );
-		$this->assertSame( 'wp-store', $GLOBALS['wp_store_test_admin_menu']['added'][0][4] );
+		$this->assertSame( 'Wtyczki', $GLOBALS['wp_store_test_admin_menu']['added'][0][0] );
+		$this->assertSame( 'Wtyczki', $GLOBALS['wp_store_test_admin_menu']['added'][0][1] );
+		$this->assertSame( 'wp-store', $GLOBALS['wp_store_test_admin_menu']['added'][0][3] );
 	}
 }

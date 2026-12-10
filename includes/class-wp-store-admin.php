@@ -35,8 +35,17 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function menu() {
-		remove_submenu_page( 'plugins.php', 'plugin-install.php' );
-		add_submenu_page( 'plugins.php', __( 'WP Store', 'wp-store' ), __( 'Dodaj wtyczkę', 'wp-store' ), 'manage_options', 'wp-store', array( __CLASS__, 'page' ) );
+		// Replace the native Plugins screen with WP Store as the primary destination.
+		remove_menu_page( 'plugins.php' );
+		add_menu_page(
+			__( 'Wtyczki', 'wp-store' ),
+			__( 'Wtyczki', 'wp-store' ),
+			'manage_options',
+			'wp-store',
+			array( __CLASS__, 'page' ),
+			'dashicons-admin-plugins',
+			65
+		);
 	}
 
 	/**
@@ -46,7 +55,7 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function assets( $hook ) {
-		if ( 'plugins_page_wp-store' !== $hook ) {
+		if ( 'toplevel_page_wp-store' !== $hook ) {
 			return;
 		}
 		add_thickbox();
