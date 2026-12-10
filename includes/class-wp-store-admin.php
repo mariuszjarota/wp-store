@@ -422,7 +422,21 @@ final class WP_Store_Admin {
 	 * @return string
 	 */
 	private static function pin_source_form( $mapping, $type, $installed_file ) {
-		if ( ! is_array( $mapping ) ) { return ''; }
+		if ( ! is_array( $mapping ) ) {
+			$slug = 'plugin' === $type ? sanitize_title( dirname( $installed_file ) ) : sanitize_title( $installed_file );
+			if ( '.' === $slug || '' === $slug ) {
+				$slug = sanitize_title( basename( $installed_file, '.php' ) );
+			}
+			$preferred = WP_Store_Sources::preferred_repo( $slug );
+			if ( ! $preferred ) { return ''; }
+			$mapping = array(
+				'source_id' => $preferred['source_id'],
+				'repo_full_name' => $preferred['full'],
+				'slug' => $slug,
+				'type' => $type,
+				'source_pinned' => false,
+			);
+		}
 		$options = '';
 		$current_source = $mapping['source_id'];
 		$current_repo = $mapping['repo_full_name'];
@@ -681,6 +695,21 @@ final class WP_Store_Admin {
 		$source_id = sanitize_key( wp_unslash( $_POST['target'] ?? '' ) );
 		$repo = sanitize_text_field( wp_unslash( $_POST['repo'] ?? '' ) );
 		$installed_file = sanitize_text_field( wp_unslash( $_POST['plugin_file'] ?? $_POST['stylesheet'] ?? '' ) );
+		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || '' === $installed_file ) {
+			wp_die( esc_html__( 'Nieprawidłowy zasób.', 'wp-store' ) );
+		}
+
+		$selected_repository = null;
+		foreach ( WP_Store_Sources::all_repos() as $candidate ) {
+			if ( $candidate['source_id'] === $source_id && $candidate['full'] === $repo ) {
+				$selected_repository = $candidate;
+				break;
+			}
+		}
+		if ( ! $selected_repository ) {
+			wp_die( esc_html__( 'Wybrane repozytorium nie jest dostępne w tym źródle.', 'wp-store' ) );
+		}
+
 		$mapping = 'plugin' === $type ? WP_Store_Manifest::by_file( $installed_file ) : null;
 		if ( 'theme' === $type ) {
 			foreach ( WP_Store_Manifest::all() as $candidate_mapping ) {
@@ -690,22 +719,41 @@ final class WP_Store_Admin {
 				}
 			}
 		}
-		$slug = is_array( $mapping ) && isset( $mapping['slug'] ) ? $mapping['slug'] : '';
-		$valid = false;
-		foreach ( WP_Store_Sources::all_repos() as $candidate ) {
-			if ( $candidate['source_id'] === $source_id && $candidate['full'] === $repo && sanitize_title( $candidate['repo'] ) === $slug ) {
-				$valid = true;
-				break;
-			}
+		if ( is_array( $mapping ) && $mapping['slug'] !== sanitize_title( $selected_repository['repo'] ) ) {
+			wp_die( esc_html__( 'Wybrane repozytorium ma inny slug niż zainstalowany zasób.', 'wp-store' ) );
 		}
-		if ( ! $valid || ! is_array( $mapping ) || ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
-			wp_die( esc_html__( 'Nie można przypisać wybranego źródła do tego zasobu.', 'wp-store' ) );
+		if ( ! is_array( $mapping ) ) {
+			$mapping = array(
+				'type' => $type,
+				'slug' => sanitize_title( $selected_repository['repo'] ),
+				'plugin_file' => '',
+				'stylesheet' => '',
+				'version' => '',
+			);
+			if ( 'plugin' === $type ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+				if ( 0 !== validate_file( $installed_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $installed_file ) ) {
+					wp_die( esc_html__( 'Zainstalowany plik wtyczki nie istnieje.', 'wp-store' ) );
+				}
+				$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
+				$mapping['plugin_file'] = $installed_file;
+				$mapping['version'] = isset( $plugin_data['Version'] ) ? $plugin_data['Version'] : '';
+			} else {
+				$theme = wp_get_theme( $installed_file );
+				if ( ! $theme->exists() ) {
+					wp_die( esc_html__( 'Zainstalowany motyw nie istnieje.', 'wp-store' ) );
+				}
+				$mapping['stylesheet'] = $installed_file;
+				$mapping['version'] = $theme->get( 'Version' );
+			}
 		}
 		$mapping['source_id'] = $source_id;
 		$mapping['repo_full_name'] = $repo;
 		$mapping['source_pinned'] = true;
 		$result = WP_Store_Manifest::put( $mapping );
-		if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ) ); }
+		if ( is_wp_error( $result ) ) {
+			wp_die( esc_html( $result->get_error_message() ) );
+		}
 		self::go( 'installed' );
 	}
 
