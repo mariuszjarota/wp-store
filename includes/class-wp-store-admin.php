@@ -220,7 +220,13 @@ final class WP_Store_Admin {
 					if ( 'all' === $source && isset( $seen_slugs[ $item->slug ] ) ) { continue; }
 					self::card( $item, $type, 'wordpress.org', '', 9999 );
 				}
-				echo '</div><div class="wp-store-pagination"><span>' . esc_html( sprintf( __( 'Strona %1$d z %2$d — wyników: %3$d', 'wp-store' ), $catalog['page'], $catalog['pages'], $catalog['results'] ) ) . '</span>';
+				echo '</div><div class="wp-store-pagination"><span>' . esc_html( sprintf(
+							/* translators: 1: current page, 2: total pages, 3: total results. */
+							__( 'Strona %1$d z %2$d — wyników: %3$d', 'wp-store' ),
+							$catalog['page'],
+							$catalog['pages'],
+							$catalog['results']
+						) ) . '</span>';
 				if ( $catalog['page'] > 1 ) {
 					$previous_url = add_query_arg( array( 'page' => 'wp-store', 'tab' => $tab, 's' => $search, 'source' => $source, 'paged' => $page - 1 ), admin_url( 'admin.php' ) );
 					echo '<a class="button" href="' . esc_url( $previous_url ) . '">' . esc_html__( 'Poprzednia', 'wp-store' ) . '</a>';
@@ -335,6 +341,7 @@ final class WP_Store_Admin {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$source  = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
 
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
 			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'plugin', $file ) . '</td><td>';
 
 			if ( ! is_plugin_active( $file ) ) {
@@ -369,6 +376,7 @@ final class WP_Store_Admin {
 			}
 			$source = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
 
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
 			echo '<tr><td>' . esc_html( $theme->get( 'Name' ) ) . '</td><td>' . esc_html__( 'Motyw', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'theme', $slug ) . '</td><td>';
 
 			if ( get_stylesheet() !== $slug && current_user_can( 'switch_themes' ) ) {
@@ -638,6 +646,7 @@ final class WP_Store_Admin {
 	public static function priorities() {
 		self::guard();
 		check_admin_referer( 'wp_store_priorities' );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values are normalized with absint in update_priorities().
 		$priorities = isset( $_POST['priorities'] ) && is_array( $_POST['priorities'] ) ? wp_unslash( $_POST['priorities'] ) : array();
 		WP_Store_Sources::update_priorities( $priorities );
 		self::go( 'sources' );
