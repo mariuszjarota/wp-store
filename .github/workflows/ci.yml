@@ -93,9 +93,14 @@ jobs:
           rm -rf dist wp-store-ci.zip
           mkdir -p dist/wp-store
           rsync -a ./ dist/wp-store/ \
+            --exclude='.*' \
             --exclude='.git' \
             --exclude='.gitignore' \
             --exclude='.github' \
+            --exclude='AGENTS.md' \
+            --exclude='CONTRIBUTING.md' \
+            --exclude='README.md' \
+            --exclude='docs' \
             --exclude='tests' \
             --exclude='vendor' \
             --exclude='dist' \
