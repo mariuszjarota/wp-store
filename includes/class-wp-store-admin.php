@@ -63,7 +63,7 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function assets( $hook ) {
-		if ( 'plugins_page_wp-store' !== $hook ) {
+		if ( 'toplevel_page_wp-store' !== $hook ) {
 			return;
 		}
 		add_thickbox();
