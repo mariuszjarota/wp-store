@@ -299,6 +299,7 @@ final class WP_Store_Sources {
 	 * @param array       $root Root directory entries.
 	 * @param array       $manifest Decoded wp-store.json manifest.
 	 * @param string      $style_content Root style.css contents.
+	 * @param string      $plugin_content Plugin PHP file contents.
 	 * @return string
 	 */
 	public static function classify_repository( $repository, $root = array(), $manifest = array(), $style_content = '', $plugin_content = '' ) {
