@@ -587,6 +587,8 @@ final class WP_Store_Sources {
 				set_transient( $cache_key . '_stale', $catalog, 30 * DAY_IN_SECONDS );
 			}
 			foreach ( $catalog as $repository ) {
+				// Priorities are administrator settings and may change independently of cached metadata.
+				$repository['priority'] = self::priority( $id );
 				if ( '' === $type || $type === $repository['type'] ) {
 					$output[] = $repository;
 				}
