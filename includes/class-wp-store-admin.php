@@ -256,8 +256,17 @@ final class WP_Store_Admin {
 		$installed = false;
 		if ( 'plugin' === $type ) {
 			if ( ! function_exists( 'get_plugins' ) ) { require_once ABSPATH . 'wp-admin/includes/plugin.php'; }
-			$installed_plugins = get_plugins( '/' . $slug );
-			$installed = ! empty( $installed_plugins );
+			$installed_plugins = get_plugins();
+			foreach ( $installed_plugins as $plugin_file => $plugin_data ) {
+				$plugin_slug = sanitize_title( dirname( $plugin_file ) );
+				if ( '.' === $plugin_slug ) {
+					$plugin_slug = sanitize_title( basename( $plugin_file, '.php' ) );
+				}
+				if ( $slug === $plugin_slug ) {
+					$installed = true;
+					break;
+				}
+			}
 		} else {
 			if ( ! function_exists( 'wp_get_theme' ) ) { require_once ABSPATH . 'wp-admin/includes/theme.php'; }
 			$installed_theme = wp_get_theme( $slug );
@@ -294,12 +303,14 @@ final class WP_Store_Admin {
 				$url = admin_url( 'theme-install.php?theme=' . rawurlencode( $slug ) . '&TB_iframe=true&width=780&height=650' );
 			}
 			echo '<a class="button button-primary thickbox wp-store-card-action" href="' . esc_url( $url ) . '">' . esc_html__( 'Szczegóły / instalacja', 'wp-store' ) . '</a>';
+		} elseif ( $installed ) {
+			echo '<button type="button" class="button wp-store-card-action" disabled>' . esc_html__( 'Zainstalowano', 'wp-store' ) . '</button>';
 		} else {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_install">';
 			echo '<input type="hidden" name="source_id" value="' . esc_attr( $source ) . '"><input type="hidden" name="repo" value="' . esc_attr( $repo ) . '">';
 			echo '<input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="slug" value="' . esc_attr( $slug ) . '">';
 			wp_nonce_field( 'wp_store_install' );
-			submit_button( $installed ? __( 'Zainstalowano', 'wp-store' ) : __( 'Zainstaluj', 'wp-store' ), $installed ? 'secondary' : 'primary', 'submit', false );
+			submit_button( __( 'Zainstaluj', 'wp-store' ), 'primary', 'submit', false );
 			echo '</form>';
 		}
 		echo '</article>';
