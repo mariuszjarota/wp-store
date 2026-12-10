@@ -58,7 +58,6 @@ register_activation_hook(
 			update_option(
 				'wp_store_settings',
 				array(
-					'takeover' => true,
 					'wporg'    => true,
 				),
 				false
