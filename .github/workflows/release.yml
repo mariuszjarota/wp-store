@@ -2,28 +2,67 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-main
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v5
         with:
+          ref: main
           fetch-depth: 0
 
+      - name: Read and validate SemVer
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^ *\\* Version: *//p' wp-store.php | head -n 1)"
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid release version: $VERSION (expected MAJOR.MINOR.PATCH)" >&2
+            exit 1
+          fi
+          CONSTANT="$(sed -n "s/.*define( 'WP_STORE_VERSION', '\\([^']*\\)' ).*/\\1/p" wp-store.php | head -n 1)"
+          README_VERSION="$(sed -n 's/^<!-- WP_STORE_VERSION=\\([^ ]*\\) -->$/\\1/p' README.md | head -n 1)"
+          test "$VERSION" = "$CONSTANT"
+          test "$VERSION" = "$README_VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Compare with latest release tag
+        id: compare
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="v${{ steps.version.outputs.version }}"
+          LATEST="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          if [ -z "$LATEST" ]; then
+            LATEST="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)"
+          fi
+          if [ -n "$LATEST" ] && [ "$LATEST" = "$VERSION" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Version $VERSION is already published."
+          elif [ -n "$LATEST" ] && [ "$(printf '%s\\n' "$LATEST" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            echo "Refusing to publish older version $VERSION over $LATEST." >&2
+            exit 1
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up PHP
+        if: steps.compare.outputs.publish == 'true'
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -32,60 +71,54 @@ jobs:
           tools: composer:v2
 
       - name: Install dependencies
+        if: steps.compare.outputs.publish == 'true'
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Validate PHP, WPCS, PHPStan and PHPUnit
+      - name: PHP syntax, WPCS, PHPStan and PHPUnit
+        if: steps.compare.outputs.publish == 'true'
         run: |
           find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
           composer lint
           composer phpstan
           composer test
 
-      - name: Validate release version
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
-          HEADER="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -n 1)"
-          test -n "$VERSION"
-          test "$VERSION" = "$HEADER"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Build clean release ZIP
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf dist "wp-store-${{ steps.version.outputs.version }}.zip"
-          mkdir -p dist/wp-store
-          rsync -a ./ dist/wp-store/ \
-            --exclude='.git' \
-            --exclude='.gitignore' \
-            --exclude='.github' \
-            --exclude='tests' \
-            --exclude='vendor' \
-            --exclude='dist' \
-            --exclude='composer.json' \
-            --exclude='composer.lock' \
-            --exclude='phpcs.xml.dist' \
-            --exclude='phpstan.neon.dist' \
-            --exclude='phpunit.xml.dist'
-          cd dist
-          zip -qr "../wp-store-${{ steps.version.outputs.version }}.zip" wp-store
-          cd ..
-          unzip -t "wp-store-${{ steps.version.outputs.version }}.zip"
-          unzip -Z1 "wp-store-${{ steps.version.outputs.version }}.zip" | grep -Fx 'wp-store/wp-store.php'
-          if unzip -Z1 "wp-store-${{ steps.version.outputs.version }}.zip" | grep -Eq '(^|/)(tests|vendor|\.github)/'; then
-            echo 'Development files found in release ZIP.' >&2
-            exit 1
-          fi
+      - name: Official WordPress Plugin Check
+        if: steps.compare.outputs.publish == 'true'
+        uses: ./.github/actions/plugin-check
 
       - name: Gitleaks
+        if: steps.compare.outputs.publish == 'true'
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build clean release ZIP
+        if: steps.compare.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          rm -rf dist "wp-store-$VERSION.zip"
+          mkdir -p dist/wp-store
+          rsync -a ./ dist/wp-store/ \\
+            --exclude='.git' --exclude='.gitignore' --exclude='.github' \\
+            --exclude='AGENTS.md' --exclude='CONTRIBUTING.md' --exclude='docs' \\
+            --exclude='tests' --exclude='vendor' --exclude='dist' \\
+            --exclude='composer.json' --exclude='composer.lock' \\
+            --exclude='phpcs.xml.dist' --exclude='phpstan.neon.dist' --exclude='phpunit.xml.dist'
+          cd dist
+          zip -qr "../wp-store-$VERSION.zip" wp-store
+          cd ..
+          unzip -t "wp-store-$VERSION.zip"
+          unzip -Z1 "wp-store-$VERSION.zip" | grep -Fx 'wp-store/wp-store.php'
+          unzip -Z1 "wp-store-$VERSION.zip" | grep -Fx 'wp-store/assets/logo.svg'
+          if unzip -Z1 "wp-store-$VERSION.zip" | grep -Eq '(^|/)(tests|vendor|\\.github)/'; then
+            echo 'Development files found in release ZIP.' >&2
+            exit 1
+          fi
+
       - name: Install and update ClamAV signatures
+        if: steps.compare.outputs.publish == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes clamav
@@ -93,18 +126,29 @@ jobs:
           sudo freshclam
 
       - name: Scan release ZIP
+        if: steps.compare.outputs.publish == 'true'
         run: clamscan --infected --no-summary --max-filesize=120M --max-scansize=150M --max-recursion=20 "wp-store-${{ steps.version.outputs.version }}.zip"
 
-      - name: Publish GitHub Release
+      - name: Create tag and publish GitHub Release
+        if: steps.compare.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            "wp-store-${{ steps.version.outputs.version }}.zip" \
-            --title "WP-Store ${{ steps.version.outputs.version }}" \
+          set -euo pipefail
+          TAG="v${{ steps.version.outputs.version }}"
+          SHA="$(git rev-parse HEAD)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists; refusing to move it." >&2
+            exit 1
+          fi
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
+          gh release create "$TAG" "wp-store-${{ steps.version.outputs.version }}.zip" \\
+            --title "WP-Store ${{ steps.version.outputs.version }}" \\
             --generate-notes
 
-      - name: Upload release build artifact
+      - name: Upload validated package artifact
+        if: steps.compare.outputs.publish == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: wp-store-release-${{ steps.version.outputs.version }}
