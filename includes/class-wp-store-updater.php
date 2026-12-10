@@ -114,6 +114,53 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Create source mappings for installed plugins whose directory exactly matches a configured GitHub repository.
+	 *
+	 * This recovers plugins installed manually or through a local ZIP, which cannot
+	 * otherwise receive GitHub updates because no WP-Store install manifest exists.
+	 *
+	 * @param array $plugins Installed plugin headers keyed by plugin basename.
+	 * @param array $repositories Configured GitHub repositories.
+	 * @return void
+	 */
+	public static function map_installed_plugins( $plugins, $repositories ) {
+		if ( ! is_array( $plugins ) || ! is_array( $repositories ) ) {
+			return;
+		}
+		$known = array();
+		foreach ( WP_Store_Manifest::all() as $mapping ) {
+			if ( 'plugin' === $mapping['type'] && ! empty( $mapping['plugin_file'] ) ) {
+				$known[ $mapping['plugin_file'] ] = true;
+			}
+		}
+		foreach ( $plugins as $plugin_file => $plugin_data ) {
+			if ( isset( $known[ $plugin_file ] ) || 'wp-store/wp-store.php' === $plugin_file ) {
+				continue;
+			}
+			$directory = dirname( $plugin_file );
+			$slug      = '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory );
+			foreach ( $repositories as $repository ) {
+				if ( empty( $repository['source_id'] ) || empty( $repository['full'] ) || empty( $repository['repo'] ) || sanitize_title( $repository['repo'] ) !== $slug ) {
+					continue;
+				}
+				WP_Store_Manifest::put(
+					array(
+						'source_id'      => $repository['source_id'],
+						'repo_full_name' => $repository['full'],
+						'type'           => 'plugin',
+						'slug'           => $slug,
+						'plugin_file'    => $plugin_file,
+						'version'        => isset( $plugin_data['Version'] ) ? sanitize_text_field( $plugin_data['Version'] ) : '',
+						'source_pinned'  => true,
+					)
+				);
+				$known[ $plugin_file ] = true;
+				break;
+			}
+		}
+	}
+
+	/**
 	 * Inject plugin update offers.
 	 *
 	 * @param object $transient Update transient.
@@ -132,6 +179,13 @@ final class WP_Store_Updater {
 			$self_offer = self::self_update_offer( $store_plugin_file, $transient->checked[ $store_plugin_file ] );
 			if ( $self_offer ) {
 				$transient->response[ $store_plugin_file ] = $self_offer;
+			}
+		}
+
+		if ( function_exists( 'get_plugins' ) ) {
+			$installed_plugins = get_plugins();
+			if ( is_array( $installed_plugins ) ) {
+				self::map_installed_plugins( $installed_plugins, WP_Store_Sources::all_repos( 'plugin' ) );
 			}
 		}
 
