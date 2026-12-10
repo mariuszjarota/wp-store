@@ -1,41 +1,113 @@
 name: Release
+
 on:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
   workflow_dispatch:
+
 permissions:
   contents: write
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          coverage: none
           tools: composer:v2
-      - name: Validate version
-        id: v
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Validate PHP, WPCS, PHPStan and PHPUnit
         run: |
+          find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+          composer lint
+          composer phpstan
+          composer test
+
+      - name: Validate release version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          HEADER="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -1)"
+          HEADER="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -n 1)"
+          test -n "$VERSION"
           test "$VERSION" = "$HEADER"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - name: Build package
+
+      - name: Build clean release ZIP
+        shell: bash
         run: |
+          set -euo pipefail
+          rm -rf dist "wp-store-${{ steps.version.outputs.version }}.zip"
           mkdir -p dist/wp-store
-          rsync -a --delete --exclude='.git*' --exclude='.github' --exclude='tests' --exclude='vendor' --exclude='composer.*' --exclude='phpcs.xml.dist' --exclude='phpstan.neon.dist' --exclude='dist' ./ dist/wp-store/
-          cd dist && zip -qr ../wp-store-${{ steps.v.outputs.version }}.zip wp-store
-          unzip -Z1 ../wp-store-${{ steps.v.outputs.version }}.zip | grep -q '^wp-store/wp-store.php$'
-      - name: ClamAV scan
-        run: sudo apt-get update && sudo apt-get install -y clamav && sudo freshclam && clamscan --infected wp-store-${{ steps.v.outputs.version }}.zip
-      - name: Publish
+          rsync -a ./ dist/wp-store/ \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='tests' \
+            --exclude='vendor' \
+            --exclude='dist' \
+            --exclude='composer.json' \
+            --exclude='composer.lock' \
+            --exclude='phpcs.xml.dist' \
+            --exclude='phpstan.neon.dist' \
+            --exclude='phpunit.xml.dist' \
+            --exclude='README.md'
+          cd dist
+          zip -qr "../wp-store-${{ steps.version.outputs.version }}.zip" wp-store
+          cd ..
+          unzip -t "wp-store-${{ steps.version.outputs.version }}.zip"
+          unzip -Z1 "wp-store-${{ steps.version.outputs.version }}.zip" | grep -Fx 'wp-store/wp-store.php'
+          if unzip -Z1 "wp-store-${{ steps.version.outputs.version }}.zip" | grep -Eq '(^|/)(tests|vendor|\.github)/'; then
+            echo 'Development files found in release ZIP.' >&2
+            exit 1
+          fi
+
+      - name: Install and update ClamAV signatures
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+
+      - name: Scan release ZIP
+        run: clamscan --infected --no-summary "wp-store-${{ steps.version.outputs.version }}.zip"
+
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF_NAME}" "wp-store-${{ steps.v.outputs.version }}.zip" --title "WP-Store ${{ steps.v.outputs.version }}" --generate-notes
-      - name: Cleanup
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "wp-store-${{ steps.version.outputs.version }}.zip" \
+            --title "WP-Store ${{ steps.version.outputs.version }}" \
+            --generate-notes
+
+      - name: Upload release build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wp-store-release-${{ steps.version.outputs.version }}
+          path: wp-store-${{ steps.version.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Clean runner workspace
         if: always()
-        run: rm -rf dist wp-store-*.zip
+        run: |
+          rm -rf dist wp-store-*.zip
+          rm -rf "${RUNNER_TEMP:?}/_"* 2>/dev/null || true
