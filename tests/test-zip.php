@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -17,8 +18,10 @@ final class WP_Store_Zip_Test extends TestCase {
 	 */
 	public function test_rejects_non_zip_input() {
 		$file = tempnam( sys_get_temp_dir(), 'wpstore' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a disposable malformed ZIP fixture.
 		file_put_contents( $file, 'not a zip' );
 		$this->assertInstanceOf( WP_Error::class, WP_Store_Zip::validate( $file ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
 		unlink( $file );
 	}
 
