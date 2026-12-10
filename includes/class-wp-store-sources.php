@@ -1,14 +1,248 @@
 <?php
-defined('ABSPATH')||exit;
-final class WP_Store_Sources{
- const OPT='wp_store_sources';
- public static function init(){if(false===get_option(self::OPT,false))update_option(self::OPT,array('github-mariuszjarota'=>array('id'=>'github-mariuszjarota','owner'=>'mariuszjarota','label'=>'GitHub — mariuszjarota','enabled'=>true,'token'=>'','repos'=>array())),false);}
- public static function all(){$a=get_option(self::OPT,array());return is_array($a)?$a:array();}
- public static function get($id){$a=self::all();return $a[$id]??null;}
- public static function save($s){$a=self::all();$id=sanitize_key($s['id']??'');if(!$id)return new WP_Error('source','Invalid source');$a[$id]=array_merge($a[$id]??array(),$s);update_option(self::OPT,$a,false);return $a[$id];}
- public static function add($owner){$owner=sanitize_text_field($owner);if(!preg_match('/^[A-Za-z0-9-]{1,39}$/',$owner))return new WP_Error('owner','Invalid GitHub owner');$id='github-'.strtolower($owner);return self::get($id)?:self::save(array('id'=>$id,'owner'=>$owner,'label'=>'GitHub — '.$owner,'enabled'=>true,'token'=>'','repos'=>array()));}
- public static function token($s){if(empty($s['token']))return '';$v=WP_Store_Crypto::decrypt($s['token']);return is_wp_error($v)?'':$v;}
- public static function set_token($id,$token){$s=self::get($id);if(!$s)return new WP_Error('source','Source not found');$e=WP_Store_Crypto::encrypt($token);if(is_wp_error($e))return $e;$s['token']=$e;$s['access']='private';self::save($s);delete_transient('wps_repos_'.md5($id));return true;}
- public static function repos($id,$refresh=false){$s=self::get($id);if(!$s)return new WP_Error('source','Source not found');$k='wps_repos_'.md5($id);if(!$refresh&&false!==($v=get_transient($k)))return $v;$out=array();for($p=1;$p<=10;$p++){$r=WP_Store_GitHub::get('https://api.github.com/users/'.rawurlencode($s['owner']).'/repos?per_page=100&page='.$p.'&sort=updated',$s);if(is_wp_error($r))return $r;foreach($r as $x)if(!empty($x['name'])&&empty($x['archived'])&&!empty($x['html_url']))$out[]=$x;if(count($r)<100)break;}set_transient($k,$out,10*MINUTE_IN_SECONDS);return $out;}
- public static function all_repos(){$out=array();foreach(self::all() as $id=>$s){if(empty($s['enabled']))continue;$rs=self::repos($id);if(is_wp_error($rs))continue;foreach($rs as $r)$out[]=array('source_id'=>$id,'owner'=>$s['owner'],'repo'=>$r['name'],'full'=>$s['owner'].'/'.$r['name'],'private'=>!empty($r['private']),'description'=>$r['description']??'','url'=>$r['html_url']);}return $out;}
+/**
+ * GitHub source and repository registry.
+ *
+ * @package WP_Store
+ */
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Stores GitHub owners, encrypted credentials and explicit resource mappings.
+ */
+final class WP_Store_Sources {
+	/**
+	 * Option name.
+	 *
+	 * @var string
+	 */
+	const OPT = 'wp_store_sources';
+
+	/**
+	 * Register default source.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		if ( false === get_option( self::OPT, false ) ) {
+			update_option(
+				self::OPT,
+				array(
+					'github-mariuszjarota' => array(
+						'id'      => 'github-mariuszjarota',
+						'owner'   => 'mariuszjarota',
+						'label'   => 'GitHub — mariuszjarota',
+						'enabled' => true,
+						'token'   => '',
+						'repos'   => array(),
+					),
+				),
+				false
+			);
+		}
+	}
+
+	/**
+	 * Get all sources.
+	 *
+	 * @return array
+	 */
+	public static function all() {
+		$sources = get_option( self::OPT, array() );
+		return is_array( $sources ) ? $sources : array();
+	}
+
+	/**
+	 * Get a source by its stable key.
+	 *
+	 * @param string $id Source key.
+	 * @return array|null
+	 */
+	public static function get( $id ) {
+		$sources = self::all();
+		$id      = sanitize_key( $id );
+		return isset( $sources[ $id ] ) && is_array( $sources[ $id ] ) ? $sources[ $id ] : null;
+	}
+
+	/**
+	 * Save a source.
+	 *
+	 * @param array $source Source data.
+	 * @return array|WP_Error
+	 */
+	public static function save( $source ) {
+		$sources = self::all();
+		$id      = isset( $source['id'] ) ? sanitize_key( $source['id'] ) : '';
+		if ( '' === $id ) {
+			return new WP_Error( 'wp_store_source_invalid', __( 'Invalid source key.', 'wp-store' ) );
+		}
+		$sources[ $id ] = array_merge( isset( $sources[ $id ] ) ? $sources[ $id ] : array(), $source, array( 'id' => $id ) );
+		update_option( self::OPT, $sources, false );
+		return $sources[ $id ];
+	}
+
+	/**
+	 * Add an owner source without duplicating an existing public source.
+	 *
+	 * @param string $owner GitHub user or organization.
+	 * @return array|WP_Error
+	 */
+	public static function add( $owner ) {
+		$owner = sanitize_text_field( $owner );
+		if ( ! preg_match( '/^[A-Za-z0-9-]{1,39}$/', $owner ) ) {
+			return new WP_Error( 'wp_store_owner_invalid', __( 'Invalid GitHub owner.', 'wp-store' ) );
+		}
+		$id = 'github-' . strtolower( $owner );
+		$existing = self::get( $id );
+		if ( $existing ) {
+			return $existing;
+		}
+		return self::save(
+			array(
+				'id'      => $id,
+				'owner'   => $owner,
+				'label'   => 'GitHub — ' . $owner,
+				'enabled' => true,
+				'token'   => '',
+				'repos'   => array(),
+			)
+		);
+	}
+
+	/**
+	 * Decrypt the source token.
+	 *
+	 * @param array $source Source data.
+	 * @return string|WP_Error
+	 */
+	public static function token( $source ) {
+		if ( empty( $source['token'] ) ) {
+			return '';
+		}
+		return WP_Store_Crypto::decrypt( $source['token'] );
+	}
+
+	/**
+	 * Attach or replace a token on an existing owner source.
+	 *
+	 * @param string $id Source key.
+	 * @param string $token GitHub token.
+	 * @return true|WP_Error
+	 */
+	public static function set_token( $id, $token ) {
+		$source = self::get( $id );
+		$token  = trim( (string) $token );
+		if ( ! $source || '' === $token || strlen( $token ) > 512 || preg_match( '/\s/', $token ) ) {
+			return new WP_Error( 'wp_store_token_invalid', __( 'Invalid source or token.', 'wp-store' ) );
+		}
+		$encrypted = WP_Store_Crypto::encrypt( $token );
+		if ( is_wp_error( $encrypted ) ) {
+			return $encrypted;
+		}
+		$source['token']  = $encrypted;
+		$source['access'] = 'private';
+		self::save( $source );
+		delete_transient( 'wps_repos_' . md5( $id ) );
+		return true;
+	}
+
+	/**
+	 * Add a repository/type mapping using a deterministic unique key.
+	 *
+	 * Public and private access to the same repository share one mapping; adding a
+	 * token changes access to the existing owner source rather than creating a copy.
+	 *
+	 * @param string $source_id Source key.
+	 * @param string $full_name Owner/repository.
+	 * @param string $type Plugin or theme.
+	 * @return array|WP_Error
+	 */
+	public static function add_repo( $source_id, $full_name, $type ) {
+		$source = self::get( $source_id );
+		$parts  = explode( '/', trim( (string) $full_name, '/' ) );
+		if ( ! $source || 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) || ! in_array( $type, array( 'plugin', 'theme' ), true ) || ! preg_match( '/^[A-Za-z0-9_.-]{1,100}$/', $parts[1] ) ) {
+			return new WP_Error( 'wp_store_repo_invalid', __( 'Invalid repository mapping.', 'wp-store' ) );
+		}
+		$canonical = strtolower( $parts[0] . '/' . $parts[1] );
+		$key       = hash( 'sha256', $source_id . '|' . $canonical . '|' . $type );
+		if ( ! isset( $source['repos'] ) || ! is_array( $source['repos'] ) ) {
+			$source['repos'] = array();
+		}
+		$source['repos'][ $key ] = array(
+			'key'       => $key,
+			'full_name' => $parts[0] . '/' . $parts[1],
+			'type'      => $type,
+			'slug'      => sanitize_title( $parts[1] ),
+		);
+		self::save( $source );
+		return $source['repos'][ $key ];
+	}
+
+	/**
+	 * List repositories available to a source, with API pagination.
+	 *
+	 * @param string $id Source key.
+	 * @param bool   $refresh Bypass cache.
+	 * @return array|WP_Error
+	 */
+	public static function repos( $id, $refresh = false ) {
+		$source = self::get( $id );
+		if ( ! $source ) {
+			return new WP_Error( 'wp_store_source_missing', __( 'GitHub source not found.', 'wp-store' ) );
+		}
+		$cache_key = 'wps_repos_' . md5( $id );
+		if ( ! $refresh ) {
+			$cached = get_transient( $cache_key );
+			if ( false !== $cached ) {
+				return $cached;
+			}
+		}
+		$repositories = array();
+		for ( $page = 1; $page <= 10; $page++ ) {
+			$url = sprintf( 'https://api.github.com/users/%s/repos?per_page=100&page=%d&sort=updated', rawurlencode( $source['owner'] ), $page );
+			$data = WP_Store_GitHub::get( $url, $source );
+			if ( is_wp_error( $data ) ) {
+				return $data;
+			}
+			foreach ( $data as $repository ) {
+				if ( ! empty( $repository['name'] ) && empty( $repository['archived'] ) && ! empty( $repository['html_url'] ) ) {
+					$repositories[] = $repository;
+				}
+			}
+			if ( count( $data ) < 100 ) {
+				break;
+			}
+		}
+		set_transient( $cache_key, $repositories, 10 * MINUTE_IN_SECONDS );
+		return $repositories;
+	}
+
+	/**
+	 * Flatten repository results across configured sources.
+	 *
+	 * @return array
+	 */
+	public static function all_repos() {
+		$output = array();
+		foreach ( self::all() as $id => $source ) {
+			if ( empty( $source['enabled'] ) ) {
+				continue;
+			}
+			$repositories = self::repos( $id );
+			if ( is_wp_error( $repositories ) ) {
+				continue;
+			}
+			foreach ( $repositories as $repository ) {
+				$output[] = array(
+					'source_id'  => $id,
+					'owner'      => $source['owner'],
+					'repo'       => $repository['name'],
+					'full'       => $source['owner'] . '/' . $repository['name'],
+					'private'    => ! empty( $repository['private'] ),
+					'description'=> isset( $repository['description'] ) ? $repository['description'] : '',
+					'url'        => $repository['html_url'],
+				);
+			}
+		}
+		return $output;
+	}
 }
