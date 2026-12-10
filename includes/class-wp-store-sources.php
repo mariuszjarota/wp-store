@@ -197,6 +197,8 @@ final class WP_Store_Sources {
 			return new WP_Error( 'wp_store_source_missing', __( 'GitHub source not found.', 'wp-store' ) );
 		}
 		$cache_key = 'wps_repos_' . md5( $id );
+		$stale_key = $cache_key . '_stale';
+		$stale     = get_transient( $stale_key );
 		if ( ! $refresh ) {
 			$cached = get_transient( $cache_key );
 			if ( false !== $cached ) {
@@ -212,6 +214,11 @@ final class WP_Store_Sources {
 				$data = WP_Store_GitHub::get( $url, $source );
 			}
 			if ( is_wp_error( $data ) ) {
+				// Keep the last known-good catalog available during GitHub outages and rate limits.
+				if ( is_array( $stale ) ) {
+					set_transient( $cache_key, $stale, 5 * MINUTE_IN_SECONDS );
+					return $stale;
+				}
 				return $data;
 			}
 			foreach ( $data as $repository ) {
@@ -224,6 +231,8 @@ final class WP_Store_Sources {
 			}
 		}
 		set_transient( $cache_key, $repositories, 10 * MINUTE_IN_SECONDS );
+		// Keep a longer-lived fallback separately from the short freshness cache.
+		set_transient( $stale_key, $repositories, 7 * DAY_IN_SECONDS );
 		return $repositories;
 	}
 
@@ -332,6 +341,8 @@ final class WP_Store_Sources {
 	private static function repository_metadata( $source, $repository ) {
 		$full_name = $source['owner'] . '/' . $repository['name'];
 		$cache_key = 'wps_repo_meta_' . md5( strtolower( $full_name ) );
+		$stale_key = $cache_key . '_stale';
+		$stale     = get_transient( $stale_key );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -448,6 +459,7 @@ final class WP_Store_Sources {
 			'description' => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
 		);
 		set_transient( $cache_key, $metadata, 6 * HOUR_IN_SECONDS );
+		set_transient( $stale_key, $metadata, 7 * DAY_IN_SECONDS );
 		return $metadata;
 	}
 
