@@ -1,0 +1,1 @@
+document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('.wp-store form').forEach(function(f){f.addEventListener('submit',function(){var b=f.querySelector('[type=submit]');if(b){b.disabled=true;b.value='Przetwarzanie…';b.textContent='Przetwarzanie…';}});});});
