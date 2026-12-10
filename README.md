@@ -1,9 +1,9 @@
-<!-- WP_STORE_VERSION=1.4.0 -->
+<!-- WP_STORE_VERSION=1.4.1 -->
 <div align="center">
 
-<img src="assets/logo.svg" alt="WP-Store logo" width="220">
+<img src="assets/logo.svg" alt="WP Store logo" width="220">
 
-# WP-Store
+# WP Store
 
 **A GitHub-powered plugin and theme catalog, installer and source-aware updater for WordPress.**
 
@@ -19,9 +19,12 @@
 
 </div>
 
-WP-Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
 
 ## Features
+
+- Integrates directly into **Plugins → Dodaj wtyczkę**; no separate top-level WP Store menu is added.
+- Keeps **Plugins → Zainstalowane wtyczki** and other plugins' submenu entries intact.
 
 - Browse WordPress.org plugins/themes and GitHub repositories in a polished app-store interface.
 - Install GitHub packages asynchronously with visible progress feedback and clear success/error states.
@@ -48,15 +51,15 @@ WP-Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 1. Download `wp-store-X.Y.Z.zip` from [GitHub Releases](https://github.com/mariuszjarota/wp-store/releases).
 2. In WordPress, open **Plugins → Add New → Upload Plugin**.
 3. Upload the ZIP, install and activate.
-4. Open **WP-Store → Sources**.
+4. Open **Plugins → Dodaj wtyczkę → Źródła**.
 5. The `mariuszjarota` public owner source is created automatically. Add another GitHub username or organization when needed.
 
 ## Private GitHub repositories
 
-1. Add the GitHub owner or organization once in **WP-Store → Sources**.
+1. Add the GitHub owner or organization once in **Plugins → Dodaj wtyczkę → Źródła**.
 2. Create a GitHub fine-grained personal access token with repository Metadata read and **Contents: Read-only** permission.
 3. Attach the token to the already-existing owner source. Do not create a second source for the private repository.
-4. WP-Store encrypts the token with AES-256-GCM and never prints it in the admin UI.
+4. WP Store encrypts the token with AES-256-GCM and never prints it in the admin UI.
 
 Set an explicit encryption secret in `wp-config.php` before storing a token:
 
@@ -73,21 +76,21 @@ Keep the secret outside source control and back it up securely. If the key chang
 - GitHub repository lists and normalized release metadata are paginated/cached through the GitHub REST API. Resource icons use repository or release artwork, never the account avatar.
 - Installing a GitHub resource validates the ZIP before passing it to `Plugin_Upgrader` or `Theme_Upgrader`.
 - Installed source, repository, resource type, slug, plugin file or theme stylesheet and installed version are stored in the ownership manifest.
-- Installed resources can be activated, updated and deleted from the WP-Store interface.
+- Installed resources can be activated, updated and deleted from the WP Store interface.
 - GitHub releases supply updates for resources mapped in the manifest. WordPress.org resources continue using the official update API.
-- WordPress Core is never downloaded from GitHub by WP-Store.
+- WordPress Core is never downloaded from GitHub by WP Store.
 
 ## ZIP security checks
 
-Before installation, WP-Store checks ZIP integrity, entry count, a single safe top-level directory, unsafe paths, symbolic links and special filesystem entries, expanded archive size, plugin header/theme metadata, and optional `wp-store.json` manifest data. GitHub-generated archive root names are normalized to the selected WordPress slug during extraction.
+Before installation, WP Store checks ZIP integrity, entry count, a single safe top-level directory, unsafe paths, symbolic links and special filesystem entries, expanded archive size, plugin header/theme metadata, and optional `wp-store.json` manifest data. GitHub-generated archive root names are normalized to the selected WordPress slug during extraction.
 
-## Build plugins and themes for WP-Store
+## Build plugins and themes for WP Store
 
 A plugin or theme can be distributed through any GitHub repository accessible to the WordPress site. Follow this contract:
 
 1. Use a stable WordPress slug and matching package root directory.
 2. Plugin ZIP: `my-plugin/my-plugin.php` at the package root, with a valid Plugin Name, Version and Text Domain header. Theme ZIP: `my-theme/style.css` at the package root with valid theme metadata.
-3. Publish a GitHub Release with a SemVer tag such as `v1.2.3` and attach the ZIP asset. WP-Store can use a default-branch archive for installation, but release metadata and an asset are required for reliable release-based updates.
+3. Publish a GitHub Release with a SemVer tag such as `v1.2.3` and attach the ZIP asset. WP Store can use a default-branch archive for installation, but release metadata and an asset are required for reliable release-based updates.
 4. Optionally include a root-level `wp-store.json` manifest:
 
 ```json
@@ -100,7 +103,7 @@ A plugin or theme can be distributed through any GitHub repository accessible to
 ```
 
 For themes, use `"type": "theme"`. Keep the manifest, plugin/theme metadata and release version aligned.
-5. Add the GitHub owner once in **WP-Store → Sources**. For private repositories, attach a fine-grained token with Metadata read and Contents read-only permissions to that same owner source.
+5. Add the GitHub owner once in **Plugins → Dodaj wtyczkę → Źródła**. For private repositories, attach a fine-grained token with Metadata read and Contents read-only permissions to that same owner source.
 6. Test installation and a subsequent version update on a staging WordPress site.
 
 This workflow works with hand-written code and AI coding tools such as ChatGPT, Claude and Copilot. Give the chatbot [docs/for-ai-plugin-builders.md](docs/for-ai-plugin-builders.md) as its implementation brief. It instructs the agent to generate a complete plugin/theme, package structure, metadata, manifest, release checklist and honest validation results. Never paste a GitHub token into a chatbot conversation.
@@ -119,7 +122,7 @@ GitHub Actions use free GitHub-hosted `ubuntu-latest` runners and validate:
 
 ### Semantic versioning
 
-WP-Store uses strict SemVer: `MAJOR.MINOR.PATCH`.
+WP Store uses strict SemVer: `MAJOR.MINOR.PATCH`.
 
 - **PATCH** for backward-compatible bug and security fixes.
 - **MINOR** for backward-compatible features.
@@ -150,12 +153,12 @@ The PHPUnit suite covers credential encryption/tamper rejection, source deduplic
 
 ## Security notes
 
-- Use a least-privilege GitHub token restricted to only the repositories WP-Store needs.
+- Use a least-privilege GitHub token restricted to only the repositories WP Store needs.
 - Do not store the encryption key in the plugin directory or commit it to Git.
 - Back up the database and `WP_STORE_ENCRYPTION_KEY` together.
 - Do not install untrusted repositories. ZIP validation checks archive structure and WordPress metadata; it does not prove that PHP source code is benign.
-- Keep WordPress, PHP and WP-Store updated.
+- Keep WordPress, PHP and WP Store updated.
 
 ## License
 
-WP-Store is licensed under the GNU General Public License v2.0 or later. See [LICENSE](LICENSE).
+WP Store is licensed under the GNU General Public License v2.0 or later. See [LICENSE](LICENSE).

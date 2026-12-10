@@ -13,6 +13,7 @@ define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 $GLOBALS['wp_store_test_options']    = array();
 $GLOBALS['wp_store_test_transients'] = array();
 $GLOBALS['wp_store_test_filters']    = array();
+$GLOBALS['wp_store_test_admin_menu'] = array();
 $GLOBALS['wp_store_test_release']    = array(
 	'tag_name' => 'v2.0.0',
 	'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
@@ -41,6 +42,34 @@ function add_action( $hook ) {
 function add_filter( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {
 	$GLOBALS['wp_store_test_filters'][] = array( $hook, $callback, $priority, $accepted_args );
 	return true;
+}
+
+/**
+ * Stub WordPress submenu removal and capture the requested menu.
+ *
+ * @param string $parent Parent menu slug.
+ * @param string $menu_slug Submenu slug.
+ * @return bool
+ */
+function remove_submenu_page( $parent, $menu_slug ) {
+	$GLOBALS['wp_store_test_admin_menu']['removed'][] = array( $parent, $menu_slug );
+	return true;
+}
+
+/**
+ * Stub WordPress submenu registration and capture the requested menu.
+ *
+ * @param string   $parent Parent menu slug.
+ * @param string   $page_title Page title.
+ * @param string   $menu_title Menu title.
+ * @param string   $capability Required capability.
+ * @param string   $menu_slug Submenu slug.
+ * @param callable $callback Page callback.
+ * @return string
+ */
+function add_submenu_page( $parent, $page_title, $menu_title, $capability, $menu_slug, $callback = '' ) {
+	$GLOBALS['wp_store_test_admin_menu']['added'][] = array( $parent, $page_title, $menu_title, $capability, $menu_slug, $callback );
+	return 'plugins_page_' . $menu_slug;
 }
 
 /**
