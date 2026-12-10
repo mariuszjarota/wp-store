@@ -3,14 +3,6 @@ description: Install WordPress and run the official Plugin Check plugin against 
 runs:
   using: composite
   steps:
-    - name: Prepare database client and user
-      shell: bash
-      run: |
-        set -euo pipefail
-        sudo apt-get update
-        sudo apt-get install --yes mariadb-client
-        mysql --host=127.0.0.1 --user=root --password=root -e "CREATE USER IF NOT EXISTS 'wp'@'%' IDENTIFIED BY 'wp'; GRANT ALL PRIVILEGES ON wordpress.* TO 'wp'@'%'; FLUSH PRIVILEGES;"
-
     - name: Install WP-CLI and WordPress
       shell: bash
       run: |
@@ -21,7 +13,7 @@ runs:
         mkdir -p "$RUNNER_TEMP/wp-plugin-check"
         cd "$RUNNER_TEMP/wp-plugin-check"
         wp core download --allow-root
-        wp config create --dbname=wordpress --dbuser=wp --dbpass=wp --dbhost=127.0.0.1 --allow-root
+        wp config create --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --allow-root
         wp core install --url=http://localhost --title="Plugin Check" --admin_user=admin --admin_password=admin --admin_email=ci@example.test --skip-email --allow-root
         wp plugin install plugin-check --activate --allow-root
         mkdir -p wp-content/plugins/wp-store
