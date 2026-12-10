@@ -1,10 +1,153 @@
 <?php
-defined('ABSPATH')||exit;
-final class WP_Store_Manifest{
- public static function all(){$a=get_option('wp_store_manifest',array());return is_array($a)?$a:array();}
- public static function put($m){foreach(array('source_id','repo_full_name','type','slug') as $k)if(empty($m[$k]))return new WP_Error('manifest','Missing '.$k);if(!in_array($m['type'],array('plugin','theme'),true))return new WP_Error('manifest','Invalid type');$a=self::all();$a[$m['type'].':'.sanitize_title($m['slug'])]=array_merge(array('plugin_file'=>'','stylesheet'=>'','version'=>''),$m);update_option('wp_store_manifest',$a,false);return true;}
- public static function by_file($f){foreach(self::all() as $m)if(($m['type']??'')==='plugin'&&($m['plugin_file']??'')===$f)return $m;return null;}
- public static function protected($type){$a=array();foreach(self::all() as $m)if(($m['type']??'')===$type&&($m['source_id']??'')!=='wordpress.org')$a[]=sanitize_title($m['slug']);return array_unique($a);}
- public static function init(){add_action('upgrader_process_complete',array(__CLASS__,'completed'),10,2);}
- public static function completed($u,$o){$p=get_transient('wps_pending');if(!is_array($p)||($o['action']??'')!=='install')return;if(($p['type']??'')==='plugin'){require_once ABSPATH.'wp-admin/includes/plugin.php';$fs=get_plugins('/'.sanitize_title($p['slug']));$p['plugin_file']=$fs?sanitize_text_field(key($fs)):'';}else $p['stylesheet']=sanitize_title($p['slug']);self::put($p);delete_transient('wps_pending');}
+/**
+ * Installed resource ownership manifest.
+ *
+ * @package WP_Store
+ */
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Persists the source that owns each installed plugin or theme.
+ */
+final class WP_Store_Manifest {
+	/**
+	 * Return all mappings.
+	 *
+	 * @return array
+	 */
+	public static function all() {
+		$items = get_option( 'wp_store_manifest', array() );
+		return is_array( $items ) ? $items : array();
+	}
+
+	/**
+	 * Save a mapping.
+	 *
+	 * @param array $mapping Resource mapping.
+	 * @return true|WP_Error
+	 */
+	public static function put( $mapping ) {
+		foreach ( array( 'source_id', 'repo_full_name', 'type', 'slug' ) as $required ) {
+			if ( empty( $mapping[ $required ] ) ) {
+				return new WP_Error( 'wp_store_manifest_required', sprintf( __( 'Missing manifest field: %s', 'wp-store' ), $required ) );
+			}
+		}
+		if ( ! in_array( $mapping['type'], array( 'plugin', 'theme' ), true ) || ! preg_match( '#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $mapping['repo_full_name'] ) ) {
+			return new WP_Error( 'wp_store_manifest_invalid', __( 'Invalid resource mapping.', 'wp-store' ) );
+		}
+		$mapping['slug'] = sanitize_title( $mapping['slug'] );
+		$key             = $mapping['type'] . ':' . $mapping['slug'];
+		$items            = self::all();
+		$items[ $key ]    = array_merge(
+			array(
+				'plugin_file' => '',
+				'stylesheet'  => '',
+				'version'     => '',
+				'updated_at'  => time(),
+			),
+			$mapping
+		);
+		update_option( 'wp_store_manifest', $items, false );
+		return true;
+	}
+
+	/**
+	 * Find a plugin mapping by its plugin file.
+	 *
+	 * @param string $plugin_file Plugin basename.
+	 * @return array|null
+	 */
+	public static function by_file( $plugin_file ) {
+		foreach ( self::all() as $mapping ) {
+			if ( 'plugin' === $mapping['type'] && $plugin_file === $mapping['plugin_file'] ) {
+				return $mapping;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Return slugs protected from WordPress.org update offers.
+	 *
+	 * @param string $type Resource type.
+	 * @return array
+	 */
+	public static function protected( $type ) {
+		$slugs = array();
+		foreach ( self::all() as $mapping ) {
+			if ( $type === $mapping['type'] && 'wordpress.org' !== $mapping['source_id'] ) {
+				$slugs[] = sanitize_title( $mapping['slug'] );
+			}
+		}
+		return array_values( array_unique( $slugs ) );
+	}
+
+	/**
+	 * Register install/update completion tracking.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		add_action( 'upgrader_process_complete', array( __CLASS__, 'completed' ), 10, 2 );
+	}
+
+	/**
+	 * Persist ownership after install or update.
+	 *
+	 * @param WP_Upgrader $upgrader Upgrader instance.
+	 * @param array       $options Upgrade options.
+	 * @return void
+	 */
+	public static function completed( $upgrader, $options ) {
+		unset( $upgrader );
+		$pending = get_transient( 'wps_pending' );
+		if ( is_array( $pending ) && 'install' === ( $options['action'] ?? '' ) ) {
+			if ( 'plugin' === $pending['type'] ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+				$plugins = get_plugins( '/' . sanitize_title( $pending['slug'] ) );
+				if ( ! empty( $plugins ) ) {
+					$pending['plugin_file'] = sanitize_text_field( key( $plugins ) );
+					$header                 = get_plugin_data( trailingslashit( WP_PLUGIN_DIR ) . $pending['plugin_file'], false, false );
+					$pending['version']      = isset( $header['Version'] ) ? $header['Version'] : '';
+				}
+			} else {
+				$theme = wp_get_theme( sanitize_title( $pending['slug'] ) );
+				if ( $theme->exists() ) {
+					$pending['stylesheet'] = sanitize_title( $pending['slug'] );
+					$pending['version']    = $theme->get( 'Version' );
+				}
+			}
+			self::put( $pending );
+			delete_transient( 'wps_pending' );
+			return;
+		}
+
+		if ( 'update' !== ( $options['action'] ?? '' ) ) {
+			return;
+		}
+		$type = isset( $options['type'] ) ? sanitize_key( $options['type'] ) : '';
+		if ( 'plugin' === $type && ! empty( $options['plugins'] ) ) {
+			foreach ( $options['plugins'] as $plugin_file ) {
+				$mapping = self::by_file( $plugin_file );
+				if ( $mapping ) {
+					$header            = get_plugin_data( trailingslashit( WP_PLUGIN_DIR ) . $plugin_file, false, false );
+					$mapping['version'] = isset( $header['Version'] ) ? $header['Version'] : $mapping['version'];
+					$mapping['updated_at'] = time();
+					self::put( $mapping );
+				}
+			}
+		}
+		if ( 'theme' === $type && ! empty( $options['themes'] ) ) {
+			foreach ( $options['themes'] as $stylesheet ) {
+				foreach ( self::all() as $mapping ) {
+					if ( 'theme' === $mapping['type'] && $stylesheet === $mapping['stylesheet'] ) {
+						$theme              = wp_get_theme( $stylesheet );
+						$mapping['version'] = $theme->get( 'Version' );
+						$mapping['updated_at'] = time();
+						self::put( $mapping );
+					}
+				}
+			}
+		}
+	}
 }
