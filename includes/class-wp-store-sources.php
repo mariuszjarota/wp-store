@@ -563,6 +563,24 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Determine whether an enabled GitHub source still needs its first catalog build.
+	 *
+	 * @return bool
+	 */
+	public static function needs_initial_catalog_sync() {
+		foreach ( self::ordered() as $id => $source ) {
+			if ( empty( $source['enabled'] ) ) {
+				continue;
+			}
+			$cache_key = 'wps_catalog_' . md5( $id );
+			if ( ! is_array( get_transient( $cache_key ) ) && ! is_array( get_transient( $cache_key . '_stale' ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Flatten cached repository results across configured sources.
 	 *
 	 * The first catalog build is performed once. Subsequent page views read only
@@ -583,12 +601,7 @@ final class WP_Store_Sources {
 				$catalog = get_transient( $cache_key . '_stale' );
 			}
 			if ( ! is_array( $catalog ) ) {
-				$catalog = self::build_source_catalog( $source );
-				if ( is_wp_error( $catalog ) ) {
-					continue;
-				}
-				set_transient( $cache_key, $catalog, 30 * 24 * HOUR_IN_SECONDS );
-				set_transient( $cache_key . '_stale', $catalog, 30 * 24 * HOUR_IN_SECONDS );
+				continue;
 			}
 			foreach ( $catalog as $repository ) {
 				// Priorities are administrator settings and may change independently of cached metadata.
