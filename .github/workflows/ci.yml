@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   security-events: write
   actions: write
 
@@ -39,8 +39,24 @@ jobs:
         run: |
           find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 
+      - name: Apply automatic WPCS formatting fixes
+        run: vendor/bin/phpcbf --standard=phpcs.xml.dist . || true
+
       - name: WordPress Coding Standards
         run: composer lint
+
+      - name: Commit formatting fixes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- '*.php'
+            git commit -m "Apply WPCS formatting [skip ci]"
+            git push
+          fi
 
       - name: PHPStan
         run: composer phpstan
