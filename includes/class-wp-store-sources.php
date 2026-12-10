@@ -41,6 +41,10 @@ final class WP_Store_Sources {
 				false
 			);
 		}
+		add_action( 'wp_store_refresh_catalogs', array( __CLASS__, 'refresh_catalogs' ) );
+		if ( ! wp_next_scheduled( 'wp_store_refresh_catalogs' ) ) {
+			wp_schedule_event( time() + 300, 'twicedaily', 'wp_store_refresh_catalogs' );
+		}
 	}
 
 	/**
@@ -149,6 +153,9 @@ final class WP_Store_Sources {
 		$source['access'] = 'private';
 		self::save( $source );
 		delete_transient( 'wps_repos_' . md5( $id ) );
+		delete_transient( 'wps_repos_' . md5( $id ) . '_stale' );
+		delete_transient( 'wps_catalog_' . md5( $id ) );
+		delete_transient( 'wps_catalog_' . md5( $id ) . '_stale' );
 		return true;
 	}
 
@@ -230,9 +237,9 @@ final class WP_Store_Sources {
 				break;
 			}
 		}
-		set_transient( $cache_key, $repositories, 10 * 60 );
-		// Keep a longer-lived fallback separately from the short freshness cache.
-		set_transient( $stale_key, $repositories, 7 * 24 * 60 * 60 );
+		set_transient( $cache_key, $repositories, 12 * HOUR_IN_SECONDS );
+		// Retain the last successful repository list for outages and API limits.
+		set_transient( $stale_key, $repositories, 30 * 24 * HOUR_IN_SECONDS );
 		return $repositories;
 	}
 
@@ -344,7 +351,12 @@ final class WP_Store_Sources {
 		$stale_key = $cache_key . '_stale';
 		$stale     = get_transient( $stale_key );
 		$cached    = get_transient( $cache_key );
-		if ( is_array( $cached ) ) {
+		$repository_updated = isset( $repository['updated_at'] ) ? (string) $repository['updated_at'] : '';
+		$cache_is_current   = is_array( $cached ) && (
+			'' === $repository_updated ||
+			( isset( $cached['repository_updated_at'] ) && $cached['repository_updated_at'] === $repository_updated )
+		);
+		if ( $cache_is_current ) {
 			return $cached;
 		}
 
@@ -466,9 +478,10 @@ final class WP_Store_Sources {
 			'image'       => $image,
 			'tags'        => array_slice( array_map( 'sanitize_text_field', $topics ), 0, 6 ),
 			'description' => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
+			'repository_updated_at' => $repository_updated,
 		);
-		set_transient( $cache_key, $metadata, 6 * 60 * 60 );
-		set_transient( $stale_key, $metadata, 7 * 24 * HOUR_IN_SECONDS );
+		set_transient( $cache_key, $metadata, 30 * 24 * HOUR_IN_SECONDS );
+		set_transient( $stale_key, $metadata, 30 * 24 * HOUR_IN_SECONDS );
 		return $metadata;
 	}
 
@@ -490,7 +503,70 @@ final class WP_Store_Sources {
 	}
 
 	/**
-	 * Flatten repository results across configured sources.
+	 * Build the normalized catalog for one GitHub source.
+	 *
+	 * @param array $source GitHub source.
+	 * @param bool  $refresh_repository_list Whether to refresh the owner repository list.
+	 * @return array|WP_Error
+	 */
+	private static function build_source_catalog( $source, $refresh_repository_list = false ) {
+		$id           = sanitize_key( $source['id'] );
+		$repositories = self::repos( $id, $refresh_repository_list );
+		if ( is_wp_error( $repositories ) ) {
+			return $repositories;
+		}
+		$output = array();
+		foreach ( $repositories as $repository ) {
+			if ( empty( $repository['name'] ) || empty( $repository['html_url'] ) ) {
+				continue;
+			}
+			$metadata = self::repository_metadata( $source, $repository );
+			$output[] = array(
+				'source_id'   => $id,
+				'priority'    => self::priority( $id ),
+				'owner'       => $source['owner'],
+				'repo'        => $repository['name'],
+				'full'        => $source['owner'] . '/' . $repository['name'],
+				'private'     => ! empty( $repository['private'] ),
+				'description' => $metadata['description'],
+				'url'         => $repository['html_url'],
+				'type'        => $metadata['type'],
+				'version'     => $metadata['version'],
+				'image'       => $metadata['image'],
+				'tags'        => $metadata['tags'],
+			);
+		}
+		return $output;
+	}
+
+	/**
+	 * Refresh all source catalogs in the background.
+	 *
+	 * Repository contents are inspected again only when GitHub reports that the
+	 * repository itself has changed. Catalog screens never trigger a full refresh.
+	 *
+	 * @return void
+	 */
+	public static function refresh_catalogs() {
+		foreach ( self::ordered() as $id => $source ) {
+			if ( empty( $source['enabled'] ) ) {
+				continue;
+			}
+			$catalog = self::build_source_catalog( $source, true );
+			if ( is_wp_error( $catalog ) ) {
+				continue;
+			}
+			$cache_key = 'wps_catalog_' . md5( $id );
+			set_transient( $cache_key, $catalog, 30 * 24 * HOUR_IN_SECONDS );
+			set_transient( $cache_key . '_stale', $catalog, 30 * 24 * HOUR_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * Flatten cached repository results across configured sources.
+	 *
+	 * The first catalog build is performed once. Subsequent page views read only
+	 * the local catalog; scheduled refreshes keep it current in the background.
 	 *
 	 * @param string $type Optional resource type filter.
 	 * @return array
@@ -501,32 +577,25 @@ final class WP_Store_Sources {
 			if ( empty( $source['enabled'] ) ) {
 				continue;
 			}
-			$repositories = self::repos( $id );
-			if ( is_wp_error( $repositories ) ) {
-				continue;
+			$cache_key = 'wps_catalog_' . md5( $id );
+			$catalog   = get_transient( $cache_key );
+			if ( ! is_array( $catalog ) ) {
+				$catalog = get_transient( $cache_key . '_stale' );
 			}
-			foreach ( $repositories as $repository ) {
-				if ( empty( $repository['name'] ) || empty( $repository['html_url'] ) ) {
+			if ( ! is_array( $catalog ) ) {
+				$catalog = self::build_source_catalog( $source );
+				if ( is_wp_error( $catalog ) ) {
 					continue;
 				}
-				$metadata = self::repository_metadata( $source, $repository );
-				if ( '' !== $type && $type !== $metadata['type'] ) {
-					continue;
+				set_transient( $cache_key, $catalog, 30 * 24 * HOUR_IN_SECONDS );
+				set_transient( $cache_key . '_stale', $catalog, 30 * 24 * HOUR_IN_SECONDS );
+			}
+			foreach ( $catalog as $repository ) {
+				// Priorities are administrator settings and may change independently of cached metadata.
+				$repository['priority'] = self::priority( $id );
+				if ( '' === $type || $type === $repository['type'] ) {
+					$output[] = $repository;
 				}
-				$output[] = array(
-					'source_id'   => $id,
-					'priority'    => self::priority( $id ),
-					'owner'       => $source['owner'],
-					'repo'        => $repository['name'],
-					'full'        => $source['owner'] . '/' . $repository['name'],
-					'private'     => ! empty( $repository['private'] ),
-					'description' => $metadata['description'],
-					'url'         => $repository['html_url'],
-					'type'        => $metadata['type'],
-					'version'     => $metadata['version'],
-					'image'       => $metadata['image'],
-					'tags'        => $metadata['tags'],
-				);
 			}
 		}
 		usort(
