@@ -176,7 +176,7 @@ final class WP_Store_GitHub {
 		}
 		if ( ! is_wp_error( $release ) ) {
 			set_transient( $cache_key, $release, 15 * MINUTE_IN_SECONDS );
-			set_transient( $stale_key, $release, 7 * DAY_IN_SECONDS );
+			set_transient( $stale_key, $release, 7 * 24 * HOUR_IN_SECONDS );
 			return $release;
 		}
 		// Preserve the last known release during API outages and rate limits.
