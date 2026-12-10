@@ -36,7 +36,7 @@ final class WP_Store_Admin {
   * @param mixed $cap Input value.
   * @return void
   */
- private static function guard($a,$cap='manage_options'){if(!current_user_can($cap))wp_die('Insufficient permissions');check_admin_referer($a);}
+ private static function guard($a,$cap='manage_options'){if(!current_user_can($cap))wp_die(esc_html__('Insufficient permissions','wp-store'));check_admin_referer($a);}
  /**
   * Handle go.
   *
@@ -49,7 +49,7 @@ final class WP_Store_Admin {
   *
   * @return void
   */
- public static function page(){if(!current_user_can('manage_options'))return;$tab=sanitize_key($_GET['tab']??'plugins');$search=sanitize_text_field(wp_unslash($_GET['s']??''));echo '<div class="wrap wp-store"><h1>WP-Store</h1><nav class="nav-tab-wrapper">';foreach(array('plugins'=>'Wtyczki','themes'=>'Motywy','installed'=>'Zainstalowane','updates'=>'Aktualizacje','sources'=>'Źródła','settings'=>'Ustawienia') as $k=>$v)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(admin_url('admin.php?page=wp-store&tab='.$k)).'">'.esc_html($v).'</a>';echo '</nav>';if(isset($_GET['updated']))echo '<div class="notice notice-success"><p>Zapisano.</p></div>';if($tab==='sources')self::sources();elseif($tab==='settings')self::settings_page();elseif($tab==='installed')self::installed();elseif($tab==='updates')self::updates_page();else self::catalog($tab==='themes'?'theme':'plugin',$search);echo '</div>';}
+ public static function page(){if(!current_user_can('manage_options'))return;$tab=sanitize_key(wp_unslash($_GET['tab']??'plugins'));$search=sanitize_text_field(wp_unslash($_GET['s']??''));echo '<div class="wrap wp-store"><h1>WP-Store</h1><nav class="nav-tab-wrapper">';foreach(array('plugins'=>'Wtyczki','themes'=>'Motywy','installed'=>'Zainstalowane','updates'=>'Aktualizacje','sources'=>'Źródła','settings'=>'Ustawienia') as $k=>$v)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(admin_url('admin.php?page=wp-store&tab='.$k)).'">'.esc_html($v).'</a>';echo '</nav>';if(isset($_GET['updated']))echo '<div class="notice notice-success"><p>Zapisano.</p></div>';if($tab==='sources')self::sources();elseif($tab==='settings')self::settings_page();elseif($tab==='installed')self::installed();elseif($tab==='updates')self::updates_page();else self::catalog($tab==='themes'?'theme':'plugin',$search);echo '</div>';}
  /**
   * Handle sources.
   *
@@ -140,13 +140,13 @@ final class WP_Store_Admin {
   *
   * @return void
   */
- public static function set_token(){self::guard('wp_store_set_token');$id=sanitize_key(wp_unslash($_POST['source_id']??''));$t=trim(wp_unslash($_POST['token']??''));if(!preg_match('/^(github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9_]+)$/',$t))wp_die('Invalid token format');$r=WP_Store_Sources::set_token($id,$t);if(is_wp_error($r))wp_die(esc_html($r->get_error_message()));$r=WP_Store_Sources::repos($id,true);if(is_wp_error($r))wp_die(esc_html($r->get_error_message()));self::go('sources');}
+ public static function set_token(){self::guard('wp_store_set_token');$id=sanitize_key(wp_unslash($_POST['source_id']??''));$t=trim(wp_unslash($_POST['token']??''));if(!preg_match('/^(github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9_]+)$/',$t))wp_die(esc_html__('Invalid token format','wp-store'));$r=WP_Store_Sources::set_token($id,$t);if(is_wp_error($r))wp_die(esc_html($r->get_error_message()));$r=WP_Store_Sources::repos($id,true);if(is_wp_error($r))wp_die(esc_html($r->get_error_message()));self::go('sources');}
  /**
   * Handle install.
   *
   * @return void
   */
- public static function install(){$type=sanitize_key($_POST['type']??'');$cap=$type==='theme'?'install_themes':'install_plugins';if(!current_user_can($cap))wp_die('Insufficient permissions');check_admin_referer('wp_store_install');$r=WP_Store_Installer::install(sanitize_key($_POST['source_id']??''),sanitize_text_field($_POST['repo']??''),$type,sanitize_title($_POST['slug']??''));if(is_wp_error($r))wp_die(esc_html($r->get_error_message()));self::go($type==='theme'?'themes':'plugins');}
+ public static function install(){$type=sanitize_key(wp_unslash($_POST['type']??''));$cap=$type==='theme'?'install_themes':'install_plugins';if(!current_user_can($cap))wp_die('Insufficient permissions');check_admin_referer('wp_store_install');$r=WP_Store_Installer::install(sanitize_key($_POST['source_id']??''),sanitize_text_field(wp_unslash($_POST['repo']??'')),$type,sanitize_title(wp_unslash($_POST['slug']??'')));if(is_wp_error($r))wp_die(esc_html($r->get_error_message()));self::go($type==='theme'?'themes':'plugins');}
  /**
   * Handle activate.
   *
