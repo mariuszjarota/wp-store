@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -34,7 +35,8 @@ final class WP_Store_Crypto {
 			$iv  = random_bytes( 12 );
 			$tag = '';
 			$c   = openssl_encrypt( (string) $v, 'aes-256-gcm', $k, OPENSSL_RAW_DATA, $iv, $tag );
-			return $c === false ? new WP_Error( 'encrypt', 'Encryption failed' ) : 'v1:' . base64_encode( $iv . $tag . $c );
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- AES-GCM ciphertext is Base64 encoded for safe option storage.
+			return false === $c ? new WP_Error( 'encrypt', 'Encryption failed' ) : 'v1:' . base64_encode( $iv . $tag . $c );
 		} catch ( Throwable $e ) {
 			return new WP_Error( 'encrypt', 'Encryption failed' );}}
 	/**
@@ -53,5 +55,5 @@ final class WP_Store_Crypto {
 		if ( ! $b || strlen( $b ) < 29 ) {
 			return new WP_Error( 'cipher', 'Invalid token' );
 		}$p = openssl_decrypt( substr( $b, 28 ), 'aes-256-gcm', $k, OPENSSL_RAW_DATA, substr( $b, 0, 12 ), substr( $b, 12, 16 ) );
-		return $p === false ? new WP_Error( 'decrypt', 'Decryption failed' ) : $p;}
+		return false === $p ? new WP_Error( 'decrypt', 'Decryption failed' ) : $p;}
 }
