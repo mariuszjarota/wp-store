@@ -291,6 +291,10 @@ final class WP_Store_Admin {
 		$source_name = '' !== $repo ? $repo : $source;
 
 		echo '<article class="wp-store-card">';
+		if ( 'mariuszjarota/wp-store' === strtolower( $repo ) ) {
+			$logo_url = WP_STORE_URL . 'assets/logo.svg';
+			echo '<img class="wp-store-card-logo" src="' . esc_url( $logo_url ) . '" alt="' . esc_attr__( 'WP-Store', 'wp-store' ) . '" />';
+		}
 		echo '<h3>' . esc_html( $name ) . '</h3>';
 		echo '<p>' . esc_html( wp_trim_words( wp_strip_all_tags( $description ), 30 ) ) . '</p>';
 		echo '<p class="description">' . esc_html( $source_name ) . '</p>';

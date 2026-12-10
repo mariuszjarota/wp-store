@@ -1,3 +1,5 @@
 .wp-store .wp-store-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:18px}.wp-store .wp-store-card{background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:16px}.wp-store-card h3{margin-top:0;font-size:16px}.wp-store-card form{margin-top:12px}.wp-store table{margin:16px 0 24px}
 
 .wp-store .wp-store-brand{display:flex;align-items:center;gap:16px;margin:18px 0 20px}.wp-store .wp-store-brand img{display:block;width:76px;height:76px;object-fit:contain;border-radius:12px}.wp-store .wp-store-brand h1{margin:0 0 4px;font-size:26px;font-weight:650}.wp-store .wp-store-brand p{margin:0;color:#646970}
+
+.wp-store .wp-store-card-logo{display:block;width:64px;height:64px;object-fit:contain;margin:0 0 12px;border-radius:10px}
