@@ -61,7 +61,7 @@ final class WP_Store_Updater_Test extends TestCase {
 				),
 			),
 		);
-		$transient = (object) array(
+		$transient                        = (object) array(
 			'checked'  => array( 'wp-store/wp-store.php' => '1.4.0' ),
 			'response' => array(),
 		);
