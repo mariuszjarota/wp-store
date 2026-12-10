@@ -16,6 +16,11 @@ class WP_Error {
 	 * @param string $message Error message.
 	 * @return void
 	 */
+	/**
+	 * Stored error code.
+	 *
+	 * @var string
+	 */
 	private $code;
 
 	/**
