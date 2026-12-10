@@ -35,8 +35,21 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function menu() {
+		global $menu;
+
+		// Replace the native Installed Plugins and Add Plugin destinations with WP Store.
+		remove_submenu_page( 'plugins.php', 'plugins.php' );
 		remove_submenu_page( 'plugins.php', 'plugin-install.php' );
-		add_submenu_page( 'plugins.php', __( 'WP Store', 'wp-store' ), __( 'Dodaj wtyczkę', 'wp-store' ), 'manage_options', 'wp-store', array( __CLASS__, 'page' ) );
+
+		// Make the top-level Plugins item open the catalog directly.
+		foreach ( $menu as $key => $item ) {
+			if ( isset( $item[2] ) && 'plugins.php' === $item[2] ) {
+				$menu[ $key ][2] = admin_url( 'admin.php?page=wp-store' );
+				break;
+			}
+		}
+
+		add_submenu_page( 'plugins.php', __( 'WP Store', 'wp-store' ), __( 'WP Store', 'wp-store' ), 'manage_options', 'wp-store', array( __CLASS__, 'page' ) );
 	}
 
 	/**
