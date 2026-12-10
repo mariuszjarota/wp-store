@@ -470,7 +470,7 @@ final class WP_Store_Admin {
 		self::guard();
 		check_admin_referer( 'wp_store_add_source' );
 
-		$owner = sanitize_text_field( wp_unslash( $_POST['owner'] ?? '' ) );
+		$owner  = sanitize_text_field( wp_unslash( $_POST['owner'] ?? '' ) );
 		$result = WP_Store_Sources::add( $owner );
 
 		if ( is_wp_error( $result ) ) {
@@ -490,7 +490,7 @@ final class WP_Store_Admin {
 		check_admin_referer( 'wp_store_set_token' );
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- GitHub tokens are validated by the strict token format regex below.
-		$token = trim( sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) ) );
+		$token     = trim( sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) ) );
 		$source_id = sanitize_key( wp_unslash( $_POST['source_id'] ?? '' ) );
 
 		if ( ! preg_match( '/^(github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9_]+)$/', $token ) ) {
