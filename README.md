@@ -11,8 +11,8 @@
 [![WordPress](https://img.shields.io/badge/WordPress-6.5%2B-21759B?logo=wordpress&logoColor=white)](https://wordpress.org/)
 [![CI](https://github.com/mariuszjarota/wp-store/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mariuszjarota/wp-store/actions/workflows/ci.yml)
 [![Release](https://github.com/mariuszjarota/wp-store/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/mariuszjarota/wp-store/actions/workflows/release.yml)
-[![ClamAV](https://img.shields.io/badge/ClamAV-release%20scan-2E8B57?logo=clamav&logoColor=white)](https://github.com/mariuszjarota/wp-store/actions/workflows/release.yml)
-[![Plugin Check](https://img.shields.io/badge/WordPress-Plugin%20Check-21759B?logo=wordpress&logoColor=white)](https://wordpress.org/plugins/plugin-check/)
+[![ClamAV release scan](https://img.shields.io/github/actions/workflow/status/mariuszjarota/wp-store/release.yml?branch=main&label=ClamAV%20release%20scan)](https://github.com/mariuszjarota/wp-store/actions/workflows/release.yml)
+[![Plugin Check](https://img.shields.io/github/actions/workflow/status/mariuszjarota/wp-store/ci.yml?branch=main&label=Plugin%20Check%20%2F%20CI)](https://github.com/mariuszjarota/wp-store/actions/workflows/ci.yml)
 [![License: GPL v2 or later](https://img.shields.io/badge/License-GPL--2.0--or--later-blue.svg)](LICENSE)
 
 [Releases](https://github.com/mariuszjarota/wp-store/releases) · [Report a bug](https://github.com/mariuszjarota/wp-store/issues) · [AI plugin builder guide](docs/for-ai-plugin-builders.md)
