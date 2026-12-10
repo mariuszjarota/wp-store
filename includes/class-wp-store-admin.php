@@ -212,6 +212,16 @@ final class WP_Store_Admin {
 
 		// Render GitHub sources first because their configured priority wins slug collisions.
 		if ( 'wordpress.org' !== $source ) {
+			foreach ( WP_Store_Sources::ordered() as $source_id => $source_data ) {
+				if ( 'all' !== $source && $source !== $source_id ) {
+					continue;
+				}
+				$source_repositories = WP_Store_Sources::repos( $source_id );
+				if ( is_wp_error( $source_repositories ) ) {
+					echo '<div class="notice notice-error"><p>' . esc_html( sprintf( __( 'Nie udało się pobrać aplikacji ze źródła %1$s: %2$s', 'wp-store' ), $source_data['label'], $source_repositories->get_error_message() ) ) . '</p></div>';
+				}
+			}
+
 			foreach ( WP_Store_Sources::all_repos( $type ) as $repository ) {
 				if ( 'all' !== $source && $source !== $repository['source_id'] ) {
 					continue; }
