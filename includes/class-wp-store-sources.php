@@ -339,12 +339,28 @@ final class WP_Store_Sources {
 
 		$branch = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'main';
 		$base   = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] );
-		$root   = WP_Store_GitHub::get( $base . '/contents?ref=' . rawurlencode( $branch ), $source );
-		$files  = array();
+		$root        = WP_Store_GitHub::get( $base . '/contents?ref=' . rawurlencode( $branch ), $source );
+		$files       = array();
+		$directories = array();
 		if ( is_array( $root ) && ! is_wp_error( $root ) ) {
 			foreach ( $root as $entry ) {
-				if ( isset( $entry['path'], $entry['type'] ) && 'file' === $entry['type'] ) {
+				if ( ! isset( $entry['path'], $entry['type'] ) ) {
+					continue;
+				}
+				if ( 'file' === $entry['type'] ) {
 					$files[ $entry['path'] ] = $entry;
+				} elseif ( 'dir' === $entry['type'] ) {
+					$directories[] = $entry['path'];
+				}
+			}
+		}
+		if ( in_array( 'assets', $directories, true ) ) {
+			$assets = WP_Store_GitHub::get( $base . '/contents/assets?ref=' . rawurlencode( $branch ), $source );
+			if ( is_array( $assets ) && ! is_wp_error( $assets ) ) {
+				foreach ( $assets as $entry ) {
+					if ( isset( $entry['path'], $entry['type'] ) && 'file' === $entry['type'] ) {
+						$files[ $entry['path'] ] = $entry;
+					}
 				}
 			}
 		}
