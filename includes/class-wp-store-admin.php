@@ -340,6 +340,10 @@ final class WP_Store_Admin {
 		foreach ( $plugins as $file => $plugin ) {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$source  = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
+			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
+				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+				if ( $preferred ) { $source = $preferred['full']; }
+			}
 
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
 			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'plugin', $file ) . '</td><td>';
@@ -375,6 +379,10 @@ final class WP_Store_Admin {
 				}
 			}
 			$source = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
+			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
+				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+				if ( $preferred ) { $source = $preferred['full']; }
+			}
 
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
 			echo '<tr><td>' . esc_html( $theme->get( 'Name' ) ) . '</td><td>' . esc_html__( 'Motyw', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'theme', $slug ) . '</td><td>';
@@ -416,14 +424,23 @@ final class WP_Store_Admin {
 	private static function pin_source_form( $mapping, $type, $installed_file ) {
 		if ( ! is_array( $mapping ) ) { return ''; }
 		$options = '';
+		$current_source = $mapping['source_id'];
+		$current_repo = $mapping['repo_full_name'];
+		if ( empty( $mapping['source_pinned'] ) ) {
+			$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+			if ( $preferred ) {
+				$current_source = $preferred['source_id'];
+				$current_repo = $preferred['full'];
+			}
+		}
 		foreach ( WP_Store_Sources::all_repos() as $repository ) {
 			if ( sanitize_title( $repository['repo'] ) !== $mapping['slug'] ) { continue; }
-			$selected = selected( $mapping['source_id'], $repository['source_id'], false );
+			$selected = selected( $current_source, $repository['source_id'], false );
 			$options .= '<option value="' . esc_attr( $repository['source_id'] ) . '" data-repo="' . esc_attr( $repository['full'] ) . '" ' . $selected . '>' . esc_html( $repository['full'] ) . '</option>';
 		}
 		if ( '' === $options ) { return ''; }
 		$field = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
-		return '<form class="wp-store-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $installed_file ) . '"><input type="hidden" name="repo" value="' . esc_attr( $mapping['repo_full_name'] ) . '"><input type="hidden" name="source_id" value="' . esc_attr( $mapping['source_id'] ) . '"><select name="target" aria-label="' . esc_attr__( 'Przypnij źródło', 'wp-store' ) . '">' . $options . '</select>';
+		return '<form class="wp-store-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $installed_file ) . '"><input type="hidden" name="repo" value="' . esc_attr( $current_repo ) . '"><input type="hidden" name="source_id" value="' . esc_attr( $current_source ) . '"><select name="target" aria-label="' . esc_attr__( 'Przypnij źródło', 'wp-store' ) . '">' . $options . '</select>';
 		$form_nonce = wp_nonce_field( 'wp_store_pin_source', '_wpnonce', true, false );
 		return $form_nonce . '<button type="submit" class="button button-small">' . esc_html__( 'Zmień źródło', 'wp-store' ) . '</button></form>';
 	}
@@ -686,6 +703,7 @@ final class WP_Store_Admin {
 		}
 		$mapping['source_id'] = $source_id;
 		$mapping['repo_full_name'] = $repo;
+		$mapping['source_pinned'] = true;
 		$result = WP_Store_Manifest::put( $mapping );
 		if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ) ); }
 		self::go( 'installed' );
