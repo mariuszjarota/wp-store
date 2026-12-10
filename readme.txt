@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.3
+Stable tag: 1.4.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,11 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.4.4 =
+* Automatically map installed plugins to exact matching configured GitHub repositories so local ZIP installs can receive updates.
+* Surface GitHub source API errors instead of silently rendering an empty catalog.
+
 
 = 1.4.3 =
 * Detect GitHub updates from SemVer tags when a repository has no published GitHub Release.
