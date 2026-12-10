@@ -232,7 +232,7 @@ final class WP_Store_Sources {
 		}
 		set_transient( $cache_key, $repositories, 10 * MINUTE_IN_SECONDS );
 		// Keep a longer-lived fallback separately from the short freshness cache.
-		set_transient( $stale_key, $repositories, 7 * DAY_IN_SECONDS );
+		set_transient( $stale_key, $repositories, 7 * 24 * HOUR_IN_SECONDS );
 		return $repositories;
 	}
 
@@ -468,7 +468,7 @@ final class WP_Store_Sources {
 			'description' => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
 		);
 		set_transient( $cache_key, $metadata, 6 * HOUR_IN_SECONDS );
-		set_transient( $stale_key, $metadata, 7 * DAY_IN_SECONDS );
+		set_transient( $stale_key, $metadata, 7 * 24 * HOUR_IN_SECONDS );
 		return $metadata;
 	}
 
