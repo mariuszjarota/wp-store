@@ -20,7 +20,7 @@ final class WP_Store_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 99 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 
-		foreach ( array( 'add_source', 'set_token', 'install', 'settings', 'activate', 'activate_theme', 'delete' ) as $action ) {
+		foreach ( array( 'add_source', 'set_token', 'install', 'settings', 'priorities', 'pin_source', 'activate', 'activate_theme', 'delete' ) as $action ) {
 			add_action( 'admin_post_wp_store_' . $action, array( __CLASS__, $action ) );
 		}
 	}
@@ -129,39 +129,37 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	private static function sources() {
-		$sources = WP_Store_Sources::all();
-
-		echo '<h2>' . esc_html__( 'Źródła GitHub', 'wp-store' ) . '</h2>';
-		echo '<table class="widefat striped"><thead><tr><th>Źródło</th><th>Właściciel</th><th>Dostęp</th></tr></thead><tbody>';
-
+		$sources = WP_Store_Sources::ordered();
+		echo '<div class="wp-store-section-heading"><div><h2>' . esc_html__( 'Hierarchia źródeł', 'wp-store' ) . '</h2><p>' . esc_html__( 'Niższy numer oznacza wyższy priorytet. W przypadku kolizji slugu wygrywa źródło z najniższym numerem.', 'wp-store' ) . '</p></div></div>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="wp_store_priorities">';
+		wp_nonce_field( 'wp_store_priorities' );
+		echo '<table class="widefat striped wp-store-sources"><thead><tr><th>' . esc_html__( 'Źródło', 'wp-store' ) . '</th><th>' . esc_html__( 'Właściciel', 'wp-store' ) . '</th><th>' . esc_html__( 'Priorytet', 'wp-store' ) . '</th><th>' . esc_html__( 'Dostęp', 'wp-store' ) . '</th></tr></thead><tbody>';
 		foreach ( $sources as $source ) {
 			$access = ! empty( $source['token'] ) ? __( 'Token podłączony', 'wp-store' ) : __( 'Publiczne', 'wp-store' );
-			echo '<tr><td>' . esc_html( $source['label'] ) . '</td><td>' . esc_html( $source['owner'] ) . '</td><td>' . esc_html( $access ) . '</td></tr>';
+			$priority = isset( $source['priority'] ) ? absint( $source['priority'] ) : ( 'mariuszjarota' === strtolower( $source['owner'] ) ? 10 : 100 );
+			echo '<tr><td><strong>' . esc_html( $source['label'] ) . '</strong></td><td>' . esc_html( $source['owner'] ) . '</td><td><input type="number" min="1" max="9999" name="priorities[' . esc_attr( $source['id'] ) . ']" value="' . esc_attr( (string) $priority ) . '" class="small-text"></td><td>' . esc_html( $access ) . '</td></tr>';
 		}
-
+		echo '<tr><td><strong>WordPress.org</strong></td><td>' . esc_html__( 'Oficjalny katalog', 'wp-store' ) . '</td><td><input type="number" value="9999" class="small-text" disabled></td><td>' . esc_html__( 'Publiczne', 'wp-store' ) . '</td></tr>';
 		echo '</tbody></table>';
+		submit_button( __( 'Zapisz priorytety', 'wp-store' ), 'primary' );
+		echo '</form>';
 		echo '<h2>' . esc_html__( 'Dodaj konto lub organizację', 'wp-store' ) . '</h2>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		echo '<input type="hidden" name="action" value="wp_store_add_source">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_add_source">';
 		wp_nonce_field( 'wp_store_add_source' );
 		echo '<input class="regular-text" name="owner" required pattern="[A-Za-z0-9-]+" placeholder="GitHub owner"> ';
 		submit_button( __( 'Dodaj źródło', 'wp-store' ), 'primary', 'submit', false );
 		echo '</form>';
-
 		echo '<h2>' . esc_html__( 'Podłącz token do istniejącego źródła', 'wp-store' ) . '</h2>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		echo '<input type="hidden" name="action" value="wp_store_set_token">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_set_token">';
 		wp_nonce_field( 'wp_store_set_token' );
 		echo '<select name="source_id">';
-
 		foreach ( $sources as $source ) {
 			echo '<option value="' . esc_attr( $source['id'] ) . '">' . esc_html( $source['label'] ) . '</option>';
 		}
-
 		echo '</select> <input type="password" class="regular-text" name="token" autocomplete="new-password" required> ';
 		submit_button( __( 'Zapisz token', 'wp-store' ), 'primary', 'submit', false );
-		echo '</form>';
-		echo '<p>' . esc_html__( 'Użyj tokenu fine-grained z dostępem Contents: Read-only. Token jest przypisywany do istniejącego właściciela, bez tworzenia duplikatu źródła.', 'wp-store' ) . '</p>';
+		echo '</form><p>' . esc_html__( 'Token fine-grained powinien mieć uprawnienia Metadata: read i Contents: read-only. Token jest przypisywany do istniejącego źródła.', 'wp-store' ) . '</p>';
 	}
 
 	/**
