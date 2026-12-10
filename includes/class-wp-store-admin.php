@@ -595,8 +595,7 @@ final class WP_Store_Admin {
 		$settings = get_option(
 			'wp_store_settings',
 			array(
-				'takeover' => true,
-				'wporg'    => true,
+				'wporg' => true,
 			)
 		);
 
