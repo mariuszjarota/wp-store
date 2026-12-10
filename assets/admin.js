@@ -1,3 +1,6 @@
+/**
+ * WP-Store administration loading and source selection interactions.
+ */
 document.addEventListener('DOMContentLoaded',function(){
 	document.querySelectorAll('.wp-store form').forEach(function(form){
 		form.addEventListener('submit',function(){
