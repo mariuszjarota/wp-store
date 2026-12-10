@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.4.2 -->
+<!-- WP_STORE_VERSION=1.4.3 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -34,7 +34,7 @@ WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 - Pin an installed GitHub-managed plugin or theme to a specific matching source to control its update provider.
 - Install GitHub-hosted plugins and themes after ZIP structure and metadata validation.
 - Track the origin of installed resources to prevent unrelated packages taking over updates.
-- Receive GitHub Release updates through WordPress' native update flow, including updates to WP Store itself.
+- Receive GitHub Release and SemVer tag updates through WordPress' native update flow, including updates to WP Store itself.
 - Support public and private GitHub repositories.
 - Encrypt saved GitHub tokens with AES-256-GCM.
 - Keep WordPress Core updates on the official WordPress channel.
