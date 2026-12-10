@@ -1,8 +1,188 @@
 <?php
-defined('ABSPATH')||exit;
-final class WP_Store_GitHub{
- public static function get($url,$source){$h=array('Accept'=>'application/vnd.github+json','User-Agent'=>'WP-Store/'.WP_STORE_VERSION,'X-GitHub-Api-Version'=>'2022-11-28');$t=WP_Store_Sources::token($source);if($t)$h['Authorization']='Bearer '.$t;$etag=get_transient('wps_etag_'.md5($url));if($etag)$h['If-None-Match']=$etag;$r=wp_safe_remote_get($url,array('timeout'=>20,'redirection'=>3,'reject_unsafe_urls'=>true,'limit_response_size'=>5242880,'headers'=>$h));if(is_wp_error($r))return $r;$c=wp_remote_retrieve_response_code($r);if($c===403||$c===429)return new WP_Error('rate','GitHub rate limit exceeded');if($c!==200)return new WP_Error('github_http','GitHub HTTP '.$c);$e=wp_remote_retrieve_header($r,'etag');if($e)set_transient('wps_etag_'.md5($url),$e,6*HOUR_IN_SECONDS);$d=json_decode(wp_remote_retrieve_body($r),true);return is_array($d)?$d:new WP_Error('json','Invalid GitHub JSON');}
- public static function release($s,$full){$p=explode('/',$full);if(count($p)!==2||strtolower($p[0])!==strtolower($s['owner']))return new WP_Error('repo','Invalid repository');$d=self::get('https://api.github.com/repos/'.rawurlencode($p[0]).'/'.rawurlencode($p[1]).'/releases/latest',$s);if(!is_wp_error($d))set_transient('wps_release_'.md5($full),$d,HOUR_IN_SECONDS);return $d;}
- public static function package($s,$full,$tag=''){$p=explode('/',$full);$r=self::release($s,$full);if(!is_wp_error($r)){if(!WP_Store_Sources::token($s)){foreach($r['assets']??array() as $a){$u=$a['browser_download_url']??'';if(preg_match('/\.zip$/i',$a['name']??'')&&strpos($u,'https://github.com/'.$full.'/releases/download/')===0)return $u;}}$tag=$r['tag_name']??$tag;}return 'https://api.github.com/repos/'.rawurlencode($p[0]).'/'.rawurlencode($p[1]).'/zipball/'.rawurlencode($tag?:'HEAD');}
- public static function download($url,$source){$h=array('User-Agent'=>'WP-Store/'.WP_STORE_VERSION,'Accept'=>'application/vnd.github+json');$token=WP_Store_Sources::token($source);if($token)$h['Authorization']='Bearer '.$token;$file=wp_tempnam($url);if(!$file)return new WP_Error('temp','Cannot create temporary package file');$r=wp_safe_remote_get($url,array('timeout'=>120,'redirection'=>5,'reject_unsafe_urls'=>true,'stream'=>true,'filename'=>$file,'limit_response_size'=>125829120,'headers'=>$h));if(is_wp_error($r)){@unlink($file);return $r;}$code=wp_remote_retrieve_response_code($r);if($code<200||$code>=300){@unlink($file);return new WP_Error('download','GitHub package download failed: HTTP '.$code);}return $file;}
+/**
+ * GitHub API and archive transport.
+ *
+ * @package WP_Store
+ */
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Performs authenticated GitHub API requests and package downloads.
+ */
+final class WP_Store_GitHub {
+	/**
+	 * Build headers with validated optional credentials.
+	 *
+	 * @param array $source GitHub source.
+	 * @return array|WP_Error
+	 */
+	private static function headers( $source ) {
+		$headers = array(
+			'Accept'               => 'application/vnd.github+json',
+			'User-Agent'           => 'WP-Store/' . WP_STORE_VERSION,
+			'X-GitHub-Api-Version' => '2022-11-28',
+		);
+		if ( ! empty( $source['token'] ) ) {
+			$token = WP_Store_Sources::token( $source );
+			if ( is_wp_error( $token ) || ! is_string( $token ) || '' === $token ) {
+				return new WP_Error( 'wp_store_token_decrypt', __( 'The GitHub token cannot be decrypted. Check WP_STORE_ENCRYPTION_KEY.', 'wp-store' ) );
+			}
+			$headers['Authorization'] = 'Bearer ' . $token;
+		}
+		return $headers;
+	}
+
+	/**
+	 * Send a bounded GitHub API GET request.
+	 *
+	 * @param string $url API URL.
+	 * @param array  $source Source credentials.
+	 * @return array|WP_Error
+	 */
+	public static function get( $url, $source ) {
+		$headers = self::headers( $source );
+		if ( is_wp_error( $headers ) ) {
+			return $headers;
+		}
+		if ( 0 !== strpos( $url, 'https://api.github.com/' ) ) {
+			return new WP_Error( 'wp_store_github_url', __( 'Only GitHub API URLs are allowed.', 'wp-store' ) );
+		}
+		$response = wp_safe_remote_get(
+			$url,
+			array(
+				'timeout'             => 20,
+				'redirection'         => 2,
+				'reject_unsafe_urls'  => true,
+				'limit_response_size' => 5242880,
+				'headers'             => $headers,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$status = wp_remote_retrieve_response_code( $response );
+		if ( 304 === $status ) {
+			return new WP_Error( 'wp_store_github_not_modified', __( 'GitHub returned an unexpected not-modified response.', 'wp-store' ) );
+		}
+		if ( 403 === $status || 429 === $status ) {
+			return new WP_Error( 'wp_store_github_rate_limit', __( 'GitHub API rate limit exceeded. Try again later.', 'wp-store' ) );
+		}
+		if ( 401 === $status ) {
+			return new WP_Error( 'wp_store_github_auth', __( 'GitHub rejected the configured token.', 'wp-store' ) );
+		}
+		if ( 404 === $status ) {
+			return new WP_Error( 'wp_store_github_not_found', __( 'GitHub repository or release was not found or is not accessible.', 'wp-store' ) );
+		}
+		if ( 200 !== $status ) {
+			return new WP_Error( 'wp_store_github_http', sprintf( __( 'GitHub returned HTTP status %d.', 'wp-store' ), $status ) );
+		}
+		$decoded = json_decode( wp_remote_retrieve_body( $response ), true );
+		return is_array( $decoded ) ? $decoded : new WP_Error( 'wp_store_github_json', __( 'GitHub returned invalid JSON.', 'wp-store' ) );
+	}
+
+	/**
+	 * Fetch latest release metadata for a repository owned by this source.
+	 *
+	 * @param array  $source Source credentials.
+	 * @param string $full_name Owner/repository.
+	 * @return array|WP_Error
+	 */
+	public static function release( $source, $full_name ) {
+		$parts = explode( '/', trim( $full_name, '/' ) );
+		if ( 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) ) {
+			return new WP_Error( 'wp_store_github_repo', __( 'The repository does not belong to the selected GitHub source.', 'wp-store' ) );
+		}
+		$url = sprintf(
+			'https://api.github.com/repos/%s/%s/releases/latest',
+			rawurlencode( $parts[0] ),
+			rawurlencode( $parts[1] )
+		);
+		$cache_key = 'wps_release_' . md5( strtolower( $full_name ) );
+		$release   = get_transient( $cache_key );
+		if ( false !== $release ) {
+			return $release;
+		}
+		$release = self::get( $url, $source );
+		if ( ! is_wp_error( $release ) ) {
+			set_transient( $cache_key, $release, HOUR_IN_SECONDS );
+		}
+		return $release;
+	}
+
+	/**
+	 * Resolve a release ZIP or authenticated API zipball URL.
+	 *
+	 * @param array  $source Source credentials.
+	 * @param string $full_name Owner/repository.
+	 * @param string $tag Optional tag.
+	 * @return string|WP_Error
+	 */
+	public static function package( $source, $full_name, $tag = '' ) {
+		$parts = explode( '/', trim( $full_name, '/' ) );
+		if ( 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) ) {
+			return new WP_Error( 'wp_store_github_repo', __( 'Invalid GitHub repository.', 'wp-store' ) );
+		}
+		$release = self::release( $source, $full_name );
+		if ( ! is_wp_error( $release ) && ! empty( $release['tag_name'] ) ) {
+			$tag = $release['tag_name'];
+			if ( empty( $source['token'] ) && ! empty( $release['assets'] ) ) {
+				foreach ( $release['assets'] as $asset ) {
+					$download = isset( $asset['browser_download_url'] ) ? $asset['browser_download_url'] : '';
+					if ( ! empty( $asset['name'] ) && preg_match( '/\.zip$/i', $asset['name'] ) && 0 === strpos( $download, 'https://github.com/' . $full_name . '/releases/download/' ) ) {
+						return $download;
+					}
+				}
+			}
+		}
+		$tag = '' !== $tag ? $tag : 'HEAD';
+		return sprintf(
+			'https://api.github.com/repos/%s/%s/zipball/%s',
+			rawurlencode( $parts[0] ),
+			rawurlencode( $parts[1] ),
+			rawurlencode( $tag )
+		);
+	}
+
+	/**
+	 * Download a package to a temporary file.
+	 *
+	 * @param string $url GitHub package URL.
+	 * @param array  $source Source credentials.
+	 * @return string|WP_Error
+	 */
+	public static function download( $url, $source ) {
+		$headers = self::headers( $source );
+		if ( is_wp_error( $headers ) ) {
+			return $headers;
+		}
+		if ( 0 !== strpos( $url, 'https://api.github.com/repos/' ) && 0 !== strpos( $url, 'https://github.com/' ) ) {
+			return new WP_Error( 'wp_store_package_url', __( 'The package URL is not an allowed GitHub URL.', 'wp-store' ) );
+		}
+		$file = wp_tempnam( $url );
+		if ( ! $file ) {
+			return new WP_Error( 'wp_store_temp_file', __( 'Could not create a temporary package file.', 'wp-store' ) );
+		}
+		$response = wp_safe_remote_get(
+			$url,
+			array(
+				'timeout'             => 120,
+				'redirection'         => 5,
+				'reject_unsafe_urls'  => true,
+				'stream'              => true,
+				'filename'            => $file,
+				'limit_response_size' => 125829120,
+				'headers'             => $headers,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			wp_delete_file( $file );
+			return $response;
+		}
+		$status = wp_remote_retrieve_response_code( $response );
+		if ( $status < 200 || $status >= 300 || ! is_file( $file ) || 0 === filesize( $file ) ) {
+			wp_delete_file( $file );
+			return new WP_Error( 'wp_store_download_failed', sprintf( __( 'GitHub package download failed (HTTP %d).', 'wp-store' ), $status ) );
+		}
+		return $file;
+	}
 }
