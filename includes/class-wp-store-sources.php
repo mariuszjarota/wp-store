@@ -415,7 +415,7 @@ final class WP_Store_Sources {
 		$image   = '';
 		if ( ! is_wp_error( $release ) && is_array( $release ) ) {
 			$version = isset( $release['tag_name'] ) ? ltrim( (string) $release['tag_name'], 'vV' ) : '';
-			if ( ! empty( $release['assets'] ) && is_array( $release['assets'] ) ) {
+			if ( empty( $repository['private'] ) && ! empty( $release['assets'] ) && is_array( $release['assets'] ) ) {
 				foreach ( $release['assets'] as $asset ) {
 					$asset_url = isset( $asset['browser_download_url'] ) ? (string) $asset['browser_download_url'] : '';
 					if ( preg_match( '/\\.(?:png|jpe?g|webp|svg)(?:$|\\?)/i', $asset_url ) ) {
@@ -431,7 +431,7 @@ final class WP_Store_Sources {
 			}
 		}
 
-		if ( '' === $image ) {
+ 		if ( '' === $image && empty( $repository['private'] ) ) {
 			foreach ( array( 'assets/icon.svg', 'assets/icon.png', 'icon.svg', 'icon.png', 'assets/logo.svg', 'assets/logo.png' ) as $icon_path ) {
 				if ( isset( $files[ $icon_path ] ) ) {
 					$image = 'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) );
