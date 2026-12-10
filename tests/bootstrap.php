@@ -8,6 +8,7 @@
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- These are deliberate WordPress core API test doubles.
 
 define( 'ABSPATH', __DIR__ . '/' );
+define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 
 $GLOBALS['wp_store_test_options'] = array();
 
@@ -131,6 +132,7 @@ function themes_api( $action, $args ) {
 }
 
 require __DIR__ . '/class-wp-error.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-crypto.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-sources.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-catalog.php';
