@@ -118,6 +118,28 @@ final class WP_Store_Manifest {
 	 */
 	public static function init() {
 		add_action( 'upgrader_process_complete', array( __CLASS__, 'completed' ), 10, 2 );
+		add_action( 'deleted_plugin', array( __CLASS__, 'deleted_plugin' ) );
+		add_action( 'deleted_theme', array( __CLASS__, 'deleted_theme' ) );
+	}
+
+	/**
+	 * Remove source ownership after a plugin is deleted through WordPress.
+	 *
+	 * @param string $plugin_file Plugin basename.
+	 * @return void
+	 */
+	public static function deleted_plugin( $plugin_file ) {
+		self::remove_by_file( $plugin_file );
+	}
+
+	/**
+	 * Remove source ownership after a theme is deleted through WordPress.
+	 *
+	 * @param string $stylesheet Theme stylesheet slug.
+	 * @return void
+	 */
+	public static function deleted_theme( $stylesheet ) {
+		self::remove( 'theme', $stylesheet );
 	}
 
 	/**
