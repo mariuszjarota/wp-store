@@ -35,6 +35,13 @@ final class WP_Store_Updater {
 	 * @return array|false
 	 */
 	private static function offer( $mapping ) {
+		if ( empty( $mapping['source_pinned'] ) && ! empty( $mapping['slug'] ) ) {
+			$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+			if ( $preferred ) {
+				$mapping['source_id']      = $preferred['source_id'];
+				$mapping['repo_full_name'] = $preferred['full'];
+			}
+		}
 		$source = WP_Store_Sources::get( $mapping['source_id'] );
 		if ( ! $source || empty( $mapping['repo_full_name'] ) ) {
 			return false;

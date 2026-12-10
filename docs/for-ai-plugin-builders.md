@@ -62,3 +62,8 @@ At completion, list:
 - exact steps still needed in WP-Store's Sources screen and staging verification.
 
 If repository access or credentials are unavailable, still generate the full source and packaging instructions. Never fabricate a release, a repository configuration change or a successful validation.
+
+
+## Source priority and slug collisions
+
+WP-Store orders configured GitHub owners by numeric priority (lower number wins). The default `mariuszjarota` source is priority 10, other configured owners default to 100, and WordPress.org is always last at 9999. In the combined catalog, use one winner per slug and resource type; do not allow a lower-priority source to override the selected package or update metadata. A user can explicitly pin an already-installed GitHub-managed resource to another configured source that publishes the same slug. Preserve that ownership in the WP-Store manifest.

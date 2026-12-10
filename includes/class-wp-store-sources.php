@@ -32,6 +32,7 @@ final class WP_Store_Sources {
 						'id'      => 'github-mariuszjarota',
 						'owner'   => 'mariuszjarota',
 						'label'   => 'GitHub — mariuszjarota',
+						'priority' => 10,
 						'enabled' => true,
 						'token'   => '',
 						'repos'   => array(),
@@ -76,7 +77,11 @@ final class WP_Store_Sources {
 		if ( '' === $id ) {
 			return new WP_Error( 'wp_store_source_invalid', __( 'Invalid source key.', 'wp-store' ) );
 		}
-		$sources[ $id ] = array_merge( isset( $sources[ $id ] ) ? $sources[ $id ] : array(), $source, array( 'id' => $id ) );
+		$existing = isset( $sources[ $id ] ) ? $sources[ $id ] : array();
+		if ( ! isset( $source['priority'] ) ) {
+			$source['priority'] = isset( $existing['priority'] ) ? absint( $existing['priority'] ) : ( 'mariuszjarota' === strtolower( $source['owner'] ?? '' ) ? 10 : 100 );
+		}
+		$sources[ $id ] = array_merge( $existing, $source, array( 'id' => $id ) );
 		update_option( self::OPT, $sources, false );
 		return $sources[ $id ];
 	}
@@ -102,6 +107,7 @@ final class WP_Store_Sources {
 				'id'      => $id,
 				'owner'   => $owner,
 				'label'   => 'GitHub — ' . $owner,
+				'priority' => 'mariuszjarota' === strtolower( $owner ) ? 10 : 100,
 				'enabled' => true,
 				'token'   => '',
 				'repos'   => array(),
@@ -221,6 +227,84 @@ final class WP_Store_Sources {
 		return $repositories;
 	}
 
+
+	/**
+	 * Return a stable numeric priority for a source.
+	 *
+	 * Lower values win collisions. WordPress.org is deliberately last.
+	 *
+	 * @param string $id Source identifier.
+	 * @return int
+	 */
+	public static function priority( $id ) {
+		if ( 'wordpress.org' === $id ) {
+			return 9999;
+		}
+		$source = self::get( $id );
+		if ( ! $source ) {
+			return 9999;
+		}
+		if ( isset( $source['priority'] ) ) {
+			return absint( $source['priority'] );
+		}
+		return 'mariuszjarota' === strtolower( $source['owner'] ?? '' ) ? 10 : 100;
+	}
+
+	/**
+	 * Persist source priorities submitted by an administrator.
+	 *
+	 * @param array $priorities Source ID => numeric priority.
+	 * @return void
+	 */
+	public static function update_priorities( $priorities ) {
+		if ( ! is_array( $priorities ) ) {
+			return;
+		}
+		$sources = self::all();
+		foreach ( $sources as $id => $source ) {
+			if ( isset( $priorities[ $id ] ) && is_scalar( $priorities[ $id ] ) ) {
+				$source['priority'] = min( 9999, max( 1, absint( $priorities[ $id ] ) ) );
+				$sources[ $id ]     = $source;
+			}
+		}
+		update_option( self::OPT, $sources, false );
+	}
+
+	/**
+	 * Return sources ordered by priority, with WordPress.org last.
+	 *
+	 * @return array
+	 */
+	public static function ordered() {
+		$sources = self::all();
+		uasort(
+			$sources,
+			static function ( $left, $right ) {
+				$left_priority  = isset( $left['priority'] ) ? absint( $left['priority'] ) : ( 'mariuszjarota' === strtolower( $left['owner'] ?? '' ) ? 10 : 100 );
+				$right_priority = isset( $right['priority'] ) ? absint( $right['priority'] ) : ( 'mariuszjarota' === strtolower( $right['owner'] ?? '' ) ? 10 : 100 );
+				return $left_priority <=> $right_priority;
+			}
+		);
+		return $sources;
+	}
+
+
+	/**
+	 * Find the highest-priority repository matching a resource slug.
+	 *
+	 * @param string $slug WordPress plugin or theme slug.
+	 * @return array|null
+	 */
+	public static function preferred_repo( $slug ) {
+		$slug = sanitize_title( $slug );
+		foreach ( self::all_repos() as $repository ) {
+			if ( sanitize_title( $repository['repo'] ) === $slug ) {
+				return $repository;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Flatten repository results across configured sources.
 	 *
@@ -239,15 +323,18 @@ final class WP_Store_Sources {
 			foreach ( $repositories as $repository ) {
 				$output[] = array(
 					'source_id'   => $id,
+					'priority'    => self::priority( $id ),
 					'owner'       => $source['owner'],
 					'repo'        => $repository['name'],
 					'full'        => $source['owner'] . '/' . $repository['name'],
 					'private'     => ! empty( $repository['private'] ),
 					'description' => isset( $repository['description'] ) ? $repository['description'] : '',
 					'url'         => $repository['html_url'],
+					'avatar'      => isset( $repository['owner']['avatar_url'] ) ? esc_url_raw( $repository['owner']['avatar_url'] ) : '',
 				);
 			}
 		}
+		usort( $output, static function ( $left, $right ) { return $left['priority'] <=> $right['priority']; } );
 		return $output;
 	}
 }

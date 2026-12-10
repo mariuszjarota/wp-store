@@ -20,7 +20,7 @@ final class WP_Store_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 99 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 
-		foreach ( array( 'add_source', 'set_token', 'install', 'settings', 'activate', 'activate_theme', 'delete' ) as $action ) {
+		foreach ( array( 'add_source', 'set_token', 'install', 'settings', 'priorities', 'pin_source', 'activate', 'activate_theme', 'delete' ) as $action ) {
 			add_action( 'admin_post_wp_store_' . $action, array( __CLASS__, $action ) );
 		}
 	}
@@ -44,7 +44,8 @@ final class WP_Store_Admin {
 		if ( 'toplevel_page_wp-store' !== $hook ) {
 			return;
 		}
-		wp_enqueue_style( 'wp-store', WP_STORE_URL . 'assets/admin.css', array(), WP_STORE_VERSION );
+		add_thickbox();
+		wp_enqueue_style( 'wp-store', WP_STORE_URL . 'assets/admin.css', array( 'thickbox' ), WP_STORE_VERSION );
 		wp_enqueue_script( 'wp-store', WP_STORE_URL . 'assets/admin.js', array(), WP_STORE_VERSION, true );
 	}
 
@@ -129,39 +130,37 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	private static function sources() {
-		$sources = WP_Store_Sources::all();
-
-		echo '<h2>' . esc_html__( 'Źródła GitHub', 'wp-store' ) . '</h2>';
-		echo '<table class="widefat striped"><thead><tr><th>Źródło</th><th>Właściciel</th><th>Dostęp</th></tr></thead><tbody>';
-
+		$sources = WP_Store_Sources::ordered();
+		echo '<div class="wp-store-section-heading"><div><h2>' . esc_html__( 'Hierarchia źródeł', 'wp-store' ) . '</h2><p>' . esc_html__( 'Niższy numer oznacza wyższy priorytet. W przypadku kolizji slugu wygrywa źródło z najniższym numerem.', 'wp-store' ) . '</p></div></div>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="wp_store_priorities">';
+		wp_nonce_field( 'wp_store_priorities' );
+		echo '<table class="widefat striped wp-store-sources"><thead><tr><th>' . esc_html__( 'Źródło', 'wp-store' ) . '</th><th>' . esc_html__( 'Właściciel', 'wp-store' ) . '</th><th>' . esc_html__( 'Priorytet', 'wp-store' ) . '</th><th>' . esc_html__( 'Dostęp', 'wp-store' ) . '</th></tr></thead><tbody>';
 		foreach ( $sources as $source ) {
 			$access = ! empty( $source['token'] ) ? __( 'Token podłączony', 'wp-store' ) : __( 'Publiczne', 'wp-store' );
-			echo '<tr><td>' . esc_html( $source['label'] ) . '</td><td>' . esc_html( $source['owner'] ) . '</td><td>' . esc_html( $access ) . '</td></tr>';
+			$priority = isset( $source['priority'] ) ? absint( $source['priority'] ) : ( 'mariuszjarota' === strtolower( $source['owner'] ) ? 10 : 100 );
+			echo '<tr><td><strong>' . esc_html( $source['label'] ) . '</strong></td><td>' . esc_html( $source['owner'] ) . '</td><td><input type="number" min="1" max="9999" name="priorities[' . esc_attr( $source['id'] ) . ']" value="' . esc_attr( (string) $priority ) . '" class="small-text"></td><td>' . esc_html( $access ) . '</td></tr>';
 		}
-
+		echo '<tr><td><strong>WordPress.org</strong></td><td>' . esc_html__( 'Oficjalny katalog', 'wp-store' ) . '</td><td><input type="number" value="9999" class="small-text" disabled></td><td>' . esc_html__( 'Publiczne', 'wp-store' ) . '</td></tr>';
 		echo '</tbody></table>';
+		submit_button( __( 'Zapisz priorytety', 'wp-store' ), 'primary' );
+		echo '</form>';
 		echo '<h2>' . esc_html__( 'Dodaj konto lub organizację', 'wp-store' ) . '</h2>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		echo '<input type="hidden" name="action" value="wp_store_add_source">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_add_source">';
 		wp_nonce_field( 'wp_store_add_source' );
 		echo '<input class="regular-text" name="owner" required pattern="[A-Za-z0-9-]+" placeholder="GitHub owner"> ';
 		submit_button( __( 'Dodaj źródło', 'wp-store' ), 'primary', 'submit', false );
 		echo '</form>';
-
 		echo '<h2>' . esc_html__( 'Podłącz token do istniejącego źródła', 'wp-store' ) . '</h2>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		echo '<input type="hidden" name="action" value="wp_store_set_token">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_set_token">';
 		wp_nonce_field( 'wp_store_set_token' );
 		echo '<select name="source_id">';
-
 		foreach ( $sources as $source ) {
 			echo '<option value="' . esc_attr( $source['id'] ) . '">' . esc_html( $source['label'] ) . '</option>';
 		}
-
 		echo '</select> <input type="password" class="regular-text" name="token" autocomplete="new-password" required> ';
 		submit_button( __( 'Zapisz token', 'wp-store' ), 'primary', 'submit', false );
-		echo '</form>';
-		echo '<p>' . esc_html__( 'Użyj tokenu fine-grained z dostępem Contents: Read-only. Token jest przypisywany do istniejącego właściciela, bez tworzenia duplikatu źródła.', 'wp-store' ) . '</p>';
+		echo '</form><p>' . esc_html__( 'Token fine-grained powinien mieć uprawnienia Metadata: read i Contents: read-only. Token jest przypisywany do istniejącego źródła.', 'wp-store' ) . '</p>';
 	}
 
 	/**
@@ -173,151 +172,153 @@ final class WP_Store_Admin {
 	 */
 	private static function catalog( $type, $search ) {
 		$tab = 'theme' === $type ? 'themes' : 'plugins';
-
-		// These values only filter read-only catalog results.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog filter.
 		$source = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : 'all';
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination.
 		$page = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
+		$settings = get_option( 'wp_store_settings', array() );
+		$seen_slugs = array();
 
-		echo '<h2>' . esc_html( 'theme' === $type ? __( 'Motywy', 'wp-store' ) : __( 'Wtyczki', 'wp-store' ) ) . '</h2>';
-		echo '<form method="get">';
-		echo '<input type="hidden" name="page" value="wp-store">';
-		echo '<input type="hidden" name="tab" value="' . esc_attr( $tab ) . '">';
-		echo '<input name="s" type="search" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Szukaj', 'wp-store' ) . '">';
-		echo '<select name="source">';
-		echo '<option value="all">' . esc_html__( 'Wszystkie źródła', 'wp-store' ) . '</option>';
-		echo '<option value="wordpress.org" ' . selected( $source, 'wordpress.org', false ) . '>WordPress.org</option>';
-
-		foreach ( WP_Store_Sources::all() as $source_id => $source_data ) {
+		echo '<div class="wp-store-catalog-heading"><div><h2>' . esc_html( 'theme' === $type ? __( 'Motywy', 'wp-store' ) : __( 'Wtyczki', 'wp-store' ) ) . '</h2><p>' . esc_html__( 'Odkrywaj, instaluj i aktualizuj zasoby z wybranych źródeł.', 'wp-store' ) . '</p></div></div>';
+		echo '<form class="wp-store-search" method="get"><input type="hidden" name="page" value="wp-store"><input type="hidden" name="tab" value="' . esc_attr( $tab ) . '">';
+		echo '<input name="s" type="search" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Szukaj wtyczek i motywów…', 'wp-store' ) . '">';
+		echo '<select name="source"><option value="all">' . esc_html__( 'Wszystkie źródła', 'wp-store' ) . '</option>';
+		foreach ( WP_Store_Sources::ordered() as $source_id => $source_data ) {
 			echo '<option value="' . esc_attr( $source_id ) . '" ' . selected( $source, $source_id, false ) . '>' . esc_html( $source_data['label'] ) . '</option>';
 		}
-
-		echo '</select> ';
-		submit_button( __( 'Szukaj', 'wp-store' ), 'secondary', '', false );
+		echo '<option value="wordpress.org" ' . selected( $source, 'wordpress.org', false ) . '>WordPress.org</option></select>';
+		submit_button( __( 'Szukaj', 'wp-store' ), 'primary', '', false );
 		echo '</form><div class="wp-store-grid">';
 
-		if ( 'all' === $source || 'wordpress.org' === $source ) {
-			$settings = get_option( 'wp_store_settings', array() );
-			if ( ! isset( $settings['wporg'] ) || $settings['wporg'] ) {
-				$catalog = WP_Store_Catalog::wporg( $type, $search, $page, 24 );
+		// Render GitHub sources first because their configured priority wins slug collisions.
+		if ( 'wordpress.org' !== $source ) {
+			foreach ( WP_Store_Sources::all_repos() as $repository ) {
+				if ( 'all' !== $source && $source !== $repository['source_id'] ) { continue; }
+				$slug = sanitize_title( $repository['repo'] );
+				if ( isset( $seen_slugs[ $slug ] ) ) { continue; }
+				if ( '' !== $search && false === stripos( $repository['repo'] . ' ' . $repository['description'], $search ) ) { continue; }
+				$seen_slugs[ $slug ] = $repository['source_id'];
+				$item = (object) array(
+					'name' => $repository['repo'],
+					'slug' => $slug,
+					'author' => $repository['owner'],
+					'version' => '',
+					'short_description' => $repository['description'],
+					'image' => $repository['avatar'] ?? '',
+					'tags' => array(),
+				);
+				self::card( $item, $type, $repository['source_id'], $repository['full'], $repository['priority'] ?? 100 );
+			}
+		}
 
-				if ( is_wp_error( $catalog ) ) {
-					echo '<div class="notice notice-error"><p>' . esc_html( $catalog->get_error_message() ) . '</p></div>';
-				} else {
-					foreach ( $catalog['items'] as $item ) {
-						self::card( $item, $type, 'wordpress.org', '' );
-					}
-
-					echo '</div><p class="tablenav-pages">';
-					echo esc_html(
-						sprintf(
+		if ( ( 'all' === $source || 'wordpress.org' === $source ) && ( ! isset( $settings['wporg'] ) || $settings['wporg'] ) ) {
+			$catalog = WP_Store_Catalog::wporg( $type, $search, $page, 24 );
+			if ( is_wp_error( $catalog ) ) {
+				echo '<div class="notice notice-error"><p>' . esc_html( $catalog->get_error_message() ) . '</p></div>';
+			} else {
+				foreach ( $catalog['items'] as $item ) {
+					if ( 'all' === $source && isset( $seen_slugs[ $item->slug ] ) ) { continue; }
+					self::card( $item, $type, 'wordpress.org', '', 9999 );
+				}
+				echo '</div><div class="wp-store-pagination"><span>' . esc_html( sprintf(
 							/* translators: 1: current page, 2: total pages, 3: total results. */
 							__( 'Strona %1$d z %2$d — wyników: %3$d', 'wp-store' ),
 							$catalog['page'],
 							$catalog['pages'],
 							$catalog['results']
-						)
-					);
-					echo ' ';
-
-					if ( $catalog['page'] > 1 ) {
-						$previous_url = add_query_arg(
-							array(
-								'page'   => 'wp-store',
-								'tab'    => $tab,
-								's'      => $search,
-								'source' => $source,
-								'paged'  => $page - 1,
-							),
-							admin_url( 'admin.php' )
-						);
-						echo '<a class="button" href="' . esc_url( $previous_url ) . '">' . esc_html__( 'Poprzednia', 'wp-store' ) . '</a> ';
-					}
-
-					if ( $catalog['page'] < $catalog['pages'] ) {
-						$next_url = add_query_arg(
-							array(
-								'page'   => 'wp-store',
-								'tab'    => $tab,
-								's'      => $search,
-								'source' => $source,
-								'paged'  => $page + 1,
-							),
-							admin_url( 'admin.php' )
-						);
-						echo '<a class="button" href="' . esc_url( $next_url ) . '">' . esc_html__( 'Następna', 'wp-store' ) . '</a>';
-					}
-
-					echo '</p><div class="wp-store-grid">';
+						) ) . '</span>';
+				if ( $catalog['page'] > 1 ) {
+					$previous_url = add_query_arg( array( 'page' => 'wp-store', 'tab' => $tab, 's' => $search, 'source' => $source, 'paged' => $page - 1 ), admin_url( 'admin.php' ) );
+					echo '<a class="button" href="' . esc_url( $previous_url ) . '">' . esc_html__( 'Poprzednia', 'wp-store' ) . '</a>';
 				}
+				if ( $catalog['page'] < $catalog['pages'] ) {
+					$next_url = add_query_arg( array( 'page' => 'wp-store', 'tab' => $tab, 's' => $search, 'source' => $source, 'paged' => $page + 1 ), admin_url( 'admin.php' ) );
+					echo '<a class="button" href="' . esc_url( $next_url ) . '">' . esc_html__( 'Następna', 'wp-store' ) . '</a>';
+				}
+				echo '</div><div class="wp-store-grid">';
 			}
 		}
-
-		if ( 'all' === $source || 'wordpress.org' !== $source ) {
-			foreach ( WP_Store_Sources::all_repos() as $repository ) {
-				if ( 'all' !== $source && $source !== $repository['source_id'] ) {
-					continue;
-				}
-				if ( '' !== $search && false === stripos( $repository['repo'] . ' ' . $repository['description'], $search ) ) {
-					continue;
-				}
-
-				$item = (object) array(
-					'name'              => $repository['repo'],
-					'slug'              => sanitize_title( $repository['repo'] ),
-					'short_description' => $repository['description'],
-				);
-				self::card( $item, $type, $repository['source_id'], $repository['full'] );
-			}
-		}
-
 		echo '</div>';
 	}
 
 	/**
-	 * Render one catalog resource card.
+	 * Render a normalized plugin or theme card.
 	 *
-	 * @param object $item Catalog item.
+	 * @param object $item Normalized catalog item.
 	 * @param string $type Resource type.
-	 * @param string $source Source key.
-	 * @param string $repo Full repository name.
+	 * @param string $source Source identifier.
+	 * @param string $repo Full GitHub repository name.
+	 * @param int    $priority Source priority.
 	 * @return void
 	 */
-	private static function card( $item, $type, $source, $repo ) {
-		$slug        = sanitize_title( $item->slug ?? $item->name ?? '' );
-		$name        = $item->name ?? $slug;
+	private static function card( $item, $type, $source, $repo, $priority = 9999 ) {
+		$slug = sanitize_title( $item->slug ?? $item->name ?? '' );
+		$name = ! empty( $item->name ) ? $item->name : $slug;
 		$description = $item->short_description ?? '';
+		$author = $item->author ?? '';
+		$version = $item->version ?? '';
+		$image = $item->image ?? '';
 		$source_name = '' !== $repo ? $repo : $source;
+		$installed = false;
+		if ( 'plugin' === $type ) {
+			if ( ! function_exists( 'get_plugins' ) ) { require_once ABSPATH . 'wp-admin/includes/plugin.php'; }
+			$installed_plugins = get_plugins();
+			foreach ( $installed_plugins as $plugin_file => $plugin_data ) {
+				$plugin_slug = sanitize_title( dirname( $plugin_file ) );
+				if ( '.' === $plugin_slug ) {
+					$plugin_slug = sanitize_title( basename( $plugin_file, '.php' ) );
+				}
+				if ( $slug === $plugin_slug ) {
+					$installed = true;
+					break;
+				}
+			}
+		} else {
+			if ( ! function_exists( 'wp_get_theme' ) ) { require_once ABSPATH . 'wp-admin/includes/theme.php'; }
+			$installed_theme = wp_get_theme( $slug );
+			$installed = $installed_theme->exists();
+		}
+		$tags = isset( $item->tags ) && is_array( $item->tags ) ? array_slice( $item->tags, 0, 4 ) : array();
 
 		echo '<article class="wp-store-card">';
-		if ( 'mariuszjarota/wp-store' === strtolower( $repo ) ) {
-			$logo_url = WP_STORE_URL . 'assets/logo.svg';
-			echo '<img class="wp-store-card-logo" src="' . esc_url( $logo_url ) . '" alt="' . esc_attr__( 'WP-Store', 'wp-store' ) . '" />';
+		echo '<div class="wp-store-card-top">';
+		if ( '' !== $image ) {
+			echo '<img class="wp-store-card-icon" src="' . esc_url( $image ) . '" alt="" loading="lazy">';
+		} else {
+			echo '<span class="wp-store-card-icon wp-store-card-placeholder" aria-hidden="true"><span class="dashicons ' . esc_attr( 'theme' === $type ? 'dashicons-art' : 'dashicons-admin-plugins' ) . '"></span></span>';
 		}
-		echo '<h3>' . esc_html( $name ) . '</h3>';
-		echo '<p>' . esc_html( wp_trim_words( wp_strip_all_tags( $description ), 30 ) ) . '</p>';
-		echo '<p class="description">' . esc_html( $source_name ) . '</p>';
-
-		if ( 'wordpress.org' !== $source ) {
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			echo '<input type="hidden" name="action" value="wp_store_install">';
-			echo '<input type="hidden" name="source_id" value="' . esc_attr( $source ) . '">';
-			echo '<input type="hidden" name="repo" value="' . esc_attr( $repo ) . '">';
-			echo '<input type="hidden" name="type" value="' . esc_attr( $type ) . '">';
-			echo '<input type="hidden" name="slug" value="' . esc_attr( $slug ) . '">';
+		echo '<div class="wp-store-card-title"><h3>' . esc_html( $name ) . '</h3>';
+		if ( '' !== $author ) { echo '<p class="wp-store-card-author">' . esc_html( wp_strip_all_tags( $author ) ) . '</p>'; }
+		echo '</div><span class="wp-store-source-badge">' . esc_html( $source_name ) . '</span></div>';
+		echo '<p class="wp-store-card-description">' . esc_html( wp_trim_words( wp_strip_all_tags( $description ), 26 ) ) . '</p>';
+		echo '<div class="wp-store-card-meta">';
+		if ( '' !== $version ) { echo '<span>' . esc_html__( 'Wersja', 'wp-store' ) . ' ' . esc_html( $version ) . '</span>'; }
+		if ( ! empty( $item->active_installs ) ) { echo '<span>' . esc_html( number_format_i18n( $item->active_installs ) ) . '+ ' . esc_html__( 'instalacji', 'wp-store' ) . '</span>'; }
+		if ( ! empty( $item->rating ) ) { echo '<span class="wp-store-rating">★ ' . esc_html( number_format_i18n( $item->rating / 20, 1 ) ) . '/5</span>'; }
+		echo '<span class="wp-store-priority">' . esc_html__( 'Priorytet', 'wp-store' ) . ': ' . esc_html( (string) $priority ) . '</span></div>';
+		if ( ! empty( $tags ) ) {
+			echo '<div class="wp-store-tags">';
+			foreach ( $tags as $tag ) { echo '<span>' . esc_html( $tag ) . '</span>'; }
+			echo '</div>';
+		}
+		if ( $installed ) { echo '<p class="wp-store-installed"><span class="dashicons dashicons-yes-alt"></span> ' . esc_html__( 'Zainstalowano', 'wp-store' ) . '</p>'; }
+		if ( 'wordpress.org' === $source ) {
+			if ( 'plugin' === $type ) {
+				$url = admin_url( 'plugin-install.php?tab=plugin-information&plugin=' . rawurlencode( $slug ) . '&TB_iframe=true&width=780&height=650' );
+			} else {
+				$url = admin_url( 'theme-install.php?theme=' . rawurlencode( $slug ) . '&TB_iframe=true&width=780&height=650' );
+			}
+			echo '<a class="button button-primary thickbox wp-store-card-action" href="' . esc_url( $url ) . '">' . esc_html__( 'Szczegóły / instalacja', 'wp-store' ) . '</a>';
+		} elseif ( $installed ) {
+			echo '<button type="button" class="button wp-store-card-action" disabled>' . esc_html__( 'Zainstalowano', 'wp-store' ) . '</button>';
+		} else {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_install">';
+			echo '<input type="hidden" name="source_id" value="' . esc_attr( $source ) . '"><input type="hidden" name="repo" value="' . esc_attr( $repo ) . '">';
+			echo '<input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="slug" value="' . esc_attr( $slug ) . '">';
 			wp_nonce_field( 'wp_store_install' );
 			submit_button( __( 'Zainstaluj', 'wp-store' ), 'primary', 'submit', false );
 			echo '</form>';
-		} else {
-			if ( 'plugin' === $type ) {
-				$url = admin_url( 'plugin-install.php?tab=plugin-information&plugin=' . rawurlencode( $slug ) . '&TB_iframe=true' );
-			} else {
-				$url = admin_url( 'theme-install.php?theme=' . rawurlencode( $slug ) . '&TB_iframe=true' );
-			}
-			echo '<a class="button" href="' . esc_url( $url ) . '">' . esc_html__( 'Szczegóły / instalacja', 'wp-store' ) . '</a>';
 		}
-
 		echo '</article>';
 	}
 
@@ -339,8 +340,19 @@ final class WP_Store_Admin {
 		foreach ( $plugins as $file => $plugin ) {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$source  = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
+			if ( ! is_array( $mapping ) ) {
+				$plugin_slug = sanitize_title( dirname( $file ) );
+				if ( '.' === $plugin_slug ) { $plugin_slug = sanitize_title( basename( $file, '.php' ) ); }
+				$preferred = WP_Store_Sources::preferred_repo( $plugin_slug );
+				if ( $preferred ) { $source = $preferred['full']; }
+			}
+			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
+				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+				if ( $preferred ) { $source = $preferred['full']; }
+			}
 
-			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . '</td><td>';
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
+			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'plugin', $file ) . '</td><td>';
 
 			if ( ! is_plugin_active( $file ) ) {
 				echo '<form class="inline" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -373,8 +385,17 @@ final class WP_Store_Admin {
 				}
 			}
 			$source = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
+			if ( ! is_array( $mapping ) ) {
+				$preferred = WP_Store_Sources::preferred_repo( $slug );
+				if ( $preferred ) { $source = $preferred['full']; }
+			}
+			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
+				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+				if ( $preferred ) { $source = $preferred['full']; }
+			}
 
-			echo '<tr><td>' . esc_html( $theme->get( 'Name' ) ) . '</td><td>' . esc_html__( 'Motyw', 'wp-store' ) . '</td><td>' . esc_html( $source ) . '</td><td>';
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
+			echo '<tr><td>' . esc_html( $theme->get( 'Name' ) ) . '</td><td>' . esc_html__( 'Motyw', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'theme', $slug ) . '</td><td>';
 
 			if ( get_stylesheet() !== $slug && current_user_can( 'switch_themes' ) ) {
 				echo '<form class="inline" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -399,6 +420,53 @@ final class WP_Store_Admin {
 		}
 
 		echo '</tbody></table>';
+	}
+
+
+	/**
+	 * Render an explicit source pin selector for a managed installed resource.
+	 *
+	 * @param array|null $mapping Existing source mapping.
+	 * @param string     $type Resource type.
+	 * @param string     $installed_file Plugin file or theme stylesheet.
+	 * @return string
+	 */
+	private static function pin_source_form( $mapping, $type, $installed_file ) {
+		if ( ! is_array( $mapping ) ) {
+			$slug = 'plugin' === $type ? sanitize_title( dirname( $installed_file ) ) : sanitize_title( $installed_file );
+			if ( '.' === $slug || '' === $slug ) {
+				$slug = sanitize_title( basename( $installed_file, '.php' ) );
+			}
+			$preferred = WP_Store_Sources::preferred_repo( $slug );
+			if ( ! $preferred ) { return ''; }
+			$mapping = array(
+				'source_id' => $preferred['source_id'],
+				'repo_full_name' => $preferred['full'],
+				'slug' => $slug,
+				'type' => $type,
+				'source_pinned' => false,
+			);
+		}
+		$options = '';
+		$current_source = $mapping['source_id'];
+		$current_repo = $mapping['repo_full_name'];
+		if ( empty( $mapping['source_pinned'] ) ) {
+			$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+			if ( $preferred ) {
+				$current_source = $preferred['source_id'];
+				$current_repo = $preferred['full'];
+			}
+		}
+		foreach ( WP_Store_Sources::all_repos() as $repository ) {
+			if ( sanitize_title( $repository['repo'] ) !== $mapping['slug'] ) { continue; }
+			$selected = selected( $current_source, $repository['source_id'], false );
+			$options .= '<option value="' . esc_attr( $repository['source_id'] ) . '" data-repo="' . esc_attr( $repository['full'] ) . '" ' . $selected . '>' . esc_html( $repository['full'] ) . '</option>';
+		}
+		if ( '' === $options ) { return ''; }
+		$field = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
+		return '<form class="wp-store-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $installed_file ) . '"><input type="hidden" name="repo" value="' . esc_attr( $current_repo ) . '"><input type="hidden" name="source_id" value="' . esc_attr( $current_source ) . '"><select name="target" aria-label="' . esc_attr__( 'Przypnij źródło', 'wp-store' ) . '">' . $options . '</select>';
+		$form_nonce = wp_nonce_field( 'wp_store_pin_source', '_wpnonce', true, false );
+		return $form_nonce . '<button type="submit" class="button button-small">' . esc_html__( 'Zmień źródło', 'wp-store' ) . '</button></form>';
 	}
 
 	/**
@@ -607,6 +675,95 @@ final class WP_Store_Admin {
 			}
 		}
 
+		self::go( 'installed' );
+	}
+
+
+	/**
+	 * Save numeric priorities for configured sources.
+	 *
+	 * @return void
+	 */
+	public static function priorities() {
+		self::guard();
+		check_admin_referer( 'wp_store_priorities' );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values are normalized with absint in update_priorities().
+		$priorities = isset( $_POST['priorities'] ) && is_array( $_POST['priorities'] ) ? wp_unslash( $_POST['priorities'] ) : array();
+		WP_Store_Sources::update_priorities( $priorities );
+		self::go( 'sources' );
+	}
+
+	/**
+	 * Pin an installed plugin or theme to a selected GitHub source.
+	 *
+	 * @return void
+	 */
+	public static function pin_source() {
+		self::guard();
+		check_admin_referer( 'wp_store_pin_source' );
+		$type = sanitize_key( wp_unslash( $_POST['type'] ?? '' ) );
+		$source_id = sanitize_key( wp_unslash( $_POST['target'] ?? '' ) );
+		$repo = sanitize_text_field( wp_unslash( $_POST['repo'] ?? '' ) );
+		$installed_file = sanitize_text_field( wp_unslash( $_POST['plugin_file'] ?? $_POST['stylesheet'] ?? '' ) );
+		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || '' === $installed_file ) {
+			wp_die( esc_html__( 'Nieprawidłowy zasób.', 'wp-store' ) );
+		}
+
+		$selected_repository = null;
+		foreach ( WP_Store_Sources::all_repos() as $candidate ) {
+			if ( $candidate['source_id'] === $source_id && $candidate['full'] === $repo ) {
+				$selected_repository = $candidate;
+				break;
+			}
+		}
+		if ( ! $selected_repository ) {
+			wp_die( esc_html__( 'Wybrane repozytorium nie jest dostępne w tym źródle.', 'wp-store' ) );
+		}
+
+		$mapping = 'plugin' === $type ? WP_Store_Manifest::by_file( $installed_file ) : null;
+		if ( 'theme' === $type ) {
+			foreach ( WP_Store_Manifest::all() as $candidate_mapping ) {
+				if ( 'theme' === $candidate_mapping['type'] && $candidate_mapping['stylesheet'] === $installed_file ) {
+					$mapping = $candidate_mapping;
+					break;
+				}
+			}
+		}
+		if ( is_array( $mapping ) && sanitize_title( $selected_repository['repo'] ) !== $mapping['slug'] ) {
+			wp_die( esc_html__( 'Wybrane repozytorium ma inny slug niż zainstalowany zasób.', 'wp-store' ) );
+		}
+		if ( ! is_array( $mapping ) ) {
+			$mapping = array(
+				'type' => $type,
+				'slug' => sanitize_title( $selected_repository['repo'] ),
+				'plugin_file' => '',
+				'stylesheet' => '',
+				'version' => '',
+			);
+			if ( 'plugin' === $type ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+				if ( 0 !== validate_file( $installed_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $installed_file ) ) {
+					wp_die( esc_html__( 'Zainstalowany plik wtyczki nie istnieje.', 'wp-store' ) );
+				}
+				$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
+				$mapping['plugin_file'] = $installed_file;
+				$mapping['version'] = isset( $plugin_data['Version'] ) ? $plugin_data['Version'] : '';
+			} else {
+				$theme = wp_get_theme( $installed_file );
+				if ( ! $theme->exists() ) {
+					wp_die( esc_html__( 'Zainstalowany motyw nie istnieje.', 'wp-store' ) );
+				}
+				$mapping['stylesheet'] = $installed_file;
+				$mapping['version'] = $theme->get( 'Version' );
+			}
+		}
+		$mapping['source_id'] = $source_id;
+		$mapping['repo_full_name'] = $repo;
+		$mapping['source_pinned'] = true;
+		$result = WP_Store_Manifest::put( $mapping );
+		if ( is_wp_error( $result ) ) {
+			wp_die( esc_html( $result->get_error_message() ) );
+		}
 		self::go( 'installed' );
 	}
 

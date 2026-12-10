@@ -43,6 +43,62 @@ final class WP_Store_Catalog_Test extends TestCase {
 	}
 
 	/**
+	 * Normalize plugin metadata and choose the best available icon.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_item_normalizes_metadata_and_icon() {
+		$item = WP_Store_Catalog::normalize_item(
+			(object) array(
+				'name' => 'Sample Plugin',
+				'slug' => 'sample-plugin',
+				'version' => '2.4.1',
+				'author' => '<a href="https://example.test">Example Author</a>',
+				'short_description' => 'A <strong>useful</strong> plugin.',
+				'icons' => array( '2x' => 'https://example.test/icon.png', '1x' => 'https://example.test/icon-small.png' ),
+				'tags' => array( 'security' => 'https://example.test/tag' ),
+				'rating' => 96,
+				'active_installs' => 1200,
+			),
+			'plugin'
+		);
+		$this->assertSame( 'Sample Plugin', $item->name );
+		$this->assertSame( 'sample-plugin', $item->slug );
+		$this->assertSame( '2.4.1', $item->version );
+		$this->assertSame( 'Example Author', $item->author );
+		$this->assertSame( 'A useful plugin.', $item->short_description );
+		$this->assertSame( 'https://example.test/icon.png', $item->image );
+		$this->assertSame( array( 'security' ), $item->tags );
+		$this->assertSame( 96, $item->rating );
+		$this->assertSame( 1200, $item->active_installs );
+	}
+
+	/**
+	 * Normalize theme screenshot and object-shaped tag metadata.
+	 *
+	 * @return void
+	 */
+	public function test_theme_item_normalizes_screenshot_and_tags() {
+		$item = WP_Store_Catalog::normalize_item(
+			array(
+				'name' => 'Sample Theme',
+				'slug' => 'sample-theme',
+				'version' => '1.2.0',
+				'author' => 'Theme Author',
+				'description' => 'A theme description.',
+				'screenshot_url' => 'https://example.test/screenshot.jpg',
+				'tags' => (object) array( 'blog' => 'Blog', 'portfolio' => 'Portfolio' ),
+			),
+			'theme'
+		);
+		$this->assertSame( 'Sample Theme', $item->name );
+		$this->assertSame( 'https://example.test/screenshot.jpg', $item->image );
+		$this->assertSame( array( 'blog', 'portfolio' ), $item->tags );
+		$this->assertSame( 'A theme description.', $item->short_description );
+	}
+
+
+	/**
 	 * Return WordPress API errors without disguising them as empty results.
 	 *
 	 * @return void
