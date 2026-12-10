@@ -4,51 +4,106 @@
  *
  * @package WP_Store
  */
-define('ABSPATH', __DIR__ . '/');
+
+define( 'ABSPATH', __DIR__ . '/' );
+
+$GLOBALS['wp_store_test_options'] = array();
+
 /**
- * Provide a WordPress test stub.
+ * Stub WordPress action registration.
  *
+ * @param string $hook Hook name.
+ * @return bool
+ */
+function add_action( $hook ) {
+	unset( $hook );
+	return true;
+}
+
+/**
+ * Stub WordPress filter registration.
+ *
+ * @param string $hook Hook name.
+ * @return bool
+ */
+function add_filter( $hook ) {
+	unset( $hook );
+	return true;
+}
+
+/**
+ * Read a test option.
+ *
+ * @param string $key Option key.
+ * @param mixed  $default Default value.
  * @return mixed
  */
-function add_action() {}
+function get_option( $key, $default = false ) {
+	return isset( $GLOBALS['wp_store_test_options'][ $key ] ) ? $GLOBALS['wp_store_test_options'][ $key ] : $default;
+}
+
 /**
- * Provide a WordPress test stub.
+ * Store a test option.
  *
- * @return mixed
+ * @param string $key Option key.
+ * @param mixed  $value Option value.
+ * @return bool
  */
-function add_filter() {}
+function update_option( $key, $value ) {
+	$GLOBALS['wp_store_test_options'][ $key ] = $value;
+	return true;
+}
+
 /**
- * Provide a WordPress test stub.
+ * Convert a value to an absolute integer.
  *
- * @return mixed
+ * @param mixed $value Input value.
+ * @return int
  */
-function get_option($key, $default = false) { return $default; }
+function absint( $value ) {
+	return abs( (int) $value );
+}
+
 /**
- * Provide a WordPress test stub.
+ * Sanitize plain text.
  *
- * @return mixed
+ * @param string $value Input value.
+ * @return string
  */
-function update_option() {}
+function sanitize_text_field( $value ) {
+	return trim( strip_tags( (string) $value ) );
+}
+
 /**
- * Provide a WordPress test stub.
+ * Sanitize a key.
  *
- * @return mixed
+ * @param string $value Input value.
+ * @return string
  */
-function sanitize_text_field($v) { return trim(strip_tags((string) $v)); }
-function sanitize_key($v) { return preg_replace('/[^a-z0-9_\-]/', '', strtolower($v)); }
+function sanitize_key( $value ) {
+	return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $value ) );
+}
+
 /**
- * Provide a WordPress test stub.
+ * Sanitize a slug.
  *
- * @return mixed
+ * @param string $value Input value.
+ * @return string
  */
-function sanitize_title($v) { return strtolower(trim(preg_replace('/[^a-z0-9]+/', '-', $v), '-')); }
+function sanitize_title( $value ) {
+	return strtolower( trim( preg_replace( '/[^a-z0-9]+/', '-', $value ), '-' ) );
+}
+
 /**
- * Provide a WordPress test stub.
+ * Check whether a value is a WP_Error.
  *
- * @return mixed
+ * @param mixed $value Input value.
+ * @return bool
  */
-function is_wp_error($v) { return $v instanceof WP_Error; }
-require dirname(__DIR__) . '/includes/class-wp-store-zip.php';
-require dirname(__DIR__) . '/includes/class-wp-store-sources.php';
+function is_wp_error( $value ) {
+	return $value instanceof WP_Error;
+}
 
 require __DIR__ . '/class-wp-error.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-sources.php';
