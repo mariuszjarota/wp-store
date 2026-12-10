@@ -29,13 +29,13 @@ final class WP_Store_Sources {
 				self::OPT,
 				array(
 					'github-mariuszjarota' => array(
-						'id'      => 'github-mariuszjarota',
-						'owner'   => 'mariuszjarota',
-						'label'   => 'GitHub — mariuszjarota',
+						'id'       => 'github-mariuszjarota',
+						'owner'    => 'mariuszjarota',
+						'label'    => 'GitHub — mariuszjarota',
 						'priority' => 10,
-						'enabled' => true,
-						'token'   => '',
-						'repos'   => array(),
+						'enabled'  => true,
+						'token'    => '',
+						'repos'    => array(),
 					),
 				),
 				false
@@ -104,13 +104,13 @@ final class WP_Store_Sources {
 		}
 		return self::save(
 			array(
-				'id'      => $id,
-				'owner'   => $owner,
-				'label'   => 'GitHub — ' . $owner,
+				'id'       => $id,
+				'owner'    => $owner,
+				'label'    => 'GitHub — ' . $owner,
 				'priority' => 'mariuszjarota' === strtolower( $owner ) ? 10 : 100,
-				'enabled' => true,
-				'token'   => '',
-				'repos'   => array(),
+				'enabled'  => true,
+				'token'    => '',
+				'repos'    => array(),
 			)
 		);
 	}
@@ -334,7 +334,12 @@ final class WP_Store_Sources {
 				);
 			}
 		}
-		usort( $output, static function ( $left, $right ) { return $left['priority'] <=> $right['priority']; } );
+		usort(
+			$output,
+			static function ( $left, $right ) {
+				return $left['priority'] <=> $right['priority'];
+			}
+		);
 		return $output;
 	}
 }

@@ -48,10 +48,10 @@ final class WP_Store_Manifest {
 		$items           = self::all();
 		$items[ $key ]   = array_merge(
 			array(
-				'plugin_file' => '',
-				'stylesheet'  => '',
-				'version'     => '',
-				'updated_at'  => time(),
+				'plugin_file'   => '',
+				'stylesheet'    => '',
+				'version'       => '',
+				'updated_at'    => time(),
 				'source_pinned' => false,
 			),
 			$mapping

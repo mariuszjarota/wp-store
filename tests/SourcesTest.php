@@ -40,7 +40,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 */
 	public function test_default_source_priorities_and_ordering() {
 		$primary = WP_Store_Sources::add( 'mariuszjarota' );
-		$other = WP_Store_Sources::add( 'ExampleOrg' );
+		$other   = WP_Store_Sources::add( 'ExampleOrg' );
 		$this->assertSame( 10, WP_Store_Sources::priority( $primary['id'] ) );
 		$this->assertSame( 100, WP_Store_Sources::priority( $other['id'] ) );
 		$this->assertSame( 9999, WP_Store_Sources::priority( 'wordpress.org' ) );
@@ -54,8 +54,13 @@ final class WP_Store_Sources_Test extends TestCase {
 	 */
 	public function test_source_priorities_can_be_updated() {
 		$primary = WP_Store_Sources::add( 'mariuszjarota' );
-		$other = WP_Store_Sources::add( 'ExampleOrg' );
-		WP_Store_Sources::update_priorities( array( $primary['id'] => 250, $other['id'] => 5 ) );
+		$other   = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Sources::update_priorities(
+			array(
+				$primary['id'] => 250,
+				$other['id']   => 5,
+			)
+		);
 		$this->assertSame( 250, WP_Store_Sources::priority( $primary['id'] ) );
 		$this->assertSame( 5, WP_Store_Sources::priority( $other['id'] ) );
 		$this->assertSame( $other['id'], array_key_first( WP_Store_Sources::ordered() ) );

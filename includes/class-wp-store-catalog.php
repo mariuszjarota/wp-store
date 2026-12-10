@@ -52,8 +52,8 @@ final class WP_Store_Catalog {
 	 * @return object
 	 */
 	public static function normalize_item( $item, $type ) {
-		$data = is_object( $item ) ? get_object_vars( $item ) : ( is_array( $item ) ? $item : array() );
-		$pick = static function ( $keys, $default = '' ) use ( $data ) {
+		$data        = is_object( $item ) ? get_object_vars( $item ) : ( is_array( $item ) ? $item : array() );
+		$pick        = static function ( $keys, $default = '' ) use ( $data ) {
 			foreach ( $keys as $key ) {
 				if ( isset( $data[ $key ] ) && '' !== $data[ $key ] ) {
 					return $data[ $key ];
@@ -64,41 +64,46 @@ final class WP_Store_Catalog {
 		$name        = $pick( array( 'name', 'title' ) );
 		$slug        = sanitize_title( $pick( array( 'slug' ), $name ) );
 		$description = $pick( array( 'short_description', 'description' ) );
-		if ( is_array( $description ) ) { $description = implode( ' ', array_map( 'strval', $description ) ); }
+		if ( is_array( $description ) ) {
+			$description = implode( ' ', array_map( 'strval', $description ) ); }
 		$icons = $pick( array( 'icons' ), array() );
 		$image = '';
 		if ( is_array( $icons ) ) {
 			foreach ( array( '2x', '1x', 'svg', 'default' ) as $size ) {
-				if ( ! empty( $icons[ $size ] ) && is_string( $icons[ $size ] ) ) { $image = $icons[ $size ]; break; }
+				if ( ! empty( $icons[ $size ] ) && is_string( $icons[ $size ] ) ) {
+					$image = $icons[ $size ];
+					break; }
 			}
 		}
 		if ( 'theme' === $type && '' === $image ) {
 			$screenshots = $pick( array( 'screenshot_url' ), array() );
-			$image = is_array( $screenshots ) ? (string) reset( $screenshots ) : (string) $screenshots;
+			$image       = is_array( $screenshots ) ? (string) reset( $screenshots ) : (string) $screenshots;
 		}
 		$author = $pick( array( 'author', 'author_name' ) );
-		$tags = $pick( array( 'tags' ), array() );
-		if ( is_object( $tags ) ) { $tags = get_object_vars( $tags ); }
-		if ( ! is_array( $tags ) ) { $tags = array(); }
+		$tags   = $pick( array( 'tags' ), array() );
+		if ( is_object( $tags ) ) {
+			$tags = get_object_vars( $tags ); }
+		if ( ! is_array( $tags ) ) {
+			$tags = array(); }
 		$tag_names = array();
 		foreach ( $tags as $tag_name => $tag_value ) {
 			$tag_names[] = sanitize_text_field( is_string( $tag_name ) && is_string( $tag_value ) ? $tag_name : (string) $tag_value );
 		}
 		return (object) array(
-			'name' => is_scalar( $name ) ? wp_strip_all_tags( (string) $name ) : $slug,
-			'slug' => $slug,
-			'version' => (string) $pick( array( 'version' ) ),
-			'author' => is_scalar( $author ) ? wp_strip_all_tags( (string) $author ) : '',
+			'name'              => is_scalar( $name ) ? wp_strip_all_tags( (string) $name ) : $slug,
+			'slug'              => $slug,
+			'version'           => (string) $pick( array( 'version' ) ),
+			'author'            => is_scalar( $author ) ? wp_strip_all_tags( (string) $author ) : '',
 			'short_description' => wp_strip_all_tags( (string) $description ),
-			'image' => esc_url_raw( (string) $image ),
-			'homepage' => esc_url_raw( (string) $pick( array( 'homepage', 'preview_url' ) ) ),
-			'rating' => absint( $pick( array( 'rating' ), 0 ) ),
-			'num_ratings' => absint( $pick( array( 'num_ratings' ), 0 ) ),
-			'active_installs' => absint( $pick( array( 'active_installs' ), 0 ) ),
-			'tags' => array_slice( $tag_names, 0, 6 ),
-			'tested' => sanitize_text_field( (string) $pick( array( 'tested' ) ) ),
-			'requires' => sanitize_text_field( (string) $pick( array( 'requires' ) ) ),
-			'last_updated' => sanitize_text_field( (string) $pick( array( 'last_updated' ) ) ),
+			'image'             => esc_url_raw( (string) $image ),
+			'homepage'          => esc_url_raw( (string) $pick( array( 'homepage', 'preview_url' ) ) ),
+			'rating'            => absint( $pick( array( 'rating' ), 0 ) ),
+			'num_ratings'       => absint( $pick( array( 'num_ratings' ), 0 ) ),
+			'active_installs'   => absint( $pick( array( 'active_installs' ), 0 ) ),
+			'tags'              => array_slice( $tag_names, 0, 6 ),
+			'tested'            => sanitize_text_field( (string) $pick( array( 'tested' ) ) ),
+			'requires'          => sanitize_text_field( (string) $pick( array( 'requires' ) ) ),
+			'last_updated'      => sanitize_text_field( (string) $pick( array( 'last_updated' ) ) ),
 		);
 	}
 
@@ -125,20 +130,20 @@ final class WP_Store_Catalog {
 					'per_page' => $per_page,
 					'search'   => $search,
 					'fields'   => array(
-						'description'    => true,
-						'sections'       => false,
-						'icons'          => true,
-						'banners'        => true,
-						'author'         => true,
-						'version'        => true,
-						'rating'         => true,
-						'num_ratings'    => true,
-						'active_installs'=> true,
-						'tags'           => true,
-						'tested'         => true,
-						'requires'       => true,
-						'last_updated'   => true,
-						'homepage'       => true,
+						'description'     => true,
+						'sections'        => false,
+						'icons'           => true,
+						'banners'         => true,
+						'author'          => true,
+						'version'         => true,
+						'rating'          => true,
+						'num_ratings'     => true,
+						'active_installs' => true,
+						'tags'            => true,
+						'tested'          => true,
+						'requires'        => true,
+						'last_updated'    => true,
+						'homepage'        => true,
 					),
 				)
 			);
@@ -152,10 +157,18 @@ final class WP_Store_Catalog {
 					'per_page' => $per_page,
 					'search'   => $search,
 					'fields'   => array(
-						'description' => true, 'screenshot_url' => true, 'author' => true,
-						'version' => true, 'tags' => true, 'rating' => true, 'num_ratings' => true,
-						'preview_url' => true, 'homepage' => true, 'requires' => true,
-						'requires_php' => true, 'last_updated' => true,
+						'description'    => true,
+						'screenshot_url' => true,
+						'author'         => true,
+						'version'        => true,
+						'tags'           => true,
+						'rating'         => true,
+						'num_ratings'    => true,
+						'preview_url'    => true,
+						'homepage'       => true,
+						'requires'       => true,
+						'requires_php'   => true,
+						'last_updated'   => true,
 					),
 				)
 			);
@@ -176,7 +189,11 @@ final class WP_Store_Catalog {
 		$results = isset( $info['results'] ) ? absint( $info['results'] ) : count( $response->{$list_key} );
 
 		return array(
-			'items'    => array_map( static function ( $item ) use ( $type ) { return self::normalize_item( $item, $type ); }, $response->{$list_key} ),
+			'items'    => array_map(
+				static function ( $item ) use ( $type ) {
+					return self::normalize_item( $item, $type ); },
+				$response->{$list_key}
+			),
 			'page'     => $page,
 			'per_page' => $per_page,
 			'pages'    => max( 1, $pages ),

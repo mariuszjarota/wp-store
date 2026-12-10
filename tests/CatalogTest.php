@@ -50,15 +50,18 @@ final class WP_Store_Catalog_Test extends TestCase {
 	public function test_plugin_item_normalizes_metadata_and_icon() {
 		$item = WP_Store_Catalog::normalize_item(
 			(object) array(
-				'name' => 'Sample Plugin',
-				'slug' => 'sample-plugin',
-				'version' => '2.4.1',
-				'author' => '<a href="https://example.test">Example Author</a>',
+				'name'              => 'Sample Plugin',
+				'slug'              => 'sample-plugin',
+				'version'           => '2.4.1',
+				'author'            => '<a href="https://example.test">Example Author</a>',
 				'short_description' => 'A <strong>useful</strong> plugin.',
-				'icons' => array( '2x' => 'https://example.test/icon.png', '1x' => 'https://example.test/icon-small.png' ),
-				'tags' => array( 'security' => 'https://example.test/tag' ),
-				'rating' => 96,
-				'active_installs' => 1200,
+				'icons'             => array(
+					'2x' => 'https://example.test/icon.png',
+					'1x' => 'https://example.test/icon-small.png',
+				),
+				'tags'              => array( 'security' => 'https://example.test/tag' ),
+				'rating'            => 96,
+				'active_installs'   => 1200,
 			),
 			'plugin'
 		);
@@ -81,13 +84,16 @@ final class WP_Store_Catalog_Test extends TestCase {
 	public function test_theme_item_normalizes_screenshot_and_tags() {
 		$item = WP_Store_Catalog::normalize_item(
 			array(
-				'name' => 'Sample Theme',
-				'slug' => 'sample-theme',
-				'version' => '1.2.0',
-				'author' => 'Theme Author',
-				'description' => 'A theme description.',
+				'name'           => 'Sample Theme',
+				'slug'           => 'sample-theme',
+				'version'        => '1.2.0',
+				'author'         => 'Theme Author',
+				'description'    => 'A theme description.',
 				'screenshot_url' => 'https://example.test/screenshot.jpg',
-				'tags' => (object) array( 'blog' => 'Blog', 'portfolio' => 'Portfolio' ),
+				'tags'           => (object) array(
+					'blog'      => 'Blog',
+					'portfolio' => 'Portfolio',
+				),
 			),
 			'theme'
 		);
