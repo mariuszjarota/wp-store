@@ -135,6 +135,8 @@ final class WP_Store_GitHub {
 			rawurlencode( $parts[1] )
 		);
 		$cache_key = 'wps_release_' . md5( strtolower( $full_name ) );
+		$stale_key = $cache_key . '_stale';
+		$stale     = get_transient( $stale_key );
 		$release   = get_transient( $cache_key );
 		if ( false !== $release ) {
 			return $release;
@@ -173,7 +175,13 @@ final class WP_Store_GitHub {
 			}
 		}
 		if ( ! is_wp_error( $release ) ) {
-			set_transient( $cache_key, $release, 5 * MINUTE_IN_SECONDS );
+			set_transient( $cache_key, $release, 15 * MINUTE_IN_SECONDS );
+			set_transient( $stale_key, $release, 7 * DAY_IN_SECONDS );
+			return $release;
+		}
+		// Preserve the last known release during API outages and rate limits.
+		if ( is_array( $stale ) ) {
+			return $stale;
 		}
 		return $release;
 	}
