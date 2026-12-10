@@ -46,14 +46,6 @@ final class WP_Store_Admin {
 			'dashicons-admin-plugins',
 			65
 		);
-		add_submenu_page(
-			'wp-store',
-			__( 'WP Store', 'wp-store' ),
-			__( 'WP Store', 'wp-store' ),
-			'manage_options',
-			'wp-store',
-			array( __CLASS__, 'page' )
-		);
 	}
 
 	/**
