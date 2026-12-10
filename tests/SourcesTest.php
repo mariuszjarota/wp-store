@@ -21,6 +21,36 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Use an explicit manifest as the authoritative resource type.
+	 *
+	 * @return void
+	 */
+	public function test_repository_manifest_classifies_theme_and_plugin() {
+		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array(), array( 'type' => 'theme' ) ) );
+		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array( 'type' => 'plugin' ) ) );
+	}
+
+	/**
+	 * Recognize WordPress repository topics and theme headers.
+	 *
+	 * @return void
+	 */
+	public function test_repository_topics_and_theme_header_classify_resources() {
+		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ) ) );
+		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-plugin' ) ) ) );
+		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\\nTheme Name: Example Theme\\n*/" ) );
+	}
+
+	/**
+	 * Ambiguous GitHub repositories must never appear in the Themes view.
+	 *
+	 * @return void
+	 */
+	public function test_ambiguous_repository_defaults_to_plugin() {
+		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array( 'name' => 'wp-store' ) ) );
+	}
+
+	/**
 	 * Reuse the same source key for repeated public/private source registration.
 	 *
 	 * @return void
