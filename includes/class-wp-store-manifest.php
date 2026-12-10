@@ -52,6 +52,7 @@ final class WP_Store_Manifest {
 				'stylesheet'  => '',
 				'version'     => '',
 				'updated_at'  => time(),
+				'source_pinned' => false,
 			),
 			$mapping
 		);
