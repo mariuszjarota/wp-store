@@ -1,0 +1,63 @@
+=== WP-Store ===
+Contributors: mariuszjarota
+Tags: plugin-installer, plugin-updates, theme-installer, github
+Requires at least: 6.5
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 1.1.2
+License: GPL-2.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Install and update WordPress plugins and themes from WordPress.org and GitHub, including private repositories.
+
+== Description ==
+
+WP-Store provides a WordPress administration catalog for WordPress.org and GitHub-hosted plugins and themes. Install GitHub release packages, track their source and receive updates from GitHub Releases.
+
+Features:
+* Browse WordPress.org plugins and themes.
+* Discover GitHub repositories from configured owners.
+* Install GitHub-hosted plugins and themes after ZIP validation.
+* Track installed source ownership and receive GitHub Release updates.
+* Support public and private GitHub repositories.
+* Encrypt saved GitHub tokens with AES-256-GCM.
+* Keep WordPress Core updates on the official WordPress channel.
+
+WP-Store is distributed through GitHub Releases. Its GitHub release updater is an intentional core feature; it is not intended for submission to the WordPress.org plugin directory.
+
+== Installation ==
+
+1. Download the latest ZIP from https://github.com/mariuszjarota/wp-store/releases.
+2. In WordPress, go to Plugins > Add New > Upload Plugin.
+3. Upload the ZIP, install and activate it.
+4. Open WP-Store > Sources and configure GitHub owners.
+5. For private repositories, attach a fine-grained GitHub token with Metadata read and Contents read-only permissions to the owner source.
+
+== Frequently Asked Questions ==
+
+= Does WP-Store require a GitHub token? =
+
+No token is needed for public repositories. Private repositories require a fine-grained token with read-only repository access.
+
+= Does WP-Store replace WordPress Core updates? =
+
+No. WordPress Core updates continue to use the official WordPress update channel.
+
+= Where are releases published? =
+
+Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
+
+== Changelog ==
+
+= 1.1.2 =
+* Add a WordPress.org-format readme for official Plugin Check metadata.
+* Exclude developer-only files from the release package and Plugin Check scan.
+* Clarify that GitHub release updating is an intentional feature for GitHub distribution.
+
+= 1.1.1 =
+* Show the local WP-Store logo on the repository's catalog card.
+
+= 1.1.0 =
+* Add release-first SemVer automation, agent instructions and watchdog checks.
+* Add local WP-Store admin branding and the AI plugin builder guide.
+* Add official WordPress Plugin Check to CI and release validation.
