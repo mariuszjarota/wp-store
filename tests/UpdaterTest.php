@@ -74,6 +74,32 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
+	 * Initialize a missing response collection before adding a mapped GitHub update.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_update_initializes_missing_response_array() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$transient = (object) array(
+			'checked' => array( 'sample/sample.php' => '1.0.0' ),
+		);
+
+		$result = WP_Store_Updater::plugins( $transient );
+
+		$this->assertIsArray( $result->response );
+		$this->assertArrayHasKey( 'sample/sample.php', $result->response );
+	}
+
+	/**
 	 * Add a mapped GitHub theme to a transient that WordPress already cached.
 	 *
 	 * @return void
