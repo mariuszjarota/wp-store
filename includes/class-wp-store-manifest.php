@@ -52,6 +52,22 @@ final class WP_Store_Manifest {
 	}
 
 	/**
+	 * Remove a mapping when its resource is deleted.
+	 *
+	 * @param string $type Plugin or theme.
+	 * @param string $slug Resource slug.
+	 * @return void
+	 */
+	public static function remove( $type, $slug ) {
+		$key   = sanitize_key( $type ) . ':' . sanitize_title( $slug );
+		$items = self::all();
+		if ( isset( $items[ $key ] ) ) {
+			unset( $items[ $key ] );
+			update_option( 'wp_store_manifest', $items, false );
+		}
+	}
+
+	/**
 	 * Find a plugin mapping by its plugin file.
 	 *
 	 * @param string $plugin_file Plugin basename.
