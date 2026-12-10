@@ -11,36 +11,6 @@ require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Deliberate WordPress admin API test doubles.
 
-$GLOBALS['wp_store_test_admin_menu'] = array();
-
-/**
- * Record submenu removal for the isolated admin-menu test.
- *
- * @param string $parent Parent menu slug.
- * @param string $menu_slug Submenu slug.
- * @return bool
- */
-function remove_submenu_page( $parent, $menu_slug ) {
-	$GLOBALS['wp_store_test_admin_menu']['removed'][] = array( $parent, $menu_slug );
-	return true;
-}
-
-/**
- * Record submenu registration for the isolated admin-menu test.
- *
- * @param string   $parent Parent menu slug.
- * @param string   $page_title Page title.
- * @param string   $menu_title Menu title.
- * @param string   $capability Required capability.
- * @param string   $menu_slug Submenu slug.
- * @param callable $callback Page callback.
- * @return string
- */
-function add_submenu_page( $parent, $page_title, $menu_title, $capability, $menu_slug, $callback = '' ) {
-	$GLOBALS['wp_store_test_admin_menu']['added'][] = array( $parent, $page_title, $menu_title, $capability, $menu_slug, $callback );
-	return 'plugins_page_' . $menu_slug;
-}
-
 /**
  * Ensure WP Store replaces only the native Add Plugins entry.
  */
