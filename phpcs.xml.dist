@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<ruleset name="WP-Store">
+  <description>WordPress Coding Standards.</description>
+  <file>wp-store.php</file>
+  <exclude-pattern>vendor/*</exclude-pattern>
+  <arg name="basepath" value="."/>
+  <arg name="colors"/>
+  <rule ref="WordPress"/>
+</ruleset>
