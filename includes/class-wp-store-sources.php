@@ -431,7 +431,7 @@ final class WP_Store_Sources {
 			}
 		}
 
- 		if ( '' === $image && empty( $repository['private'] ) ) {
+		if ( '' === $image && empty( $repository['private'] ) ) {
 			foreach ( array( 'assets/icon.svg', 'assets/icon.png', 'icon.svg', 'icon.png', 'assets/logo.svg', 'assets/logo.png' ) as $icon_path ) {
 				if ( isset( $files[ $icon_path ] ) ) {
 					$image = 'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) );
