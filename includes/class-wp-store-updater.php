@@ -21,6 +21,10 @@ final class WP_Store_Updater {
 		add_filter( 'pre_set_site_transient_update_themes', array( __CLASS__, 'themes' ), 99 );
 		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'guard_plugins' ), 99 );
 		add_filter( 'site_transient_update_themes', array( __CLASS__, 'guard_themes' ), 99 );
+		// Cached update transients may be returned without running pre_set_site_transient_*.
+		// Inject GitHub offers on read as well, after source-ownership guards have run.
+		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'plugins' ), 100 );
+		add_filter( 'site_transient_update_themes', array( __CLASS__, 'themes' ), 100 );
 		add_filter( 'auto_update_core', array( __CLASS__, 'core_auto_update' ), 99, 2 );
 		add_filter( 'allow_minor_auto_core_updates', array( __CLASS__, 'allow_minor_core' ), 99 );
 		add_filter( 'allow_major_auto_core_updates', array( __CLASS__, 'allow_major_core' ), 99 );

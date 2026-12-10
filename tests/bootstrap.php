@@ -11,6 +11,9 @@ define( 'ABSPATH', __DIR__ . '/' );
 define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 
 $GLOBALS['wp_store_test_options'] = array();
+$GLOBALS['wp_store_test_transients'] = array();
+$GLOBALS['wp_store_test_filters'] = array();
+$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v2.0.0', 'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0' );
 
 /**
  * Stub WordPress action registration.
@@ -26,11 +29,14 @@ function add_action( $hook ) {
 /**
  * Stub WordPress filter registration.
  *
- * @param string $hook Hook name.
+ * @param string   $hook Hook name.
+ * @param callable $callback Filter callback.
+ * @param int      $priority Filter priority.
+ * @param int      $accepted_args Number of accepted arguments.
  * @return bool
  */
-function add_filter( $hook ) {
-	unset( $hook );
+function add_filter( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {
+	$GLOBALS['wp_store_test_filters'][] = array( $hook, $callback, $priority, $accepted_args );
 	return true;
 }
 
@@ -54,6 +60,30 @@ function get_option( $key, $default_value = false ) {
  */
 function update_option( $key, $value ) {
 	$GLOBALS['wp_store_test_options'][ $key ] = $value;
+	return true;
+}
+
+/**
+ * Read a test transient.
+ *
+ * @param string $key Transient key.
+ * @return mixed
+ */
+function get_transient( $key ) {
+	return isset( $GLOBALS['wp_store_test_transients'][ $key ] ) ? $GLOBALS['wp_store_test_transients'][ $key ] : false;
+}
+
+/**
+ * Store a test transient.
+ *
+ * @param string $key Transient key.
+ * @param mixed  $value Transient value.
+ * @param int    $expiration Expiration in seconds.
+ * @return bool
+ */
+function set_transient( $key, $value, $expiration = 0 ) {
+	unset( $expiration );
+	$GLOBALS['wp_store_test_transients'][ $key ] = $value;
 	return true;
 }
 
@@ -168,4 +198,9 @@ require __DIR__ . '/class-wp-error.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-crypto.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-sources.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-manifest.php';
+
+require __DIR__ . '/class-wp-store-github.php';
+
+require dirname( __DIR__ ) . '/includes/class-wp-store-updater.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-catalog.php';
