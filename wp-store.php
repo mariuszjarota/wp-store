@@ -12,6 +12,7 @@
  *
  * @package WP_Store
  */
+
 defined( 'ABSPATH' ) || exit;
 define( 'WP_STORE_VERSION', '1.0.0' );
 define( 'WP_STORE_DIR', plugin_dir_path( __FILE__ ) );
