@@ -61,7 +61,7 @@ final class WP_Store_Admin {
 					'failed'     => __( 'Nie udało się zainstalować dodatku.', 'wp-store' ),
 					'checking'   => __( 'Sprawdzanie aktualizacji…', 'wp-store' ),
 					'checked'    => __( 'Sprawdzanie zakończone.', 'wp-store' ),
-				)
+				),
 			)
 		);
 	}
@@ -664,10 +664,10 @@ final class WP_Store_Admin {
 	 */
 	public static function install_ajax() {
 		check_ajax_referer( 'wp_store_install', '_wpnonce' );
-		$type      = sanitize_key( wp_unslash( $_POST['type'] ?? '' ) );
-		$source_id = sanitize_key( wp_unslash( $_POST['source_id'] ?? '' ) );
-		$repo      = sanitize_text_field( wp_unslash( $_POST['repo'] ?? '' ) );
-		$slug      = sanitize_title( wp_unslash( $_POST['slug'] ?? '' ) );
+		$type       = sanitize_key( wp_unslash( $_POST['type'] ?? '' ) );
+		$source_id  = sanitize_key( wp_unslash( $_POST['source_id'] ?? '' ) );
+		$repo       = sanitize_text_field( wp_unslash( $_POST['repo'] ?? '' ) );
+		$slug       = sanitize_title( wp_unslash( $_POST['slug'] ?? '' ) );
 		$capability = 'plugin' === $type ? 'install_plugins' : 'install_themes';
 		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || ! current_user_can( $capability ) ) {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do instalacji tego dodatku.', 'wp-store' ) ), 403 );
