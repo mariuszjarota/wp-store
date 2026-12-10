@@ -131,6 +131,18 @@ function themes_api( $action, $args ) {
 	return $GLOBALS['wp_store_test_api_response'];
 }
 
+/**
+ * Return a translated test string.
+ *
+ * @param string $text Source text.
+ * @param string $domain Text domain.
+ * @return string
+ */
+function __( $text, $domain = 'default' ) {
+	unset( $domain );
+	return $text;
+}
+
 require __DIR__ . '/class-wp-error.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-crypto.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';

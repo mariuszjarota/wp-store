@@ -60,6 +60,7 @@ jobs:
           mkdir -p dist/wp-store
           rsync -a ./ dist/wp-store/ \
             --exclude='.git' \
+            --exclude='.gitignore' \
             --exclude='.github' \
             --exclude='tests' \
             --exclude='vendor' \
@@ -68,7 +69,7 @@ jobs:
             --exclude='composer.lock' \
             --exclude='phpcs.xml.dist' \
             --exclude='phpstan.neon.dist' \
-            --exclude='phpunit.xml.dist' \
+            --exclude='phpunit.xml.dist'
           cd dist
           zip -qr "../wp-store-${{ steps.version.outputs.version }}.zip" wp-store
           cd ..

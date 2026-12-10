@@ -104,7 +104,7 @@ composer phpstan
 composer test
 ```
 
-The PHPUnit bootstrap provides minimal WordPress test doubles. These unit tests are not a substitute for testing on a real WordPress installation with both public and private GitHub repositories. Before deploying to a production site, test installation, updates, rollback/backup and deletion on a disposable WordPress instance.
+The PHPUnit suite covers credential encryption/tamper rejection, source deduplication, WordPress.org pagination and API errors, ZIP traversal/symlink/PHP syntax checks. The isolated test doubles are not a substitute for a full real-site installation test against public and private GitHub repositories. Before deploying to a production site, test installation, updates, rollback/backup and deletion on a disposable WordPress instance.
 
 ## Security notes
 
