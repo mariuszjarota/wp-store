@@ -213,4 +213,82 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( '2.0.0', $result->response['sample-theme']['new_version'] );
 		$this->assertSame( true, $result->response['sample-theme']['_wp_store_source'] );
 	}
+
+	/**
+	 * Keep a previously discovered update visible during a temporary GitHub outage.
+	 *
+	 * @return void
+	 */
+	public function test_cached_plugin_update_survives_temporary_github_failure() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$transient = (object) array(
+			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+			'response' => array(),
+		);
+
+		$first = WP_Store_Updater::plugins( $transient );
+		$this->assertArrayHasKey( 'sample/sample.php', $first->response );
+
+		$cache_key = 'wps_update_offer_' . md5( $source['id'] . '|exampleorg/sample' );
+		unset( $GLOBALS['wp_store_test_transients'][ $cache_key ] );
+		$GLOBALS['wp_store_test_release'] = new WP_Error( 'github_unavailable', 'GitHub temporarily unavailable.' );
+
+		$retry = WP_Store_Updater::plugins(
+			(object) array(
+				'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertArrayHasKey( 'sample/sample.php', $retry->response );
+		$this->assertSame( '2.0.0', $retry->response['sample/sample.php']->new_version );
+	}
+
+	/**
+	 * Reuse the cached release offer instead of changing results between transient reads.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_update_offer_is_cached_between_transient_reads() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$first = WP_Store_Updater::plugins(
+			(object) array(
+				'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+				'response' => array(),
+			)
+		);
+		$this->assertSame( '2.0.0', $first->response['sample/sample.php']->new_version );
+
+		$GLOBALS['wp_store_test_release'] = array(
+			'tag_name' => 'v3.0.0',
+			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v3.0.0',
+		);
+		$second = WP_Store_Updater::plugins(
+			(object) array(
+				'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertSame( '2.0.0', $second->response['sample/sample.php']->new_version );
+	}
+
 }

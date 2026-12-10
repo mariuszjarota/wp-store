@@ -39,29 +39,40 @@ final class WP_Store_Updater {
 	 * @return array|false
 	 */
 	private static function offer( $mapping ) {
-		$source = WP_Store_Sources::get( $mapping['source_id'] );
-		if ( ! $source || empty( $mapping['repo_full_name'] ) ) {
+		if ( empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
 			return false;
+		}
+		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) );
+		$cached    = get_transient( $cache_key );
+		$stale     = get_transient( $cache_key . '_stale' );
+		if ( is_array( $cached ) && ! empty( $cached['version'] ) && ! empty( $cached['package'] ) ) {
+			return $cached;
+		}
+		$source = WP_Store_Sources::get( $mapping['source_id'] );
+		if ( ! $source ) {
+			return is_array( $stale ) ? $stale : false;
 		}
 		$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'] );
 		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
-			return false;
+			return is_array( $stale ) ? $stale : false;
 		}
 		$version = ltrim( (string) $release['tag_name'], 'vV' );
-		if ( ! preg_match( '/^\d+(?:\.\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) ) {
-			return false;
+		if ( ! preg_match( '/^\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) ) {
+			return is_array( $stale ) ? $stale : false;
 		}
 		$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'] );
 		if ( is_wp_error( $package ) ) {
-			return false;
+			return is_array( $stale ) ? $stale : false;
 		}
-		return array(
+		$offer = array(
 			'version' => $version,
 			'package' => $package,
 			'url'     => isset( $release['html_url'] ) ? $release['html_url'] : '',
 		);
+		set_transient( $cache_key, $offer, 15 * 60 );
+		set_transient( $cache_key . '_stale', $offer, 7 * 86400 );
+		return $offer;
 	}
-
 	/**
 	 * Build the update offer for WP Store itself.
 	 *
