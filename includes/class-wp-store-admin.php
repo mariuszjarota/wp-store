@@ -371,7 +371,7 @@ final class WP_Store_Admin {
 
 			echo '<tr><td>' . esc_html( $theme->get( 'Name' ) ) . '</td><td>' . esc_html__( 'Motyw', 'wp-store' ) . '</td><td>' . esc_html( $source ) . '</td><td>';
 
-			if ( $slug !== get_stylesheet() && current_user_can( 'switch_themes' ) ) {
+			if ( get_stylesheet() !== $slug && current_user_can( 'switch_themes' ) ) {
 				echo '<form class="inline" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 				echo '<input type="hidden" name="action" value="wp_store_activate_theme">';
 				echo '<input type="hidden" name="theme" value="' . esc_attr( $slug ) . '">';
@@ -596,7 +596,7 @@ final class WP_Store_Admin {
 			require_once ABSPATH . 'wp-admin/includes/theme.php';
 			$slug = sanitize_key( wp_unslash( $_POST['slug'] ?? '' ) );
 
-			if ( '' !== $slug && $slug !== get_stylesheet() ) {
+			if ( '' !== $slug && get_stylesheet() !== $slug ) {
 				delete_theme( $slug );
 				WP_Store_Manifest::remove( 'theme', $slug );
 			}
