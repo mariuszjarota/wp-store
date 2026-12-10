@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -201,7 +202,15 @@ final class WP_Store_Zip {
 			return new WP_Error( 'wp_store_extract_slug', __( 'The target slug is invalid.', 'wp-store' ) );
 		}
 		if ( wp_normalize_path( $source_real ) !== wp_normalize_path( $target ) ) {
-			if ( file_exists( $target ) || ! @rename( $source_real, $target ) ) {
+			if ( file_exists( $target ) ) {
+				return new WP_Error( 'wp_store_extract_rename', __( 'The extracted directory could not be normalized safely.', 'wp-store' ) );
+			}
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			if ( ! WP_Filesystem() ) {
+				return new WP_Error( 'wp_store_extract_filesystem', __( 'The WordPress filesystem could not be initialized.', 'wp-store' ) );
+			}
+			global $wp_filesystem;
+			if ( ! $wp_filesystem || ! $wp_filesystem->move( $source_real, $target, false ) ) {
 				return new WP_Error( 'wp_store_extract_rename', __( 'The extracted directory could not be normalized safely.', 'wp-store' ) );
 			}
 		}
