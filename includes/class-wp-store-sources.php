@@ -354,12 +354,15 @@ final class WP_Store_Sources {
 	 * @param string      $style_content Root style.css contents.
 	 * @return string
 	 */
-	public static function classify_repository( $repository, $root = array(), $manifest = array(), $style_content = '' ) {
+	public static function classify_repository( $repository, $root = array(), $manifest = array(), $style_content = '', $plugin_content = '' ) {
 		if ( isset( $manifest['type'] ) && in_array( $manifest['type'], array( 'plugin', 'theme' ), true ) ) {
 			return $manifest['type'];
 		}
 		$topics = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
 		if ( in_array( 'wordpress-plugin', $topics, true ) || in_array( 'wp-plugin', $topics, true ) ) {
+			return 'plugin';
+		}
+		if ( preg_match( '/^\\s*Plugin Name\\s*:/mi', $plugin_content ) ) {
 			return 'plugin';
 		}
 		if ( in_array( 'wordpress-theme', $topics, true ) || in_array( 'wp-theme', $topics, true ) ) {
@@ -408,7 +411,8 @@ final class WP_Store_Sources {
 			}
 		}
 
-		$style_content = '';
+		$style_content  = '';
+		$plugin_content = '';
 		if ( isset( $files['style.css'] ) ) {
 			$style = WP_Store_GitHub::get( $base . '/contents/style.css?ref=' . rawurlencode( $branch ), $source );
 			if ( is_array( $style ) && ! empty( $style['content'] ) && 'base64' === ( $style['encoding'] ?? '' ) ) {
@@ -417,7 +421,31 @@ final class WP_Store_Sources {
 			}
 		}
 
-		$type    = self::classify_repository( $repository, array_values( $files ), $manifest, $style_content );
+
+		if ( '' === $plugin_content ) {
+			$php_files = array_slice(
+				array_filter(
+					array_keys( $files ),
+					static function ( $path ) {
+						return '.php' === strtolower( substr( $path, -4 ) );
+					}
+				),
+				0,
+				5
+			);
+			foreach ( $php_files as $php_file ) {
+				$php = WP_Store_GitHub::get( $base . '/contents/' . implode( '/', array_map( 'rawurlencode', explode( '/', $php_file ) ) ) . '?ref=' . rawurlencode( $branch ), $source );
+				if ( is_array( $php ) && ! empty( $php['content'] ) && 'base64' === ( $php['encoding'] ?? '' ) ) {
+					$decoded = base64_decode( str_replace( "\n", '', $php['content'] ), true );
+					$plugin_content = is_string( $decoded ) ? $decoded : '';
+					if ( preg_match( '/^\\s*Plugin Name\\s*:/mi', $plugin_content ) ) {
+						break;
+					}
+				}
+			}
+		}
+
+		$type    = self::classify_repository( $repository, array_values( $files ), $manifest, $style_content, $plugin_content );
 		$release = WP_Store_GitHub::release( $source, $full_name );
 		$version = '';
 		$image   = '';
