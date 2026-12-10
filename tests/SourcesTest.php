@@ -17,8 +17,8 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options']    = array();
-		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_options']         = array();
+		$GLOBALS['wp_store_test_transients']      = array();
 		$GLOBALS['wp_store_test_github_response'] = null;
 	}
 	/**
