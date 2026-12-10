@@ -69,6 +69,9 @@ final class WP_Store_Admin {
 		if ( isset( $_GET['wp-store-native'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wp-store-native'] ) ) ) {
 			return;
 		}
+		if ( 'POST' === strtoupper( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) || isset( $_GET['action'] ) ) {
+			return;
+		}
 		if ( current_user_can( 'update_core' ) ) {
 			wp_safe_redirect( admin_url( 'admin.php?page=wp-store&tab=updates' ) );
 			exit;
@@ -422,12 +425,6 @@ final class WP_Store_Admin {
 				if ( $preferred ) {
 					$source = $preferred['full']; }
 			}
-			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
-				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'], $mapping['type'] );
-				if ( $preferred ) {
-					$source = $preferred['full']; }
-			}
-
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper returns fixed form markup with escaped dynamic values.
 			echo '<tr><td>' . esc_html( $plugin['Name'] ) . '</td><td>' . esc_html__( 'Wtyczka', 'wp-store' ) . '</td><td>' . esc_html( $source ) . self::pin_source_form( $mapping, 'plugin', $file ) . '</td><td>';
 
