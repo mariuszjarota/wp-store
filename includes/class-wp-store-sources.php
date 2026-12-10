@@ -295,11 +295,11 @@ final class WP_Store_Sources {
 	 * An explicit manifest wins, followed by repository topics and the WordPress
 	 * theme header. Ambiguous repositories are plugins, never themes.
 	 *
-	 * @param array       $repository GitHub repository metadata.
-	 * @param array       $root Root directory entries.
-	 * @param array       $manifest Decoded wp-store.json manifest.
-	 * @param string      $style_content Root style.css contents.
-	 * @param string      $plugin_content Plugin PHP file contents.
+	 * @param array  $repository GitHub repository metadata.
+	 * @param array  $root Root directory entries.
+	 * @param array  $manifest Decoded wp-store.json manifest.
+	 * @param string $style_content Root style.css contents.
+	 * @param string $plugin_content Plugin PHP file contents.
 	 * @return string
 	 */
 	public static function classify_repository( $repository, $root = array(), $manifest = array(), $style_content = '', $plugin_content = '' ) {
@@ -337,8 +337,8 @@ final class WP_Store_Sources {
 			return $cached;
 		}
 
-		$branch = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'main';
-		$base   = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] );
+		$branch      = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'main';
+		$base        = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] );
 		$root        = WP_Store_GitHub::get( $base . '/contents?ref=' . rawurlencode( $branch ), $source );
 		$files       = array();
 		$directories = array();
@@ -369,8 +369,8 @@ final class WP_Store_Sources {
 		if ( isset( $files['wp-store.json'] ) ) {
 			$manifest_response = WP_Store_GitHub::get( $base . '/contents/wp-store.json?ref=' . rawurlencode( $branch ), $source );
 			if ( is_array( $manifest_response ) && ! empty( $manifest_response['content'] ) && 'base64' === ( $manifest_response['encoding'] ?? '' ) ) {
-				$decoded = base64_decode( str_replace( "\n", '', $manifest_response['content'] ), true );
-				$parsed  = is_string( $decoded ) ? json_decode( $decoded, true ) : null;
+				$decoded  = base64_decode( str_replace( "\n", '', $manifest_response['content'] ), true );
+				$parsed   = is_string( $decoded ) ? json_decode( $decoded, true ) : null;
 				$manifest = is_array( $parsed ) ? $parsed : array();
 			}
 		}
@@ -380,11 +380,10 @@ final class WP_Store_Sources {
 		if ( isset( $files['style.css'] ) ) {
 			$style = WP_Store_GitHub::get( $base . '/contents/style.css?ref=' . rawurlencode( $branch ), $source );
 			if ( is_array( $style ) && ! empty( $style['content'] ) && 'base64' === ( $style['encoding'] ?? '' ) ) {
-				$decoded = base64_decode( str_replace( "\n", '', $style['content'] ), true );
+				$decoded       = base64_decode( str_replace( "\n", '', $style['content'] ), true );
 				$style_content = is_string( $decoded ) ? $decoded : '';
 			}
 		}
-
 
 		if ( '' === $plugin_content ) {
 			$php_files = array_slice(
@@ -400,7 +399,7 @@ final class WP_Store_Sources {
 			foreach ( $php_files as $php_file ) {
 				$php = WP_Store_GitHub::get( $base . '/contents/' . implode( '/', array_map( 'rawurlencode', explode( '/', $php_file ) ) ) . '?ref=' . rawurlencode( $branch ), $source );
 				if ( is_array( $php ) && ! empty( $php['content'] ) && 'base64' === ( $php['encoding'] ?? '' ) ) {
-					$decoded = base64_decode( str_replace( "\n", '', $php['content'] ), true );
+					$decoded        = base64_decode( str_replace( "\n", '', $php['content'] ), true );
 					$plugin_content = is_string( $decoded ) ? $decoded : '';
 					if ( preg_match( '/^\\s*Plugin Name\\s*:/mi', $plugin_content ) ) {
 						break;
@@ -440,7 +439,7 @@ final class WP_Store_Sources {
 			}
 		}
 
-		$topics = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
+		$topics   = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
 		$metadata = array(
 			'type'        => $type,
 			'version'     => sanitize_text_field( $version ),
