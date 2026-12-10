@@ -17,6 +17,11 @@ final class WP_Store_Catalog {
 	 * @return void
 	 */
 	public static function init() {
+		$settings = get_option( 'wp_store_settings', array() );
+		if ( is_array( $settings ) && array_key_exists( 'takeover', $settings ) ) {
+			unset( $settings['takeover'] );
+			update_option( 'wp_store_settings', $settings, false );
+		}
 		add_action( 'load-plugin-install.php', array( __CLASS__, 'takeover' ) );
 		add_action( 'load-theme-install.php', array( __CLASS__, 'takeover' ) );
 	}
@@ -30,7 +35,7 @@ final class WP_Store_Catalog {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only installer navigation query.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The theme query only preserves native read-only detail views.
-		if ( in_array( $tab, array( 'plugin-information', 'install-plugin' ), true ) || isset( $_GET['theme'] ) ) {
+		if ( 'plugin-information' === $tab || isset( $_GET['theme'] ) ) {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server script path is sanitized immediately and used only to choose the installer tab.
