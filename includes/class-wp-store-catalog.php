@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -30,10 +31,13 @@ final class WP_Store_Catalog {
 		if ( empty( $settings['takeover'] ) ) {
 			return;
 		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only installer navigation query.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The theme query only preserves native read-only detail views.
 		if ( in_array( $tab, array( 'plugin-information', 'install-plugin' ), true ) || isset( $_GET['theme'] ) ) {
 			return;
 		}
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server script path is sanitized immediately and used only to choose the installer tab.
 		$script = isset( $_SERVER['PHP_SELF'] ) ? sanitize_text_field( wp_unslash( $_SERVER['PHP_SELF'] ) ) : '';
 		$target = false !== strpos( $script, 'theme-install' ) ? 'themes' : 'plugins';
 		wp_safe_redirect( admin_url( 'admin.php?page=wp-store&tab=' . $target ) );
