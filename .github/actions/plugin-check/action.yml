@@ -25,11 +25,12 @@ runs:
         wp core install --url=http://localhost --title="Plugin Check" --admin_user=admin --admin_password=admin --admin_email=ci@example.test --skip-email --allow-root
         wp plugin install plugin-check --activate --allow-root
         mkdir -p wp-content/plugins/wp-store
-        rsync -a "$GITHUB_WORKSPACE/" wp-content/plugins/wp-store/ --exclude=.git --exclude=vendor --exclude=tests --exclude=dist
+        rsync -a "$GITHUB_WORKSPACE/" wp-content/plugins/wp-store/ --exclude='.*' --exclude=AGENTS.md --exclude=CONTRIBUTING.md --exclude=README.md --exclude=docs --exclude=tests --exclude=vendor --exclude=dist --exclude=composer.json --exclude=composer.lock --exclude=phpcs.xml.dist --exclude=phpstan.neon.dist --exclude=phpunit.xml.dist --exclude=.github
 
     - name: Run official Plugin Check
       shell: bash
       run: |
         cd "$RUNNER_TEMP/wp-plugin-check"
         wp plugin activate wp-store --allow-root
-        wp plugin check wp-store --format=table --allow-root
+        # GitHub-only distribution: the custom updater is a required feature, and the WP-branded slug is not submitted to WordPress.org.
+        wp plugin check wp-store --format=strict-table --ignore-codes=plugin_updater_detected,update_modification_detected,trademarked_term --allow-root
