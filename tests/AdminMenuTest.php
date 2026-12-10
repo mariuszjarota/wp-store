@@ -9,8 +9,6 @@ use PHPUnit\Framework\TestCase;
 
 require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
 
-// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Deliberate WordPress admin API test doubles.
-
 /**
  * Ensure WP Store replaces only the native Add Plugins entry.
  */
