@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -92,7 +92,7 @@ jobs:
           sudo freshclam
 
       - name: Scan release ZIP
-        run: clamscan --infected --no-summary "wp-store-${{ steps.version.outputs.version }}.zip"
+        run: clamscan --infected --no-summary --max-filesize=120M --max-scansize=150M --max-recursion=20 "wp-store-${{ steps.version.outputs.version }}.zip"
 
       - name: Publish GitHub Release
         env:
@@ -104,7 +104,7 @@ jobs:
             --generate-notes
 
       - name: Upload release build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: wp-store-release-${{ steps.version.outputs.version }}
           path: wp-store-${{ steps.version.outputs.version }}.zip
