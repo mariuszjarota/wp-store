@@ -313,6 +313,7 @@ final class WP_Store_Sources {
 					'private'     => ! empty( $repository['private'] ),
 					'description' => isset( $repository['description'] ) ? $repository['description'] : '',
 					'url'         => $repository['html_url'],
+					'avatar'      => isset( $repository['owner']['avatar_url'] ) ? esc_url_raw( $repository['owner']['avatar_url'] ) : '',
 				);
 			}
 		}
