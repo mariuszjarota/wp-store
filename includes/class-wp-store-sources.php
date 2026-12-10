@@ -346,11 +346,11 @@ final class WP_Store_Sources {
 	 * @return array
 	 */
 	private static function repository_metadata( $source, $repository ) {
-		$full_name = $source['owner'] . '/' . $repository['name'];
-		$cache_key = 'wps_repo_meta_' . md5( strtolower( $full_name ) );
-		$stale_key = $cache_key . '_stale';
-		$stale     = get_transient( $stale_key );
-		$cached    = get_transient( $cache_key );
+		$full_name          = $source['owner'] . '/' . $repository['name'];
+		$cache_key          = 'wps_repo_meta_' . md5( strtolower( $full_name ) );
+		$stale_key          = $cache_key . '_stale';
+		$stale              = get_transient( $stale_key );
+		$cached             = get_transient( $cache_key );
 		$repository_updated = isset( $repository['updated_at'] ) ? (string) $repository['updated_at'] : '';
 		$cache_is_current   = is_array( $cached ) && (
 			'' === $repository_updated ||
@@ -473,11 +473,11 @@ final class WP_Store_Sources {
 		}
 
 		$metadata = array(
-			'type'        => $type,
-			'version'     => sanitize_text_field( $version ),
-			'image'       => $image,
-			'tags'        => array_slice( array_map( 'sanitize_text_field', $topics ), 0, 6 ),
-			'description' => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
+			'type'                  => $type,
+			'version'               => sanitize_text_field( $version ),
+			'image'                 => $image,
+			'tags'                  => array_slice( array_map( 'sanitize_text_field', $topics ), 0, 6 ),
+			'description'           => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
 			'repository_updated_at' => $repository_updated,
 		);
 		set_transient( $cache_key, $metadata, 30 * 24 * HOUR_IN_SECONDS );
