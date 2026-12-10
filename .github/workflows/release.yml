@@ -60,6 +60,7 @@ jobs:
           mkdir -p dist/wp-store
           rsync -a ./ dist/wp-store/ \
             --exclude='.git' \
+            --exclude='.gitignore' \
             --exclude='.github' \
             --exclude='tests' \
             --exclude='vendor' \
