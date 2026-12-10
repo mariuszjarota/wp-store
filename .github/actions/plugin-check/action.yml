@@ -33,4 +33,4 @@ runs:
         cd "$RUNNER_TEMP/wp-plugin-check"
         wp plugin activate wp-store --allow-root
         # GitHub-only distribution: the custom updater is a required feature, and the WP-branded slug is not submitted to WordPress.org.
-        wp plugin check wp-store --format=table --ignore-codes=plugin_updater_detected,update_modification_detected,trademarked_term --allow-root
+        wp plugin check wp-store --format=strict-table --ignore-codes=plugin_updater_detected,update_modification_detected,trademarked_term --allow-root
