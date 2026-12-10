@@ -91,7 +91,7 @@ final class WP_Store_Sources {
 		if ( ! preg_match( '/^[A-Za-z0-9-]{1,39}$/', $owner ) ) {
 			return new WP_Error( 'wp_store_owner_invalid', __( 'Invalid GitHub owner.', 'wp-store' ) );
 		}
-		$id = 'github-' . strtolower( $owner );
+		$id       = 'github-' . strtolower( $owner );
 		$existing = self::get( $id );
 		if ( $existing ) {
 			return $existing;
@@ -237,13 +237,13 @@ final class WP_Store_Sources {
 			}
 			foreach ( $repositories as $repository ) {
 				$output[] = array(
-					'source_id'  => $id,
-					'owner'      => $source['owner'],
-					'repo'       => $repository['name'],
-					'full'       => $source['owner'] . '/' . $repository['name'],
-					'private'    => ! empty( $repository['private'] ),
-					'description'=> isset( $repository['description'] ) ? $repository['description'] : '',
-					'url'        => $repository['html_url'],
+					'source_id'   => $id,
+					'owner'       => $source['owner'],
+					'repo'        => $repository['name'],
+					'full'        => $source['owner'] . '/' . $repository['name'],
+					'private'     => ! empty( $repository['private'] ),
+					'description' => isset( $repository['description'] ) ? $repository['description'] : '',
+					'url'         => $repository['html_url'],
 				);
 			}
 		}

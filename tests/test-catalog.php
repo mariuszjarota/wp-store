@@ -47,7 +47,7 @@ final class WP_Store_Catalog_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_catalog_preserves_wp_error() {
-		$error = new WP_Error( 'api_error', 'API unavailable' );
+		$error                                 = new WP_Error( 'api_error', 'API unavailable' );
 		$GLOBALS['wp_store_test_api_response'] = $error;
 		$this->assertSame( $error, WP_Store_Catalog::wporg( 'plugin', 'smtp', 1, 24 ) );
 	}
@@ -65,7 +65,7 @@ final class WP_Store_Catalog_Test extends TestCase {
 				'results' => 31,
 			),
 		);
-		$result = WP_Store_Catalog::wporg( 'theme', 'block', 2, 20 );
+		$result                                = WP_Store_Catalog::wporg( 'theme', 'block', 2, 20 );
 		$this->assertSame( 2, $GLOBALS['wp_store_test_api_args']['page'] );
 		$this->assertSame( 20, $GLOBALS['wp_store_test_api_args']['per_page'] );
 		$this->assertSame( 2, $result['pages'] );

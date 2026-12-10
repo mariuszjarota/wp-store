@@ -76,14 +76,14 @@ final class WP_Store_Zip {
 				break;
 			}
 			$roots[ $segments[0] ] = true;
-			$size = isset( $stat['size'] ) ? absint( $stat['size'] ) : 0;
-			$expanded_size += $size;
+			$size                  = isset( $stat['size'] ) ? absint( $stat['size'] ) : 0;
+			$expanded_size        += $size;
 			if ( $expanded_size > self::MAX_EXPANDED_SIZE ) {
 				$error = new WP_Error( 'wp_store_zip_size', __( 'The expanded ZIP archive exceeds 100 MB.', 'wp-store' ) );
 				break;
 			}
 
-			$opsys = 0;
+			$opsys      = 0;
 			$attributes = 0;
 			if ( $archive->getExternalAttributesIndex( $index, $opsys, $attributes ) && 3 === $opsys ) {
 				$file_type = ( $attributes >> 16 ) & 0170000;

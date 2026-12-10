@@ -92,7 +92,7 @@ final class WP_Store_GitHub {
 		if ( 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) ) {
 			return new WP_Error( 'wp_store_github_repo', __( 'The repository does not belong to the selected GitHub source.', 'wp-store' ) );
 		}
-		$url = sprintf(
+		$url       = sprintf(
 			'https://api.github.com/repos/%s/%s/releases/latest',
 			rawurlencode( $parts[0] ),
 			rawurlencode( $parts[1] )

@@ -79,12 +79,12 @@ final class WP_Store_Updater {
 			$offer = self::offer( $mapping );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['plugin_file'] ], '>' ) ) {
 				$transient->response[ $mapping['plugin_file'] ] = (object) array(
-					'slug'            => $mapping['slug'],
-					'plugin'          => $mapping['plugin_file'],
-					'new_version'     => $offer['version'],
-					'url'             => $offer['url'],
-					'package'         => $offer['package'],
-					'_wp_store_source'=> true,
+					'slug'             => $mapping['slug'],
+					'plugin'           => $mapping['plugin_file'],
+					'new_version'      => $offer['version'],
+					'url'              => $offer['url'],
+					'package'          => $offer['package'],
+					'_wp_store_source' => true,
 				);
 			}
 		}
@@ -109,11 +109,11 @@ final class WP_Store_Updater {
 			$offer = self::offer( $mapping );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['stylesheet'] ], '>' ) ) {
 				$transient->response[ $mapping['stylesheet'] ] = array(
-					'theme'           => $mapping['stylesheet'],
-					'new_version'     => $offer['version'],
-					'url'             => $offer['url'],
-					'package'         => $offer['package'],
-					'_wp_store_source'=> true,
+					'theme'            => $mapping['stylesheet'],
+					'new_version'      => $offer['version'],
+					'url'              => $offer['url'],
+					'package'          => $offer['package'],
+					'_wp_store_source' => true,
 				);
 			}
 		}

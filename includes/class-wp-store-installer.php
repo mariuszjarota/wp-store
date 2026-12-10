@@ -135,8 +135,8 @@ final class WP_Store_Installer {
 				'source_id'      => $source_id,
 				'repo_full_name' => $repo,
 				'type'           => $type,
-				'slug'            => $slug,
-				'version'         => $tag,
+				'slug'           => $slug,
+				'version'        => $tag,
 			),
 			15 * MINUTE_IN_SECONDS
 		);
@@ -147,8 +147,8 @@ final class WP_Store_Installer {
 		$result   = $upgrader->install(
 			$temp_file,
 			array(
-				'overwrite_package'       => true,
-				'clear_destination'       => false,
+				'overwrite_package'           => true,
+				'clear_destination'           => false,
 				'abort_if_destination_exists' => false,
 			)
 		);

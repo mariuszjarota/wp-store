@@ -37,8 +37,8 @@ final class WP_Store_Manifest {
 		}
 		$mapping['slug'] = sanitize_title( $mapping['slug'] );
 		$key             = $mapping['type'] . ':' . $mapping['slug'];
-		$items            = self::all();
-		$items[ $key ]    = array_merge(
+		$items           = self::all();
+		$items[ $key ]   = array_merge(
 			array(
 				'plugin_file' => '',
 				'stylesheet'  => '',
@@ -137,7 +137,7 @@ final class WP_Store_Manifest {
 				if ( ! empty( $plugins ) ) {
 					$pending['plugin_file'] = sanitize_text_field( key( $plugins ) );
 					$header                 = get_plugin_data( trailingslashit( WP_PLUGIN_DIR ) . $pending['plugin_file'], false, false );
-					$pending['version']      = isset( $header['Version'] ) ? $header['Version'] : '';
+					$pending['version']     = isset( $header['Version'] ) ? $header['Version'] : '';
 				}
 			} else {
 				$theme = wp_get_theme( sanitize_title( $pending['slug'] ) );
@@ -159,8 +159,8 @@ final class WP_Store_Manifest {
 			foreach ( $options['plugins'] as $plugin_file ) {
 				$mapping = self::by_file( $plugin_file );
 				if ( $mapping ) {
-					$header            = get_plugin_data( trailingslashit( WP_PLUGIN_DIR ) . $plugin_file, false, false );
-					$mapping['version'] = isset( $header['Version'] ) ? $header['Version'] : $mapping['version'];
+					$header                = get_plugin_data( trailingslashit( WP_PLUGIN_DIR ) . $plugin_file, false, false );
+					$mapping['version']    = isset( $header['Version'] ) ? $header['Version'] : $mapping['version'];
 					$mapping['updated_at'] = time();
 					self::put( $mapping );
 				}
@@ -170,8 +170,8 @@ final class WP_Store_Manifest {
 			foreach ( $options['themes'] as $stylesheet ) {
 				foreach ( self::all() as $mapping ) {
 					if ( 'theme' === $mapping['type'] && $stylesheet === $mapping['stylesheet'] ) {
-						$theme              = wp_get_theme( $stylesheet );
-						$mapping['version'] = $theme->get( 'Version' );
+						$theme                 = wp_get_theme( $stylesheet );
+						$mapping['version']    = $theme->get( 'Version' );
 						$mapping['updated_at'] = time();
 						self::put( $mapping );
 					}
