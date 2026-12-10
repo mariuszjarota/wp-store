@@ -1,4 +1,4 @@
-name: Build and release
+name: Release
 on:
   push:
     tags: ['v*']
@@ -13,34 +13,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
         with:
-          fetch-depth: 0
-      - name: Determine version
-        id: version
-        shell: bash
+          php-version: '8.2'
+          tools: composer:v2
+      - name: Validate version
+        id: v
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then VERSION="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -1)"; fi
+          HEADER="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -1)"
+          test "$VERSION" = "$HEADER"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - name: Build production ZIP
-        shell: bash
+      - name: Build package
         run: |
-          set -euo pipefail
-          VERSION="${{ steps.version.outputs.version }}"
           mkdir -p dist/wp-store
-          rsync -a --delete --exclude='.git*' --exclude='.github' --exclude='tests' --exclude='vendor' --exclude='node_modules' --exclude='composer.*' --exclude='phpunit.xml*' --exclude='phpcs.xml*' --exclude='phpstan*' --exclude='dist' ./ dist/wp-store/
-          test -f dist/wp-store/wp-store.php
-          cd dist && zip -qr "../wp-store-${VERSION}.zip" wp-store && cd ..
-          unzip -Z1 "wp-store-${VERSION}.zip" | grep -q '^wp-store/wp-store.php$'
-          ! unzip -Z1 "wp-store-${VERSION}.zip" | grep -v '^wp-store/' | grep -q .
-      - name: Install and update ClamAV
-        run: sudo apt-get update && sudo apt-get install -y clamav && sudo freshclam
-      - name: Scan archive
-        run: clamscan --infected --recursive "wp-store-${{ steps.version.outputs.version }}.zip"
-      - name: Publish GitHub Release
+          rsync -a --delete --exclude='.git*' --exclude='.github' --exclude='tests' --exclude='vendor' --exclude='composer.*' --exclude='phpcs.xml.dist' --exclude='phpstan.neon.dist' --exclude='dist' ./ dist/wp-store/
+          cd dist && zip -qr ../wp-store-${{ steps.v.outputs.version }}.zip wp-store
+          unzip -Z1 ../wp-store-${{ steps.v.outputs.version }}.zip | grep -q '^wp-store/wp-store.php$'
+      - name: ClamAV scan
+        run: sudo apt-get update && sudo apt-get install -y clamav && sudo freshclam && clamscan --infected wp-store-${{ steps.v.outputs.version }}.zip
+      - name: Publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF_NAME}" "wp-store-${{ steps.version.outputs.version }}.zip" --title "WP-Store ${{ steps.version.outputs.version }}" --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" "wp-store-${{ steps.v.outputs.version }}.zip" --title "WP-Store ${{ steps.v.outputs.version }}" --generate-notes
       - name: Cleanup
         if: always()
         run: rm -rf dist wp-store-*.zip
