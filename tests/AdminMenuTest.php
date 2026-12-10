@@ -9,6 +9,8 @@ use PHPUnit\Framework\TestCase;
 
 require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Deliberate WordPress admin API test doubles.
+
 $GLOBALS['wp_store_test_admin_menu'] = array();
 
 /**
