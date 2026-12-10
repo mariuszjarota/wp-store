@@ -290,59 +290,6 @@ final class WP_Store_Sources {
 
 
 	/**
-	 * Find the highest-priority repository matching a resource slug.
-	 *
-	 * @param string $slug WordPress plugin or theme slug.
-	 * @return array|null
-	 */
-	public static function preferred_repo( $slug ) {
-		$slug = sanitize_title( $slug );
-		foreach ( self::all_repos() as $repository ) {
-			if ( sanitize_title( $repository['repo'] ) === $slug ) {
-				return $repository;
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * Flatten repository results across configured sources.
-	 *
-	 * @return array
-	 */
-	public static function all_repos() {
-		$output = array();
-		foreach ( self::all() as $id => $source ) {
-			if ( empty( $source['enabled'] ) ) {
-				continue;
-			}
-			$repositories = self::repos( $id );
-			if ( is_wp_error( $repositories ) ) {
-				continue;
-			}
-			foreach ( $repositories as $repository ) {
-				$output[] = array(
-					'source_id'   => $id,
-					'priority'    => self::priority( $id ),
-					'owner'       => $source['owner'],
-					'repo'        => $repository['name'],
-					'full'        => $source['owner'] . '/' . $repository['name'],
-					'private'     => ! empty( $repository['private'] ),
-					'description' => isset( $repository['description'] ) ? $repository['description'] : '',
-					'url'         => $repository['html_url'],
-					'avatar'      => isset( $repository['owner']['avatar_url'] ) ? esc_url_raw( $repository['owner']['avatar_url'] ) : '',
-				);
-			}
-		}
-		usort(
-			$output,
-			static function ( $left, $right ) {
-				return $left['priority'] <=> $right['priority'];
-			}
-		);
-		return $output;
-	}
-	/**
 	 * Classify a repository using explicit WordPress metadata.
 	 *
 	 * An explicit manifest wins, followed by repository topics and the WordPress
