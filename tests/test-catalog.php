@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Tests the catalog adapter's paging and error handling.
  */
-final class WPStoreCatalogTest extends TestCase {
+final class WP_Store_Catalog_Test extends TestCase {
 	/**
 	 * Reset API fixtures before each test.
 	 *
