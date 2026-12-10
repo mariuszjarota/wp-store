@@ -197,6 +197,8 @@ final class WP_Store_Sources {
 			return new WP_Error( 'wp_store_source_missing', __( 'GitHub source not found.', 'wp-store' ) );
 		}
 		$cache_key = 'wps_repos_' . md5( $id );
+		$stale_key = $cache_key . '_stale';
+		$stale     = get_transient( $stale_key );
 		if ( ! $refresh ) {
 			$cached = get_transient( $cache_key );
 			if ( false !== $cached ) {
@@ -212,6 +214,11 @@ final class WP_Store_Sources {
 				$data = WP_Store_GitHub::get( $url, $source );
 			}
 			if ( is_wp_error( $data ) ) {
+				// Keep the last known-good catalog available during GitHub outages and rate limits.
+				if ( is_array( $stale ) ) {
+					set_transient( $cache_key, $stale, 5 * 60 );
+					return $stale;
+				}
 				return $data;
 			}
 			foreach ( $data as $repository ) {
@@ -223,7 +230,9 @@ final class WP_Store_Sources {
 				break;
 			}
 		}
-		set_transient( $cache_key, $repositories, 10 * MINUTE_IN_SECONDS );
+		set_transient( $cache_key, $repositories, 10 * 60 );
+		// Keep a longer-lived fallback separately from the short freshness cache.
+		set_transient( $stale_key, $repositories, 7 * 24 * 60 * 60 );
 		return $repositories;
 	}
 
@@ -332,6 +341,8 @@ final class WP_Store_Sources {
 	private static function repository_metadata( $source, $repository ) {
 		$full_name = $source['owner'] . '/' . $repository['name'];
 		$cache_key = 'wps_repo_meta_' . md5( strtolower( $full_name ) );
+		$stale_key = $cache_key . '_stale';
+		$stale     = get_transient( $stale_key );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -340,6 +351,9 @@ final class WP_Store_Sources {
 		$branch      = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'main';
 		$base        = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] );
 		$root        = WP_Store_GitHub::get( $base . '/contents?ref=' . rawurlencode( $branch ), $source );
+		if ( is_wp_error( $root ) && is_array( $stale ) ) {
+			return $stale;
+		}
 		$files       = array();
 		$directories = array();
 		if ( is_array( $root ) && ! is_wp_error( $root ) ) {
@@ -440,6 +454,12 @@ final class WP_Store_Sources {
 		}
 
 		$topics   = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
+		// A rate limit may interrupt later metadata requests after the root listing.
+		$source_id = isset( $source['id'] ) ? sanitize_key( $source['id'] ) : '';
+		if ( '' !== $source_id && false !== get_transient( 'wps_github_limit_' . md5( $source_id ) ) && is_array( $stale ) ) {
+			return $stale;
+		}
+
 		$metadata = array(
 			'type'        => $type,
 			'version'     => sanitize_text_field( $version ),
@@ -447,7 +467,8 @@ final class WP_Store_Sources {
 			'tags'        => array_slice( array_map( 'sanitize_text_field', $topics ), 0, 6 ),
 			'description' => isset( $repository['description'] ) ? sanitize_text_field( (string) $repository['description'] ) : '',
 		);
-		set_transient( $cache_key, $metadata, 6 * HOUR_IN_SECONDS );
+		set_transient( $cache_key, $metadata, 6 * 60 * 60 );
+		set_transient( $stale_key, $metadata, 7 * 24 * HOUR_IN_SECONDS );
 		return $metadata;
 	}
 

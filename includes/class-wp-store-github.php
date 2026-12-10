@@ -48,6 +48,21 @@ final class WP_Store_GitHub {
 		if ( 0 !== strpos( $url, 'https://api.github.com/' ) ) {
 			return new WP_Error( 'wp_store_github_url', __( 'Only GitHub API URLs are allowed.', 'wp-store' ) );
 		}
+
+		// Stop sending requests while GitHub has explicitly rate-limited this source.
+		$source_id = isset( $source['id'] ) ? sanitize_key( $source['id'] ) : sanitize_key( $source['owner'] ?? 'default' );
+		$blocked_until = get_transient( 'wps_github_limit_' . md5( $source_id ) );
+		if ( is_numeric( $blocked_until ) && (int) $blocked_until > time() ) {
+			return new WP_Error(
+				'wp_store_github_rate_limit',
+				sprintf(
+					/* translators: %s: time when GitHub API access is expected to resume. */
+					__( 'GitHub temporarily limited API requests for this source. Cached catalog data will be used; retry after %s.', 'wp-store' ),
+					wp_date( get_option( 'time_format' ), (int) $blocked_until )
+				)
+			);
+		}
+
 		$response = wp_safe_remote_get(
 			$url,
 			array(
@@ -66,7 +81,21 @@ final class WP_Store_GitHub {
 			return new WP_Error( 'wp_store_github_not_modified', __( 'GitHub returned an unexpected not-modified response.', 'wp-store' ) );
 		}
 		if ( 403 === $status || 429 === $status ) {
-			return new WP_Error( 'wp_store_github_rate_limit', __( 'GitHub API rate limit exceeded. Try again later.', 'wp-store' ) );
+			$remaining = (string) wp_remote_retrieve_header( $response, 'x-ratelimit-remaining' );
+			$reset     = absint( wp_remote_retrieve_header( $response, 'x-ratelimit-reset' ) );
+			$retry     = absint( wp_remote_retrieve_header( $response, 'retry-after' ) );
+			$until     = $retry > 0 ? time() + $retry : ( $reset > time() ? $reset : time() + HOUR_IN_SECONDS );
+			if ( '0' === $remaining || 429 === $status || $reset > time() || $retry > 0 ) {
+				set_transient( 'wps_github_limit_' . md5( $source_id ), $until, max( 60, $until - time() ) );
+			}
+			return new WP_Error(
+				'wp_store_github_rate_limit',
+				sprintf(
+					/* translators: %s: time when GitHub API access is expected to resume. */
+					__( 'GitHub API rate limit exceeded. Cached data will be used; retry after %s.', 'wp-store' ),
+					wp_date( get_option( 'time_format' ), $until )
+				)
+			);
 		}
 		if ( 401 === $status ) {
 			return new WP_Error( 'wp_store_github_auth', __( 'GitHub rejected the configured token.', 'wp-store' ) );

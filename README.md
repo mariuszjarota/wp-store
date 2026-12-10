@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.4.4 -->
+<!-- WP_STORE_VERSION=1.4.5 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -73,7 +73,7 @@ Keep the secret outside source control and back it up securely. If the key chang
 
 - Plugin and theme views are separated using an explicit `wp-store.json` manifest, WordPress repository topics and theme headers. Ambiguous GitHub repositories default to plugins and are never shown as themes.
 - WordPress.org queries use the native `plugins_api()` and `themes_api()` APIs.
-- GitHub repository lists and normalized release metadata are paginated/cached through the GitHub REST API. Resource icons use repository or release artwork, never the account avatar.
+- GitHub repository lists and normalized release metadata are cached with a seven-day last-known-good fallback. Rate-limit responses trigger a per-source cooldown based on GitHub reset/retry headers, preventing request storms while the catalog continues to render cached entries. Resource icons use repository or release artwork, never the account avatar.
 - Installing a GitHub resource validates the ZIP before passing it to `Plugin_Upgrader` or `Theme_Upgrader`.
 - Installed source, repository, resource type, slug, plugin file or theme stylesheet and installed version are stored in the ownership manifest.
 - Installed resources can be activated, updated and deleted from the WP Store interface.
