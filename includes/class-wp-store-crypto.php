@@ -49,9 +49,11 @@ final class WP_Store_Crypto {
 		$k = self::key();
 		if ( is_wp_error( $k ) ) {
 			return $k;
-		}if ( strpos( (string) $v, 'v1:' ) !== 0 ) {
+		}if ( 0 !== strpos( (string) $v, 'v1:' ) ) {
 			return new WP_Error( 'cipher', 'Unsupported token' );
-		}$b = base64_decode( substr( $v, 3 ), true );
+		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decode the stored AES-GCM ciphertext format.
+		$b = base64_decode( substr( $v, 3 ), true );
 		if ( ! $b || strlen( $b ) < 29 ) {
 			return new WP_Error( 'cipher', 'Invalid token' );
 		}$p = openssl_decrypt( substr( $b, 28 ), 'aes-256-gcm', $k, OPENSSL_RAW_DATA, substr( $b, 0, 12 ), substr( $b, 12, 16 ) );
