@@ -126,7 +126,7 @@ final class WP_Store_Updater {
 		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
 			$transient->response = array();
 		}
-		$store_plugin_file = plugin_basename( WP_STORE_DIR . 'wp-store.php' );
+		$store_plugin_file = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
 		if ( isset( $transient->checked[ $store_plugin_file ] ) ) {
 			unset( $transient->response[ $store_plugin_file ] );
 			$self_offer = self::self_update_offer( $store_plugin_file, $transient->checked[ $store_plugin_file ] );
