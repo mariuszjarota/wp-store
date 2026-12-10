@@ -35,13 +35,6 @@ final class WP_Store_Updater {
 	 * @return array|false
 	 */
 	private static function offer( $mapping ) {
-		if ( empty( $mapping['source_pinned'] ) && ! empty( $mapping['slug'] ) ) {
-			$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
-			if ( $preferred ) {
-				$mapping['source_id']      = $preferred['source_id'];
-				$mapping['repo_full_name'] = $preferred['full'];
-			}
-		}
 		$source = WP_Store_Sources::get( $mapping['source_id'] );
 		if ( ! $source || empty( $mapping['repo_full_name'] ) ) {
 			return false;
@@ -234,7 +227,7 @@ final class WP_Store_Updater {
 			return;
 		}
 		echo '<div class="notice notice-info"><p>';
-		esc_html_e( 'WordPress Core updates are checked and installed by the native WordPress updater. WP-Store controls automatic Core update policy; GitHub sources are used only for mapped plugins and themes.', 'wp-store' );
+		esc_html_e( 'Aktualizacje WordPress Core są sprawdzane i instalowane przez natywny mechanizm WordPress. WP-Store zarządza zasadami automatycznych aktualizacji Core, a źródła GitHub obsługują wyłącznie przypisane wtyczki i motywy.', 'wp-store' );
 		echo '</p></div>';
 	}
 }
