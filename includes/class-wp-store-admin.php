@@ -644,16 +644,21 @@ final class WP_Store_Admin {
 		$source_id = sanitize_key( wp_unslash( $_POST['target'] ?? '' ) );
 		$repo = sanitize_text_field( wp_unslash( $_POST['repo'] ?? '' ) );
 		$installed_file = sanitize_text_field( wp_unslash( $_POST['plugin_file'] ?? $_POST['stylesheet'] ?? '' ) );
-		$slug = 'plugin' === $type ? sanitize_title( dirname( $installed_file ) ) : sanitize_title( $installed_file );
-		if ( '.' === $slug || '' === $slug ) { $slug = sanitize_title( basename( $installed_file, '.php' ) ); }
-		$valid = false;
-		foreach ( WP_Store_Sources::all_repos() as $candidate ) {
-			if ( $candidate['source_id'] === $source_id && $candidate['full'] === $repo && sanitize_title( $candidate['repo'] ) === $slug ) { $valid = true; break; }
-		}
 		$mapping = 'plugin' === $type ? WP_Store_Manifest::by_file( $installed_file ) : null;
 		if ( 'theme' === $type ) {
 			foreach ( WP_Store_Manifest::all() as $candidate_mapping ) {
-				if ( 'theme' === $candidate_mapping['type'] && $candidate_mapping['stylesheet'] === $installed_file ) { $mapping = $candidate_mapping; break; }
+				if ( 'theme' === $candidate_mapping['type'] && $candidate_mapping['stylesheet'] === $installed_file ) {
+					$mapping = $candidate_mapping;
+					break;
+				}
+			}
+		}
+		$slug = is_array( $mapping ) && isset( $mapping['slug'] ) ? $mapping['slug'] : '';
+		$valid = false;
+		foreach ( WP_Store_Sources::all_repos() as $candidate ) {
+			if ( $candidate['source_id'] === $source_id && $candidate['full'] === $repo && sanitize_title( $candidate['repo'] ) === $slug ) {
+				$valid = true;
+				break;
 			}
 		}
 		if ( ! $valid || ! is_array( $mapping ) || ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
