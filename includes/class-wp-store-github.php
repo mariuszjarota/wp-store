@@ -173,7 +173,7 @@ final class WP_Store_GitHub {
 			}
 		}
 		if ( ! is_wp_error( $release ) ) {
-			set_transient( $cache_key, $release, 5 * MINUTE_IN_SECONDS );
+			set_transient( $cache_key, $release, 12 * HOUR_IN_SECONDS );
 		}
 		return $release;
 	}
