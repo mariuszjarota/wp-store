@@ -55,8 +55,11 @@ final class WP_Store_Installer {
 				}
 			}
 		}
-		if ( ! is_array( $mapping ) || $type !== $mapping['type'] ) {
-			return new WP_Error( 'wp_store_update_mapping', __( 'The GitHub update package has no matching ownership manifest.', 'wp-store' ) );
+		if ( ! is_array( $mapping ) ) {
+			return $reply;
+		}
+		if ( $type !== $mapping['type'] ) {
+			return new WP_Error( 'wp_store_update_mapping', __( 'The GitHub update package type does not match the installed resource manifest.', 'wp-store' ) );
 		}
 		$parts = explode( '/', trim( (string) wp_parse_url( $package, PHP_URL_PATH ), '/' ) );
 		if ( count( $parts ) < 5 || 'repos' !== $parts[0] ) {
