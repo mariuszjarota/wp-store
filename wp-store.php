@@ -9,6 +9,8 @@
  * Author URI: https://www.mariuszjarota.pl
  * License: GPL-2.0-or-later
  * Text Domain: wp-store
+ *
+ * @package WP_Store
  */
 defined('ABSPATH')||exit;
 define('WP_STORE_VERSION','1.0.0');define('WP_STORE_DIR',plugin_dir_path(__FILE__));define('WP_STORE_URL',plugin_dir_url(__FILE__));
