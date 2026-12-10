@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -105,10 +105,10 @@ jobs:
           sudo freshclam
 
       - name: Scan distributable
-        run: clamscan --infected --no-summary wp-store-ci.zip
+        run: clamscan --infected --no-summary --max-filesize=120M --max-scansize=150M --max-recursion=20 wp-store-ci.zip
 
       - name: Upload validated package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: wp-store-ci-${{ github.sha }}
           path: wp-store-ci.zip
