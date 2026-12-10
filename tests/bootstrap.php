@@ -104,6 +104,31 @@ function is_wp_error( $value ) {
 	return $value instanceof WP_Error;
 }
 
+/**
+ * Stub the WordPress.org plugin API.
+ *
+ * @param string $action API action.
+ * @param array  $args API arguments.
+ * @return mixed
+ */
+function plugins_api( $action, $args ) {
+	$GLOBALS['wp_store_test_api_args'] = $args;
+	return $GLOBALS['wp_store_test_api_response'];
+}
+
+/**
+ * Stub the WordPress.org theme API.
+ *
+ * @param string $action API action.
+ * @param array  $args API arguments.
+ * @return mixed
+ */
+function themes_api( $action, $args ) {
+	$GLOBALS['wp_store_test_api_args'] = $args;
+	return $GLOBALS['wp_store_test_api_response'];
+}
+
 require __DIR__ . '/class-wp-error.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-sources.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-catalog.php';
