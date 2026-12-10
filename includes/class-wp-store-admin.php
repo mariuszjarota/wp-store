@@ -460,12 +460,7 @@ final class WP_Store_Admin {
 			}
 			$source = $mapping['repo_full_name'] ?? __( 'Nieprzypisano', 'wp-store' );
 			if ( ! is_array( $mapping ) ) {
-				$preferred = WP_Store_Sources::preferred_repo( $slug );
-				if ( $preferred ) {
-					$source = $preferred['full']; }
-			}
-			if ( is_array( $mapping ) && empty( $mapping['source_pinned'] ) ) {
-				$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
+				$preferred = WP_Store_Sources::preferred_repo( $slug, 'theme' );
 				if ( $preferred ) {
 					$source = $preferred['full']; }
 			}
@@ -513,7 +508,7 @@ final class WP_Store_Admin {
 			if ( '.' === $slug || '' === $slug ) {
 				$slug = sanitize_title( basename( $installed_file, '.php' ) );
 			}
-			$preferred = WP_Store_Sources::preferred_repo( $slug );
+			$preferred = WP_Store_Sources::preferred_repo( $slug, $type );
 			if ( ! $preferred ) {
 				return ''; }
 			$mapping = array(
@@ -527,14 +522,7 @@ final class WP_Store_Admin {
 		$options        = '';
 		$current_source = $mapping['source_id'];
 		$current_repo   = $mapping['repo_full_name'];
-		if ( empty( $mapping['source_pinned'] ) ) {
-			$preferred = WP_Store_Sources::preferred_repo( $mapping['slug'] );
-			if ( $preferred ) {
-				$current_source = $preferred['source_id'];
-				$current_repo   = $preferred['full'];
-			}
-		}
-		foreach ( WP_Store_Sources::all_repos() as $repository ) {
+		foreach ( WP_Store_Sources::all_repos( $type ) as $repository ) {
 			if ( sanitize_title( $repository['repo'] ) !== $mapping['slug'] ) {
 				continue; }
 			$selected = selected( $current_source, $repository['source_id'], false );
