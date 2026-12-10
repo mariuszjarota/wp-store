@@ -35,21 +35,25 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function menu() {
-		global $menu;
-
-		// Replace the native Installed Plugins and Add Plugin destinations with WP Store.
-		remove_submenu_page( 'plugins.php', 'plugins.php' );
-		remove_submenu_page( 'plugins.php', 'plugin-install.php' );
-
-		// Make the top-level Plugins item open the catalog directly.
-		foreach ( $menu as $key => $item ) {
-			if ( isset( $item[2] ) && 'plugins.php' === $item[2] ) {
-				$menu[ $key ][2] = admin_url( 'admin.php?page=wp-store' );
-				break;
-			}
-		}
-
-		add_submenu_page( 'plugins.php', __( 'WP Store', 'wp-store' ), __( 'WP Store', 'wp-store' ), 'manage_options', 'wp-store', array( __CLASS__, 'page' ) );
+		// Replace the native Plugins screen with WP Store as the primary destination.
+		remove_menu_page( 'plugins.php' );
+		add_menu_page(
+			__( 'Wtyczki', 'wp-store' ),
+			__( 'Wtyczki', 'wp-store' ),
+			'manage_options',
+			'wp-store',
+			array( __CLASS__, 'page' ),
+			'dashicons-admin-plugins',
+			65
+		);
+		add_submenu_page(
+			'wp-store',
+			__( 'WP Store', 'wp-store' ),
+			__( 'WP Store', 'wp-store' ),
+			'manage_options',
+			'wp-store',
+			array( __CLASS__, 'page' )
+		);
 	}
 
 	/**
