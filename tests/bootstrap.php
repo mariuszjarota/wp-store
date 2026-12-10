@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- These are deliberate WordPress core API test doubles.
 
 define( 'ABSPATH', __DIR__ . '/' );
 
