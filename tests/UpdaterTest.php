@@ -46,6 +46,34 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
+	 * Offer a GitHub Release update for WP Store itself without a manifest mapping.
+	 *
+	 * @return void
+	 */
+	public function test_wp_store_updates_itself_from_its_github_release() {
+		$GLOBALS['wp_store_test_release'] = array(
+			'tag_name' => 'v1.4.2',
+			'html_url' => 'https://github.com/mariuszjarota/wp-store/releases/tag/v1.4.2',
+			'assets'   => array(
+				array(
+					'name'                 => 'wp-store-1.4.2.zip',
+					'browser_download_url' => 'https://github.com/mariuszjarota/wp-store/releases/download/v1.4.2/wp-store-1.4.2.zip',
+				),
+			),
+		);
+		$transient = (object) array(
+			'checked'  => array( 'wp-store/wp-store.php' => '1.4.0' ),
+			'response' => array(),
+		);
+
+		$result = WP_Store_Updater::plugins( $transient );
+
+		$this->assertArrayHasKey( 'wp-store/wp-store.php', $result->response );
+		$this->assertSame( '1.4.2', $result->response['wp-store/wp-store.php']->new_version );
+		$this->assertSame( 'https://github.com/mariuszjarota/wp-store/releases/download/v1.4.2/wp-store-1.4.2.zip', $result->response['wp-store/wp-store.php']->package );
+	}
+
+	/**
 	 * Add a mapped GitHub plugin to a transient that WordPress already cached.
 	 *
 	 * @return void
