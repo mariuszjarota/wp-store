@@ -10,6 +10,18 @@
  */
 class WP_Store_GitHub {
 	/**
+	 * Return a configured API response for source registry tests.
+	 *
+	 * @param string $url API URL.
+	 * @param array  $source Source.
+	 * @return array|WP_Error
+	 */
+	public static function get( $url, $source ) {
+		unset( $url, $source );
+		return $GLOBALS['wp_store_test_github_response'];
+	}
+
+	/**
 	 * Return the configured test release.
 	 *
 	 * @param array  $source Source.
