@@ -1,10 +1,10 @@
-=== WP-Store ===
+=== WP Store ===
 Contributors: mariuszjarota
 Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Install and update WordPress plugins and themes from WordPress.org and GitHub, i
 
 == Description ==
 
-WP-Store provides a WordPress administration catalog for WordPress.org and GitHub-hosted plugins and themes. Install GitHub release packages, track their source and receive updates from GitHub Releases.
+WP Store provides a WordPress administration catalog for WordPress.org and GitHub-hosted plugins and themes. Install GitHub release packages, track their source and receive updates from GitHub Releases.
 
 Features:
 * Browse WordPress.org plugins and themes.
@@ -23,23 +23,23 @@ Features:
 * Encrypt saved GitHub tokens with AES-256-GCM.
 * Keep WordPress Core updates on the official WordPress channel.
 
-WP-Store is distributed through GitHub Releases. Its GitHub release updater is an intentional core feature; it is not intended for submission to the WordPress.org plugin directory.
+WP Store is distributed through GitHub Releases. Its GitHub release updater is an intentional core feature; it is not intended for submission to the WordPress.org plugin directory.
 
 == Installation ==
 
 1. Download the latest ZIP from https://github.com/mariuszjarota/wp-store/releases.
 2. In WordPress, go to Plugins > Add New > Upload Plugin.
 3. Upload the ZIP, install and activate it.
-4. Open WP-Store > Sources and configure GitHub owners.
+4. Open WP Store > Sources and configure GitHub owners.
 5. For private repositories, attach a fine-grained GitHub token with Metadata read and Contents read-only permissions to the owner source.
 
 == Frequently Asked Questions ==
 
-= Does WP-Store require a GitHub token? =
+= Does WP Store require a GitHub token? =
 
 No token is needed for public repositories. Private repositories require a fine-grained token with read-only repository access.
 
-= Does WP-Store replace WordPress Core updates? =
+= Does WP Store replace WordPress Core updates? =
 
 No. WordPress Core updates continue to use the official WordPress update channel.
 
@@ -49,8 +49,13 @@ Releases and clean installable ZIP packages are published at https://github.com/
 
 == Changelog ==
 
+= 1.4.1 =
+* Remove the standalone WP Store admin menu and integrate the catalog into Plugins > Add Plugin.
+* Preserve the native Installed Plugins screen and third-party plugin submenus; make the Plugins parent navigate normally.
+* Use the product name WP Store consistently, distinct from the wp-store repository slug.
+
 = 1.4.0 =
-* Redesign the WP-Store catalog with responsive app cards, polished navigation and accessible toggle switches.
+* Redesign the WP Store catalog with responsive app cards, polished navigation and accessible toggle switches.
 * Restore the native WordPress Plugins menu and plugin-provided submenus.
 * Add asynchronous GitHub installation feedback and an explicit refresh for plugin and theme updates.
 * Improve GitHub release cache freshness and update transient handling.
@@ -62,9 +67,9 @@ Releases and clean installable ZIP packages are published at https://github.com/
 * Clarify that GitHub release updating is an intentional feature for GitHub distribution.
 
 = 1.1.1 =
-* Show the local WP-Store logo on the repository's catalog card.
+* Show the local WP Store logo on the repository's catalog card.
 
 = 1.1.0 =
 * Add release-first SemVer automation, agent instructions and watchdog checks.
-* Add local WP-Store admin branding and the AI plugin builder guide.
+* Add local WP Store admin branding and the AI plugin builder guide.
 * Add official WordPress Plugin Check to CI and release validation.
