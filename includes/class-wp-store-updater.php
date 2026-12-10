@@ -128,24 +128,17 @@ final class WP_Store_Updater {
 		}
 		$slugs        = array_unique( $slugs );
 		$repositories = array();
-		foreach ( WP_Store_Sources::ordered() as $source_id => $source ) {
-			if ( empty( $source['enabled'] ) ) {
+		// Use the normalized local catalog. Update checks must not enumerate GitHub
+		// owners or download repository metadata just to match installed plugins.
+		foreach ( WP_Store_Sources::all_repos( 'plugin' ) as $item ) {
+			if ( ! in_array( sanitize_title( $item['repo'] ), $slugs, true ) ) {
 				continue;
 			}
-			$items = WP_Store_Sources::repos( $source_id );
-			if ( is_wp_error( $items ) ) {
-				continue;
-			}
-			foreach ( $items as $item ) {
-				if ( empty( $item['name'] ) || ! in_array( sanitize_title( $item['name'] ), $slugs, true ) ) {
-					continue;
-				}
-				$repositories[] = array(
-					'source_id' => $source_id,
-					'full'      => $source['owner'] . '/' . $item['name'],
-					'repo'      => $item['name'],
-				);
-			}
+			$repositories[] = array(
+				'source_id' => $item['source_id'],
+				'full'      => $item['full'],
+				'repo'      => $item['repo'],
+			);
 		}
 		return $repositories;
 	}
