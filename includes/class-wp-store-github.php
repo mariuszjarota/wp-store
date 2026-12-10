@@ -4,6 +4,7 @@
  *
  * @package WP_Store
  */
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -74,7 +75,14 @@ final class WP_Store_GitHub {
 			return new WP_Error( 'wp_store_github_not_found', __( 'GitHub repository or release was not found or is not accessible.', 'wp-store' ) );
 		}
 		if ( 200 !== $status ) {
-			return new WP_Error( 'wp_store_github_http', sprintf( __( 'GitHub returned HTTP status %d.', 'wp-store' ), $status ) );
+			return new WP_Error(
+				'wp_store_github_http',
+				sprintf(
+					/* translators: %d: HTTP response status code. */
+					__( 'GitHub returned HTTP status %d.', 'wp-store' ),
+					$status
+				)
+			);
 		}
 		$decoded = json_decode( wp_remote_retrieve_body( $response ), true );
 		return is_array( $decoded ) ? $decoded : new WP_Error( 'wp_store_github_json', __( 'GitHub returned invalid JSON.', 'wp-store' ) );
@@ -173,7 +181,14 @@ final class WP_Store_GitHub {
 		$status = wp_remote_retrieve_response_code( $response );
 		if ( $status < 200 || $status >= 300 || ! is_file( $file ) || 0 === filesize( $file ) ) {
 			wp_delete_file( $file );
-			return new WP_Error( 'wp_store_download_failed', sprintf( __( 'GitHub package download failed (HTTP %d).', 'wp-store' ), $status ) );
+			return new WP_Error(
+				'wp_store_download_failed',
+				sprintf(
+					/* translators: %d: HTTP response status code. */
+					__( 'GitHub package download failed (HTTP %d).', 'wp-store' ),
+					$status
+				)
+			);
 		}
 		return $file;
 	}
