@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Tests source and repository deduplication.
  */
-final class WPStoreSourcesTest extends TestCase {
+final class WP_Store_Sources_Test extends TestCase {
 	/**
 	 * Reset option state before each test.
 	 *
