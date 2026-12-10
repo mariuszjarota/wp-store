@@ -111,6 +111,38 @@ final class WP_Store_GitHub {
 			return $release;
 		}
 		$release = self::get( $url, $source );
+		if ( is_wp_error( $release ) && 'wp_store_github_not_found' === $release->get_error_code() ) {
+			// Many plugin repositories publish version tags without creating GitHub Releases.
+			// The catalog already recognizes tags; update delivery must support them too.
+			$tags = self::get(
+				sprintf(
+					'https://api.github.com/repos/%s/%s/tags?per_page=100',
+					rawurlencode( $parts[0] ),
+					rawurlencode( $parts[1] )
+				),
+				$source
+			);
+			if ( ! is_wp_error( $tags ) && is_array( $tags ) ) {
+				$latest = '';
+				foreach ( $tags as $tag ) {
+					$name    = isset( $tag['name'] ) ? (string) $tag['name'] : '';
+					$version = ltrim( $name, 'vV' );
+					if ( ! preg_match( '/^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$/', $version ) ) {
+						continue;
+					}
+					if ( '' === $latest || version_compare( $version, ltrim( $latest, 'vV' ), '>' ) ) {
+						$latest = $name;
+					}
+				}
+				if ( '' !== $latest ) {
+					$release = array(
+						'tag_name' => $latest,
+						'html_url' => 'https://github.com/' . rawurlencode( $parts[0] ) . '/' . rawurlencode( $parts[1] ) . '/releases/tag/' . rawurlencode( $latest ),
+						'assets'   => array(),
+					);
+				}
+			}
+		}
 		if ( ! is_wp_error( $release ) ) {
 			set_transient( $cache_key, $release, 5 * MINUTE_IN_SECONDS );
 		}
@@ -130,9 +162,11 @@ final class WP_Store_GitHub {
 		if ( 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) ) {
 			return new WP_Error( 'wp_store_github_repo', __( 'Invalid GitHub repository.', 'wp-store' ) );
 		}
-		$release = self::release( $source, $full_name );
-		if ( ! is_wp_error( $release ) && ! empty( $release['tag_name'] ) ) {
-			$tag = $release['tag_name'];
+		if ( '' === $tag ) {
+			$release = self::release( $source, $full_name );
+			if ( ! is_wp_error( $release ) && ! empty( $release['tag_name'] ) ) {
+				$tag = $release['tag_name'];
+			}
 		}
 		$tag = '' !== $tag ? $tag : 'HEAD';
 		return sprintf(
