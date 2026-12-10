@@ -1,0 +1,146 @@
+name: Release watchdog
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: release-watchdog
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    timeout-minutes: 25
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run code quality gates
+        id: quality
+        continue-on-error: true
+        run: |
+          set -e
+          find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+          composer lint
+          composer phpstan
+          composer test
+
+      - name: Official WordPress Plugin Check
+        id: plugin_check
+        continue-on-error: true
+        uses: ./.github/actions/plugin-check
+
+      - name: Check license and version consistency
+        id: metadata
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'GNU GENERAL PUBLIC LICENSE' LICENSE
+          grep -q 'Version 2, June 1991' LICENSE
+          grep -q 'License: GPL-2.0-or-later' wp-store.php
+          grep -q '"license": "GPL-2.0-or-later"' composer.json
+          VERSION="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -n 1)"
+          CONSTANT="$(sed -n "s/.*define( 'WP_STORE_VERSION', '\([^']*\)' ).*/\1/p" wp-store.php | head -n 1)"
+          README_VERSION="$(sed -n 's/^<!-- WP_STORE_VERSION=\([^ ]*\) -->$/\1/p' README.md | head -n 1)"
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "$VERSION" = "$CONSTANT"
+          test "$VERSION" = "$README_VERSION"
+
+      - name: Detect unpublished version or broken latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^ *\\* Version: *//p' wp-store.php | head -n 1)"
+          RELEASE_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" 2>/dev/null || true)"
+          LATEST="$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')"
+          AHEAD=0
+          if [ -n "$LATEST" ]; then
+            RELEASE_SHA="$(git rev-list -n 1 "$LATEST" 2>/dev/null || true)"
+            if [ -n "$RELEASE_SHA" ]; then
+              AHEAD="$(git rev-list --count "$RELEASE_SHA"..HEAD)"
+            fi
+          fi
+          ASSET="$(printf '%s' "$RELEASE_JSON" | jq -r '.assets[]?.name' | grep -Fx "wp-store-$VERSION.zip" || true)"
+          if [ "$LATEST" != "v$VERSION" ] || [ -z "$ASSET" ] || [ "$AHEAD" -gt 0 ]; then
+            echo "issue=true" >> "$GITHUB_OUTPUT"
+            echo "detail=main version=$VERSION; latest release=${LATEST:-missing}; commits since release=$AHEAD; expected asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
+          else
+            echo "issue=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update one health issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TITLE="Release watchdog: repository health"
+          BODY="## Repository health audit
+
+          - Commit: ${GITHUB_SHA}
+          - Code quality gates: ${{ steps.quality.outcome }}
+          - Official WordPress Plugin Check: ${{ steps.plugin_check.outcome }}
+          - GPL/version metadata: ${{ steps.metadata.outcome }}
+          - Release consistency: ${{ steps.release.outputs.detail || 'No missing release detected.' }}
+
+          Review failed workflow steps and resolve the findings. This issue is maintained automatically."
+          ISSUE="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')"
+          FAILED=false
+          [ "${{ steps.quality.outcome }}" = "success" ] || FAILED=true
+          [ "${{ steps.plugin_check.outcome }}" = "success" ] || FAILED=true
+          [ "${{ steps.metadata.outcome }}" = "success" ] || FAILED=true
+          [ "${{ steps.release.outputs.issue }}" != "true" ] || FAILED=true
+          if [ "$FAILED" = true ]; then
+            if [ -n "$ISSUE" ]; then
+              gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+            fi
+          elif [ -n "$ISSUE" ]; then
+            gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason completed
+          fi
+
+      - name: Clean runner workspace
+        if: always()
+        run: rm -rf vendor "${RUNNER_TEMP:?}/_"* 2>/dev/null || true

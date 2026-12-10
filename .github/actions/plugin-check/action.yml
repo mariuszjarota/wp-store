@@ -1,0 +1,35 @@
+name: Official WordPress Plugin Check
+description: Install WordPress and run the official Plugin Check plugin against WP-Store.
+runs:
+  using: composite
+  steps:
+    - name: Prepare database client and user
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update
+        sudo apt-get install --yes default-mysql-client
+        mysql --host=127.0.0.1 --user=root --password=root -e "CREATE USER IF NOT EXISTS 'wp'@'%' IDENTIFIED BY 'wp'; GRANT ALL PRIVILEGES ON wordpress.* TO 'wp'@'%'; FLUSH PRIVILEGES;"
+
+    - name: Install WP-CLI and WordPress
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -fsSLo /tmp/wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+        chmod +x /tmp/wp-cli.phar
+        sudo mv /tmp/wp-cli.phar /usr/local/bin/wp
+        mkdir -p "$RUNNER_TEMP/wp-plugin-check"
+        cd "$RUNNER_TEMP/wp-plugin-check"
+        wp core download --allow-root
+        wp config create --dbname=wordpress --dbuser=wp --dbpass=wp --dbhost=127.0.0.1 --allow-root
+        wp core install --url=http://localhost --title="Plugin Check" --admin_user=admin --admin_password=admin --admin_email=ci@example.test --skip-email --allow-root
+        wp plugin install plugin-check --activate --allow-root
+        mkdir -p wp-content/plugins/wp-store
+        rsync -a "$GITHUB_WORKSPACE/" wp-content/plugins/wp-store/ --exclude=.git --exclude=vendor --exclude=tests --exclude=dist
+
+    - name: Run official Plugin Check
+      shell: bash
+      run: |
+        cd "$RUNNER_TEMP/wp-plugin-check"
+        wp plugin activate wp-store --allow-root
+        wp plugin check wp-store --format=table --allow-root

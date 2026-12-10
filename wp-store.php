@@ -2,19 +2,20 @@
 /**
  * Plugin Name: WP-Store
  * Description: GitHub and WordPress.org catalog, secure installer and source-aware updates.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Mariusz Jarota
  * Author URI: https://www.mariuszjarota.pl
  * License: GPL-2.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: wp-store
  *
  * @package WP_Store
  */
 
 defined( 'ABSPATH' ) || exit;
-define( 'WP_STORE_VERSION', '1.0.0' );
+define( 'WP_STORE_VERSION', '1.1.0' );
 define( 'WP_STORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WP_STORE_URL', plugin_dir_url( __FILE__ ) );
 foreach ( array( 'crypto', 'sources', 'manifest', 'github', 'zip', 'installer', 'updater', 'catalog', 'admin' ) as $n ) {
@@ -30,7 +31,8 @@ add_action(
 		WP_Store_Catalog::init();
 		if ( is_admin() ) {
 			WP_Store_Admin::init();
-		}},
+		}
+	},
 	20
 );
 register_activation_hook(
@@ -51,7 +53,8 @@ register_activation_hook(
 				),
 				false
 			);
-		}if ( false === get_option( 'wp_store_settings', false ) ) {
+		}
+		if ( false === get_option( 'wp_store_settings', false ) ) {
 			update_option(
 				'wp_store_settings',
 				array(
@@ -60,5 +63,6 @@ register_activation_hook(
 				),
 				false
 			);
-		}}
+		}
+	}
 );

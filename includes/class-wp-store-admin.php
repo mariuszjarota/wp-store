@@ -85,7 +85,8 @@ final class WP_Store_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 
-		echo '<div class="wrap wp-store"><h1>WP-Store</h1><nav class="nav-tab-wrapper">';
+		$logo_url = WP_STORE_URL . 'assets/logo.svg';
+		echo '<div class="wrap wp-store"><div class="wp-store-brand"><img src="' . esc_url( $logo_url ) . '" alt="' . esc_attr__( 'WP-Store', 'wp-store' ) . '" /><div><h1>WP-Store</h1><p>' . esc_html__( 'Katalog wtyczek i motywów WordPress', 'wp-store' ) . '</p></div></div><nav class="nav-tab-wrapper">';
 
 		$tabs = array(
 			'plugins'   => __( 'Wtyczki', 'wp-store' ),

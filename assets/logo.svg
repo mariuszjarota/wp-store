@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title desc">
+<title id="title">WP-Store</title><desc id="desc">Purple shopping bag with a layered package symbol and WP-Store wordmark on a dark background.</desc>
+<defs><linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b34cff"/><stop offset=".55" stop-color="#7025ed"/><stop offset="1" stop-color="#3510b8"/></linearGradient><linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e6ddff"/></linearGradient></defs>
+<rect width="640" height="640" rx="118" fill="#080414"/>
+<path d="M0 0h278L0 246zM640 424v96c0 66-54 120-120 120H384z" fill="#4d16df" opacity=".92"/>
+<path d="M0 0h278L0 246z" fill="url(#violet)" opacity=".85"/>
+<path d="M183 194q5-22 28-22h220q23 0 28 22l39 211q5 30-26 30H167q-31 0-26-30z" fill="url(#paper)"/>
+<path d="M238 196v-42a82 82 0 0 1 164 0v42" fill="none" stroke="url(#violet)" stroke-width="29" stroke-linecap="round"/>
+<path d="m225 280 95-46 95 46-95 48z" fill="url(#violet)"/>
+<path d="m220 317 100 50 100-50-100-50z" fill="#2c087e"/>
+<path d="m220 355 100 50 100-50-100-50z" fill="#13072f"/>
+<path d="M92 500h176" stroke="#fff" stroke-width="2" opacity=".15"/>
+<text x="320" y="540" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="66" font-weight="800" letter-spacing="-3" fill="#fff">WP-<tspan fill="#8c36ff">Store</tspan></text>
+</svg>
