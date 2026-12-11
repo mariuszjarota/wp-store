@@ -182,4 +182,165 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertNotSame( $plugin['key'], $theme['key'] );
 		$this->assertCount( 2, WP_Store_Sources::get( $source['id'] )['repos'] );
 	}
+
+	/**
+	 * Accept an owner, owner/repository, a GitHub URL or an SSH remote.
+	 *
+	 * @return void
+	 */
+	public function test_parse_target_accepts_owner_repository_and_urls() {
+		$this->assertSame(
+			array(
+				'owner' => 'ExampleOrg',
+				'repo'  => '',
+			),
+			WP_Store_Sources::parse_target( ' ExampleOrg ' )
+		);
+		$expected = array(
+			'owner' => 'ExampleOrg',
+			'repo'  => 'my-plugin',
+		);
+		$this->assertSame( $expected, WP_Store_Sources::parse_target( 'ExampleOrg/my-plugin' ) );
+		$this->assertSame( $expected, WP_Store_Sources::parse_target( 'https://github.com/ExampleOrg/my-plugin.git' ) );
+		$this->assertSame( $expected, WP_Store_Sources::parse_target( 'https://github.com/ExampleOrg/my-plugin/releases/tag/v1.0.0' ) );
+		$this->assertSame( $expected, WP_Store_Sources::parse_target( 'git@github.com:ExampleOrg/my-plugin.git' ) );
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::parse_target( 'bad owner!' ) );
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::parse_target( 'ExampleOrg/..' ) );
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::parse_target( '' ) );
+	}
+
+	/**
+	 * A single repository creates a selected-repositories source; an owner keeps everything.
+	 *
+	 * @return void
+	 */
+	public function test_add_target_limits_a_new_source_to_the_selected_repository() {
+		$single = WP_Store_Sources::add_target( 'ExampleOrg/one' );
+		$this->assertTrue( $single['created'] );
+		$this->assertSame( 'selected', $single['source']['scope'] );
+		$this->assertSame( array( 'one' ), $single['source']['include'] );
+
+		$again = WP_Store_Sources::add_target( 'exampleorg/two' );
+		$this->assertFalse( $again['created'] );
+		$this->assertSame( array( 'one', 'two' ), $again['source']['include'] );
+		$this->assertCount( 1, WP_Store_Sources::all() );
+
+		$whole = WP_Store_Sources::add_target( 'OtherOrg' );
+		$this->assertSame( 'all', $whole['source']['scope'] );
+		$this->assertSame( array(), $whole['source']['include'] );
+	}
+
+	/**
+	 * Repositories can be removed from a selection and the scope switched.
+	 *
+	 * @return void
+	 */
+	public function test_selected_repositories_and_scope_can_be_changed() {
+		$source = WP_Store_Sources::add_target( 'ExampleOrg/one' )['source'];
+		WP_Store_Sources::include_repo( $source['id'], 'two' );
+		WP_Store_Sources::exclude_repo( $source['id'], 'ONE' );
+		$this->assertSame( array( 'two' ), WP_Store_Sources::get( $source['id'] )['include'] );
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::include_repo( $source['id'], '../x' ) );
+		WP_Store_Sources::set_scope( $source['id'], 'all' );
+		$this->assertSame( 'all', WP_Store_Sources::get( $source['id'] )['scope'] );
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::set_scope( $source['id'], 'nope' ) );
+	}
+
+	/**
+	 * Drag-and-drop ordering becomes numeric priorities 10, 20, 30.
+	 *
+	 * @return void
+	 */
+	public function test_reorder_assigns_sequential_priorities() {
+		$first  = WP_Store_Sources::add( 'mariuszjarota' );
+		$second = WP_Store_Sources::add( 'ExampleOrg' );
+		$third  = WP_Store_Sources::add( 'ThirdOrg' );
+		WP_Store_Sources::reorder( array( $third['id'], $first['id'], 'unknown', $second['id'] ) );
+		$this->assertSame( 10, WP_Store_Sources::priority( $third['id'] ) );
+		$this->assertSame( 20, WP_Store_Sources::priority( $first['id'] ) );
+		$this->assertSame( 30, WP_Store_Sources::priority( $second['id'] ) );
+		$this->assertSame( array( $third['id'], $first['id'], $second['id'] ), array_keys( WP_Store_Sources::ordered() ) );
+	}
+
+	/**
+	 * A source can be disabled, and removed only when no installed add-on depends on it.
+	 *
+	 * @return void
+	 */
+	public function test_source_can_be_disabled_and_removed_only_when_unused() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Sources::set_enabled( $source['id'], false );
+		$this->assertFalse( WP_Store_Sources::get( $source['id'] )['enabled'] );
+
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$blocked = WP_Store_Sources::remove( $source['id'] );
+		$this->assertInstanceOf( 'WP_Error', $blocked );
+		$this->assertSame( 'wp_store_source_in_use', $blocked->get_error_code() );
+
+		WP_Store_Manifest::remove( 'plugin', 'sample' );
+		$this->assertTrue( WP_Store_Sources::remove( $source['id'] ) );
+		$this->assertNull( WP_Store_Sources::get( $source['id'] ) );
+	}
+
+	/**
+	 * Tokens are stored encrypted with only a four-character hint, and can be removed.
+	 *
+	 * @return void
+	 */
+	public function test_token_is_encrypted_hinted_and_removable() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$token  = 'github_pat_ABCDEF1234567890wxyz';
+		$this->assertTrue( WP_Store_Sources::set_token( $source['id'], $token ) );
+
+		$stored = WP_Store_Sources::get( $source['id'] );
+		$this->assertSame( 'wxyz', $stored['token_hint'] );
+		$this->assertSame( 'private', $stored['access'] );
+		$this->assertStringStartsWith( 'v1:', $stored['token'] );
+		$this->assertSame( $token, WP_Store_Sources::token( $stored ) );
+
+		$this->assertTrue( WP_Store_Sources::clear_token( $source['id'] ) );
+		$cleared = WP_Store_Sources::get( $source['id'] );
+		$this->assertSame( '', $cleared['token'] );
+		$this->assertSame( 'public', $cleared['access'] );
+		$this->assertArrayNotHasKey( 'token_hint', $cleared );
+	}
+
+	/**
+	 * Repository lists keep only the fields the catalog needs and skip archived repositories.
+	 *
+	 * @return void
+	 */
+	public function test_repository_list_is_slimmed_and_archived_repositories_are_skipped() {
+		$source                                   = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_github_response'] = array(
+			array(
+				'name'        => 'kept',
+				'html_url'    => 'https://github.com/ExampleOrg/kept',
+				'description' => 'Kept',
+				'owner'       => array( 'login' => 'ExampleOrg' ),
+				'topics'      => array( 'wordpress-plugin' ),
+				'pushed_at'   => '2026-01-01T00:00:00Z',
+			),
+			array(
+				'name'     => 'old',
+				'html_url' => 'https://github.com/ExampleOrg/old',
+				'archived' => true,
+			),
+		);
+
+		$repos = WP_Store_Sources::repos( $source['id'], true );
+
+		$this->assertCount( 1, $repos );
+		$this->assertSame( 'kept', $repos[0]['name'] );
+		$this->assertArrayNotHasKey( 'owner', $repos[0] );
+		$this->assertSame( array( 'wordpress-plugin' ), $repos[0]['topics'] );
+	}
 }

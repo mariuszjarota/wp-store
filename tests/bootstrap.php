@@ -10,6 +10,10 @@
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 define( 'WP_STORE_DIR', dirname( __DIR__ ) . '/' );
+define( 'WP_STORE_VERSION', '0.0.0-test' );
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS', 3600 );
+define( 'DAY_IN_SECONDS', 86400 );
 
 $GLOBALS['wp_store_test_options']         = array();
 $GLOBALS['wp_store_test_transients']      = array();
@@ -106,6 +110,83 @@ function get_option( $key, $default_value = false ) {
 function update_option( $key, $value ) {
 	$GLOBALS['wp_store_test_options'][ $key ] = $value;
 	return true;
+}
+
+/**
+ * Delete a test transient.
+ *
+ * @param string $key Transient key.
+ * @return bool
+ */
+function delete_transient( $key ) {
+	unset( $GLOBALS['wp_store_test_transients'][ $key ] );
+	return true;
+}
+
+/**
+ * Pass a value through unchanged.
+ *
+ * @param string $hook  Hook name.
+ * @param mixed  $value Value.
+ * @return mixed
+ */
+function apply_filters( $hook, $value ) {
+	unset( $hook );
+	return $value;
+}
+
+/**
+ * Parse a URL component.
+ *
+ * @param string $url       URL.
+ * @param int    $component Component.
+ * @return mixed
+ */
+function wp_parse_url( $url, $component = -1 ) {
+	return parse_url( $url, $component ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Test double of wp_parse_url().
+}
+
+/**
+ * Plural-aware translation test double.
+ *
+ * @param string $single Singular.
+ * @param string $plural Plural.
+ * @param int    $number Count.
+ * @param string $domain Text domain.
+ * @return string
+ */
+function _n( $single, $plural, $number, $domain = 'default' ) {
+	unset( $domain );
+	return 1 === $number ? $single : $plural;
+}
+
+/**
+ * Cron test doubles.
+ *
+ * @return mixed
+ */
+function wp_next_scheduled() {
+	return isset( $GLOBALS['wp_store_test_cron'] ) ? $GLOBALS['wp_store_test_cron'] : false;
+}
+
+/**
+ * Schedule an event in tests.
+ *
+ * @return bool
+ */
+function wp_schedule_event() {
+	$GLOBALS['wp_store_test_cron'] = time() + 60;
+	return true;
+}
+
+/**
+ * Clear scheduled events in tests.
+ *
+ * @return int
+ */
+function wp_clear_scheduled_hook() {
+	$GLOBALS['wp_store_test_cron'] = false;
+	return 1;
 }
 
 /**
@@ -244,6 +325,7 @@ require dirname( __DIR__ ) . '/includes/class-wp-store-crypto.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-sources.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-manifest.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-release-parser.php';
 
 require __DIR__ . '/class-wp-store-github.php';
 

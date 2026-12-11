@@ -22,37 +22,188 @@ final class WP_Store_Updater {
 		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'guard_plugins' ), 99 );
 		add_filter( 'site_transient_update_themes', array( __CLASS__, 'guard_themes' ), 99 );
 		// Cached update transients may be returned without running pre_set_site_transient_*.
-		// Inject GitHub offers on read as well, after source-ownership guards have run.
-		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'plugins' ), 100 );
-		add_filter( 'site_transient_update_themes', array( __CLASS__, 'themes' ), 100 );
+		// Inject GitHub offers on read as well, but only from local caches: a page view must
+		// never wait for GitHub. The background watcher keeps those caches fresh.
+		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'cached_plugins' ), 100 );
+		add_filter( 'site_transient_update_themes', array( __CLASS__, 'cached_themes' ), 100 );
 		add_filter( 'auto_update_core', array( __CLASS__, 'core_auto_update' ), 99, 2 );
 		add_filter( 'allow_minor_auto_core_updates', array( __CLASS__, 'allow_minor_core' ), 99 );
 		add_filter( 'allow_major_auto_core_updates', array( __CLASS__, 'allow_major_core' ), 99 );
 		add_filter( 'allow_dev_auto_core_updates', array( __CLASS__, 'allow_dev_core' ), 99 );
 		add_action( 'admin_notices', array( __CLASS__, 'update_notice' ) );
+		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- The interval is an administrator setting (minimum 10 minutes).
+		add_action( 'wp_store_check_releases', array( __CLASS__, 'watch' ) );
+		self::schedule();
+	}
+
+	/**
+	 * Background check interval chosen in the settings, in seconds.
+	 *
+	 * @return int
+	 */
+	public static function interval() {
+		$settings = get_option( 'wp_store_settings', array() );
+		$minutes  = is_array( $settings ) && isset( $settings['check_interval'] ) ? absint( $settings['check_interval'] ) : 15;
+		return in_array( $minutes, array( 10, 15, 30, 60 ), true ) ? $minutes * MINUTE_IN_SECONDS : 15 * MINUTE_IN_SECONDS;
+	}
+
+	/**
+	 * Whether background release checks are enabled.
+	 *
+	 * @return bool
+	 */
+	public static function background_enabled() {
+		$settings = get_option( 'wp_store_settings', array() );
+		return ! is_array( $settings ) || ! array_key_exists( 'background_checks', $settings ) || ! empty( $settings['background_checks'] );
+	}
+
+	/**
+	 * Register the watcher interval.
+	 *
+	 * @param array $schedules Existing schedules.
+	 * @return array
+	 */
+	public static function cron_schedules( $schedules ) {
+		$schedules['wp_store_watch'] = array(
+			'interval' => self::interval(),
+			'display'  => __( 'WP Store release watcher', 'wp-store' ),
+		);
+		return $schedules;
+	}
+
+	/**
+	 * Keep the watcher event in line with the settings.
+	 *
+	 * @return void
+	 */
+	public static function schedule() {
+		$next = wp_next_scheduled( 'wp_store_check_releases' );
+		if ( self::background_enabled() && ! $next ) {
+			wp_schedule_event( time() + 120, 'wp_store_watch', 'wp_store_check_releases' );
+		} elseif ( ! self::background_enabled() && $next ) {
+			wp_clear_scheduled_hook( 'wp_store_check_releases' );
+		}
+	}
+
+	/**
+	 * Resources whose updates come from GitHub, including WP Store itself.
+	 *
+	 * @return array
+	 */
+	private static function watched() {
+		$mappings = array(
+			array(
+				'source_id'      => '__self',
+				'repo_full_name' => 'mariuszjarota/wp-store',
+				'type'           => 'plugin',
+				'slug'           => 'wp-store',
+				'plugin_file'    => plugin_basename( dirname( __DIR__ ) . '/wp-store.php' ),
+			),
+		);
+		foreach ( WP_Store_Manifest::all() as $mapping ) {
+			if ( ! empty( $mapping['source_id'] ) && 'wordpress.org' !== $mapping['source_id'] && ! empty( $mapping['repo_full_name'] ) ) {
+				$mappings[] = $mapping;
+			}
+		}
+		return $mappings;
+	}
+
+	/**
+	 * Revalidate every GitHub-delivered resource.
+	 *
+	 * Public repositories are checked through github.com and the others with
+	 * conditional requests, so a pass normally costs no REST API quota at all.
+	 *
+	 * @param bool  $force   Ignore cache lifetimes.
+	 * @param float $budget  Seconds available; 0 for no limit.
+	 * @return array checked, available, limited.
+	 */
+	public static function refresh_all( $force = false, $budget = 25.0 ) {
+		$deadline = $budget > 0 ? microtime( true ) + $budget : 0.0;
+		$result   = array(
+			'checked'   => 0,
+			'available' => 0,
+			'limited'   => false,
+		);
+		$targets  = self::watched();
+		$count    = count( $targets );
+		$cursor   = $count > 0 ? absint( get_option( 'wp_store_watch_cursor', 0 ) ) % $count : 0;
+		for ( $i = 0; $i < $count; $i++ ) {
+			if ( $deadline > 0 && microtime( true ) > $deadline ) {
+				update_option( 'wp_store_watch_cursor', ( $cursor + $i ) % $count, false );
+				return $result;
+			}
+			$mapping = $targets[ ( $cursor + $i ) % $count ];
+			$source  = self::source_for( $mapping );
+			if ( $source && WP_Store_GitHub::limited_until( $source ) > 0 ) {
+				$result['limited'] = true;
+				continue;
+			}
+			$offer = self::offer( $mapping, true, $force );
+			++$result['checked'];
+			if ( $offer && ! empty( $mapping['version'] ) && version_compare( $offer['version'], $mapping['version'], '>' ) ) {
+				++$result['available'];
+			}
+		}
+		update_option( 'wp_store_watch_cursor', 0, false );
+		update_option( 'wp_store_last_check', time(), false );
+		return $result;
+	}
+
+	/**
+	 * Cron callback.
+	 *
+	 * @return void
+	 */
+	public static function watch() {
+		if ( self::background_enabled() ) {
+			self::refresh_all( false );
+		}
+	}
+
+	/**
+	 * Resolve the source of a mapping; WP Store itself always uses its public repository.
+	 *
+	 * @param array $mapping Resource mapping.
+	 * @return array|null
+	 */
+	private static function source_for( $mapping ) {
+		if ( '__self' === $mapping['source_id'] ) {
+			return array(
+				'id'    => '__self',
+				'owner' => 'mariuszjarota',
+				'token' => '',
+			);
+		}
+		return WP_Store_Sources::get( $mapping['source_id'] );
 	}
 
 	/**
 	 * Retrieve a valid GitHub release and package URL.
 	 *
-	 * @param array $mapping Resource mapping.
+	 * @param array $mapping       Resource mapping.
+	 * @param bool  $allow_network Whether GitHub may be contacted; false serves caches only.
+	 * @param bool  $force         Revalidate even when the cached offer is fresh.
 	 * @return array|false
 	 */
-	private static function offer( $mapping ) {
+	private static function offer( $mapping, $allow_network = true, $force = false ) {
 		if ( empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
 			return false;
 		}
 		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) );
 		$cached    = get_transient( $cache_key );
 		$stale     = get_transient( $cache_key . '_stale' );
-		if ( is_array( $cached ) && ! empty( $cached['version'] ) && ! empty( $cached['package'] ) ) {
+		if ( ! $force && is_array( $cached ) && ! empty( $cached['version'] ) && ! empty( $cached['package'] ) ) {
 			return $cached;
 		}
-		$source = WP_Store_Sources::get( $mapping['source_id'] );
+		if ( ! $allow_network ) {
+			return is_array( $stale ) ? $stale : false;
+		}
+		$source = self::source_for( $mapping );
 		if ( ! $source ) {
 			return is_array( $stale ) ? $stale : false;
 		}
-		$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'] );
+		$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'], $force );
 		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
 			return is_array( $stale ) ? $stale : false;
 		}
@@ -60,68 +211,36 @@ final class WP_Store_Updater {
 		if ( ! preg_match( '/^\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) ) {
 			return is_array( $stale ) ? $stale : false;
 		}
-		$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'] );
-		if ( is_wp_error( $package ) ) {
-			return is_array( $stale ) ? $stale : false;
+		$package = '';
+		if ( empty( $release['private'] ) && ! empty( $release['assets'] ) ) {
+			// A release asset is the clean build; fall back to the source archive.
+			$package = esc_url_raw( WP_Store_Release_Parser::pick_package_asset( $release['assets'], $mapping['slug'], $version, 'https://github.com/' . $mapping['repo_full_name'] . '/releases/download/' ) );
+		}
+		if ( '' === $package ) {
+			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'] );
+			if ( is_wp_error( $package ) ) {
+				return is_array( $stale ) ? $stale : false;
+			}
 		}
 		$offer = array(
 			'version' => $version,
 			'package' => $package,
 			'url'     => isset( $release['html_url'] ) ? $release['html_url'] : '',
+			'notes'   => isset( $release['notes'] ) ? $release['notes'] : '',
 		);
-		set_transient( $cache_key, $offer, 15 * 60 );
-		set_transient( $cache_key . '_stale', $offer, 7 * 86400 );
+		set_transient( $cache_key, $offer, 5 * MINUTE_IN_SECONDS );
+		set_transient( $cache_key . '_stale', $offer, 7 * DAY_IN_SECONDS );
 		return $offer;
 	}
+
 	/**
-	 * Build the update offer for WP Store itself.
+	 * Update offer for a resource, from local caches only.
 	 *
-	 * WP Store is not stored in its own installed-resource manifest. Its updater
-	 * therefore has to register the plugin explicitly or WordPress can never
-	 * discover a newer WP Store release.
-	 *
-	 * @param string $plugin_file Installed plugin basename.
-	 * @param string $installed_version Installed version from WordPress' checked transient.
-	 * @return object|null
+	 * @param array $mapping Resource mapping.
+	 * @return array|false
 	 */
-	private static function self_update_offer( $plugin_file, $installed_version ) {
-		$source  = array(
-			'owner' => 'mariuszjarota',
-			'token' => '',
-		);
-		$release = WP_Store_GitHub::release( $source, 'mariuszjarota/wp-store' );
-		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
-			return null;
-		}
-		$version = ltrim( (string) $release['tag_name'], 'vV' );
-		if ( ! preg_match( '/^\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) || version_compare( $version, $installed_version, '<=' ) ) {
-			return null;
-		}
-
-		$package = '';
-		if ( ! empty( $release['assets'] ) && is_array( $release['assets'] ) ) {
-			$asset_name = 'wp-store-' . $version . '.zip';
-			foreach ( $release['assets'] as $asset ) {
-				if ( isset( $asset['name'], $asset['browser_download_url'] ) && $asset_name === $asset['name'] && 0 === strpos( $asset['browser_download_url'], 'https://github.com/mariuszjarota/wp-store/releases/download/' ) ) {
-					$package = esc_url_raw( $asset['browser_download_url'] );
-					break;
-				}
-			}
-		}
-		if ( '' === $package ) {
-			$package = WP_Store_GitHub::package( $source, 'mariuszjarota/wp-store', $release['tag_name'] );
-			if ( is_wp_error( $package ) ) {
-				return null;
-			}
-		}
-
-		return (object) array(
-			'slug'        => 'wp-store',
-			'plugin'      => $plugin_file,
-			'new_version' => $version,
-			'url'         => isset( $release['html_url'] ) ? esc_url_raw( $release['html_url'] ) : 'https://github.com/mariuszjarota/wp-store',
-			'package'     => $package,
-		);
+	public static function cached_offer( $mapping ) {
+		return self::offer( $mapping, false );
 	}
 
 	/**
@@ -202,73 +321,118 @@ final class WP_Store_Updater {
 	}
 
 	/**
-	 * Inject plugin update offers.
+	 * Inject plugin update offers (WordPress is running its own update check).
 	 *
 	 * @param object $transient Update transient.
 	 * @return object
 	 */
 	public static function plugins( $transient ) {
+		return self::inject_plugins( $transient, true );
+	}
+
+	/**
+	 * Inject plugin update offers when the cached transient is read; local caches only.
+	 *
+	 * @param object $transient Update transient.
+	 * @return object
+	 */
+	public static function cached_plugins( $transient ) {
+		return self::inject_plugins( $transient, false );
+	}
+
+	/**
+	 * Inject theme update offers (WordPress is running its own update check).
+	 *
+	 * @param object $transient Update transient.
+	 * @return object
+	 */
+	public static function themes( $transient ) {
+		return self::inject_themes( $transient, true );
+	}
+
+	/**
+	 * Inject theme update offers when the cached transient is read; local caches only.
+	 *
+	 * @param object $transient Update transient.
+	 * @return object
+	 */
+	public static function cached_themes( $transient ) {
+		return self::inject_themes( $transient, false );
+	}
+
+	/**
+	 * Add GitHub plugin offers to an update transient.
+	 *
+	 * @param object $transient     Update transient.
+	 * @param bool   $allow_network Whether GitHub may be contacted.
+	 * @return object
+	 */
+	private static function inject_plugins( $transient, $allow_network ) {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
 		}
 		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
 			$transient->response = array();
 		}
-		$store_plugin_file = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
-		if ( isset( $transient->checked[ $store_plugin_file ] ) ) {
-			unset( $transient->response[ $store_plugin_file ] );
-			$self_offer = self::self_update_offer( $store_plugin_file, $transient->checked[ $store_plugin_file ] );
-			if ( $self_offer ) {
-				$transient->response[ $store_plugin_file ] = $self_offer;
-			}
-		}
-
-		if ( function_exists( 'get_plugins' ) ) {
+		if ( $allow_network && function_exists( 'get_plugins' ) ) {
 			$installed_plugins = get_plugins();
 			if ( is_array( $installed_plugins ) ) {
 				self::map_installed_plugins( $installed_plugins, self::matching_plugin_repositories( $installed_plugins ) );
 			}
 		}
 
-		foreach ( WP_Store_Manifest::all() as $mapping ) {
-			if ( 'plugin' !== $mapping['type'] || empty( $mapping['plugin_file'] ) || ! isset( $transient->checked[ $mapping['plugin_file'] ] ) ) {
+		foreach ( self::watched() as $mapping ) {
+			if ( empty( $mapping['plugin_file'] ) || ! isset( $transient->checked[ $mapping['plugin_file'] ] ) ) {
+				continue;
+			}
+			if ( 'plugin' !== $mapping['type'] ) {
+				continue;
+			}
+			$offer = self::offer( $mapping, $allow_network );
+			if ( ! $offer && ! $allow_network ) {
 				continue;
 			}
 			unset( $transient->response[ $mapping['plugin_file'] ] );
-			$offer = self::offer( $mapping );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['plugin_file'] ], '>' ) ) {
-				$transient->response[ $mapping['plugin_file'] ] = (object) array(
-					'slug'             => $mapping['slug'],
-					'plugin'           => $mapping['plugin_file'],
-					'new_version'      => $offer['version'],
-					'url'              => $offer['url'],
-					'package'          => $offer['package'],
-					'_wp_store_source' => true,
+				$entry = array(
+					'slug'        => $mapping['slug'],
+					'plugin'      => $mapping['plugin_file'],
+					'new_version' => $offer['version'],
+					'url'         => $offer['url'],
+					'package'     => $offer['package'],
 				);
+				if ( '__self' !== $mapping['source_id'] ) {
+					$entry['_wp_store_source'] = true;
+				}
+				$transient->response[ $mapping['plugin_file'] ] = (object) $entry;
 			}
 		}
 		return $transient;
 	}
 
 	/**
-	 * Inject theme update offers.
+	 * Add GitHub theme offers to an update transient.
 	 *
-	 * @param object $transient Update transient.
+	 * @param object $transient     Update transient.
+	 * @param bool   $allow_network Whether GitHub may be contacted.
 	 * @return object
 	 */
-	public static function themes( $transient ) {
+	private static function inject_themes( $transient, $allow_network ) {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
 		}
 		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
 			$transient->response = array();
 		}
-		foreach ( WP_Store_Manifest::all() as $mapping ) {
+		foreach ( self::watched() as $mapping ) {
 			if ( 'theme' !== $mapping['type'] || empty( $mapping['stylesheet'] ) || ! isset( $transient->checked[ $mapping['stylesheet'] ] ) ) {
 				continue;
 			}
+			$offer = self::offer( $mapping, $allow_network );
+			if ( ! $offer && ! $allow_network ) {
+				continue;
+			}
 			unset( $transient->response[ $mapping['stylesheet'] ] );
-			$offer = self::offer( $mapping );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['stylesheet'] ], '>' ) ) {
 				$transient->response[ $mapping['stylesheet'] ] = array(
 					'theme'            => $mapping['stylesheet'],
