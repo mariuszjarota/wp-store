@@ -105,9 +105,11 @@ final class WP_Store_Admin {
 					'checking'     => __( 'Sprawdzanie…', 'wp-store' ),
 					'checked'      => __( 'Sprawdzanie zakończone.', 'wp-store' ),
 					'checkNow'     => __( 'Sprawdź teraz', 'wp-store' ),
+					/* translators: 1: processed repositories, 2: total repositories. */
 					'syncing'      => __( 'Pobrano %1$s z %2$s repozytoriów', 'wp-store' ),
 					'syncFailed'   => __( 'Nie udało się pobrać katalogu GitHub.', 'wp-store' ),
 					'saved'        => __( 'Zapisano kolejność.', 'wp-store' ),
+					/* translators: %s: GitHub login. */
 					'tokenOk'      => __( 'Połączono jako %s', 'wp-store' ),
 					'version'      => __( 'Wersja', 'wp-store' ),
 					'author'       => __( 'Autor', 'wp-store' ),

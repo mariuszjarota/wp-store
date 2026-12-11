@@ -270,7 +270,7 @@ final class WP_Store_GitHub {
 	/**
 	 * Find the latest release tag of a public repository without using the REST API.
 	 *
-	 * github.com/OWNER/REPO/releases/latest answers with a redirect to the tag page.
+	 * The URL github.com/OWNER/REPO/releases/latest answers with a redirect to the tag page.
 	 *
 	 * @param string $full_name Owner/repository.
 	 * @return string|WP_Error Tag; empty string when the repository has no release; wp_store_github_not_found when it is not public.
@@ -656,7 +656,8 @@ final class WP_Store_GitHub {
 	 * @return string|WP_Error
 	 */
 	public static function download( $url, $source ) {
-		$headers = self::headers( $source, 0 === strpos( $url, 'https://api.github.com/' ) );
+		$is_api  = 0 === strpos( $url, 'https://api.github.com/' );
+		$headers = self::headers( $source, $is_api );
 		if ( is_wp_error( $headers ) ) {
 			return $headers;
 		}
