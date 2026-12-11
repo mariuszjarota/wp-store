@@ -1,6 +1,9 @@
 /**
- * WP Store admin interface. All untrusted strings are written with textContent.
+ * WP Store admin interface. Untrusted strings are written with textContent.
+ *
+ * @package WP_Store
  */
+
 (function () {
 	'use strict';
 
