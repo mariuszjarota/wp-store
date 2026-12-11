@@ -20,6 +20,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		$GLOBALS['wp_store_test_options']    = array();
 		$GLOBALS['wp_store_test_transients'] = array();
 		$GLOBALS['wp_store_test_filters']    = array();
+		$GLOBALS['wp_store_test_release_calls'] = 0;
 		$GLOBALS['wp_store_test_release']    = array(
 			'tag_name' => 'v2.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
@@ -41,8 +42,8 @@ final class WP_Store_Updater_Test extends TestCase {
 			$GLOBALS['wp_store_test_filters']
 		);
 
-		$this->assertContains( array( 'site_transient_update_plugins', 'plugins', 100 ), $registered );
-		$this->assertContains( array( 'site_transient_update_themes', 'themes', 100 ), $registered );
+		$this->assertContains( array( 'site_transient_update_plugins', 'cached_plugins', 100 ), $registered );
+		$this->assertContains( array( 'site_transient_update_themes', 'cached_themes', 100 ), $registered );
 	}
 
 	/**
@@ -289,5 +290,164 @@ final class WP_Store_Updater_Test extends TestCase {
 		);
 
 		$this->assertSame( '2.0.0', $second->response['sample/sample.php']->new_version );
+	}
+
+	/**
+	 * Reading a cached transient must never wait for GitHub.
+	 *
+	 * @return void
+	 */
+	public function test_cached_transient_read_does_not_contact_github() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$transient = (object) array(
+			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+			'response' => array(),
+		);
+
+		$result = WP_Store_Updater::cached_plugins( $transient );
+
+		$this->assertSame( 0, $GLOBALS['wp_store_test_release_calls'] );
+		$this->assertArrayNotHasKey( 'sample/sample.php', $result->response );
+	}
+
+	/**
+	 * Serve a warmed offer on read and keep an existing offer while the cache is cold.
+	 *
+	 * @return void
+	 */
+	public function test_cached_transient_read_serves_warmed_offer() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		WP_Store_Updater::refresh_all();
+		$GLOBALS['wp_store_test_release_calls'] = 0;
+
+		$result = WP_Store_Updater::cached_plugins(
+			(object) array(
+				'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertSame( 0, $GLOBALS['wp_store_test_release_calls'] );
+		$this->assertSame( '2.0.0', $result->response['sample/sample.php']->new_version );
+
+		$existing = (object) array( 'new_version' => '9.9.9' );
+		$kept     = WP_Store_Updater::cached_plugins(
+			(object) array(
+				'checked'  => array( 'other/other.php' => '1.0.0' ),
+				'response' => array( 'other/other.php' => $existing ),
+			)
+		);
+		$this->assertSame( $existing, $kept->response['other/other.php'] );
+	}
+
+	/**
+	 * The watcher checks WP Store itself and every GitHub-managed resource.
+	 *
+	 * @return void
+	 */
+	public function test_watcher_revalidates_self_and_mapped_resources() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+				'version'        => '1.0.0',
+			)
+		);
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/hello',
+				'type'           => 'plugin',
+				'slug'           => 'hello',
+				'plugin_file'    => 'hello/hello.php',
+			)
+		);
+
+		$result = WP_Store_Updater::refresh_all();
+
+		$this->assertSame( 2, $result['checked'] );
+		$this->assertSame( 1, $result['available'] );
+		$this->assertSame( 2, $GLOBALS['wp_store_test_release_calls'] );
+	}
+
+	/**
+	 * A release asset is preferred for public repositories; private ones use the authenticated archive.
+	 *
+	 * @return void
+	 */
+	public function test_package_prefers_release_asset_for_public_repositories_only() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$asset                            = array(
+			'name'                 => 'sample-2.0.0.zip',
+			'browser_download_url' => 'https://github.com/ExampleOrg/sample/releases/download/v2.0.0/sample-2.0.0.zip',
+		);
+		$GLOBALS['wp_store_test_release'] = array(
+			'tag_name' => 'v2.0.0',
+			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
+			'assets'   => array( $asset ),
+		);
+		$transient                        = (object) array(
+			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+			'response' => array(),
+		);
+		$public                           = WP_Store_Updater::plugins( $transient );
+		$this->assertSame( $asset['browser_download_url'], $public->response['sample/sample.php']->package );
+
+		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_release']['private'] = true;
+		$private = WP_Store_Updater::plugins(
+			(object) array(
+				'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+				'response' => array(),
+			)
+		);
+		$this->assertSame( 'https://api.github.com/repos/ExampleOrg/sample/zipball/v2.0.0', $private->response['sample/sample.php']->package );
+	}
+
+	/**
+	 * Background checks default to every 15 minutes and honour the setting.
+	 *
+	 * @return void
+	 */
+	public function test_background_interval_defaults_and_validates_setting() {
+		$this->assertTrue( WP_Store_Updater::background_enabled() );
+		$this->assertSame( 900, WP_Store_Updater::interval() );
+		update_option( 'wp_store_settings', array( 'check_interval' => 30 ) );
+		$this->assertSame( 1800, WP_Store_Updater::interval() );
+		update_option( 'wp_store_settings', array( 'check_interval' => 1 ) );
+		$this->assertSame( 900, WP_Store_Updater::interval() );
+		update_option( 'wp_store_settings', array( 'background_checks' => false ) );
+		$this->assertFalse( WP_Store_Updater::background_enabled() );
 	}
 }

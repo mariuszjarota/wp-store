@@ -2,28 +2,34 @@
 /**
  * GitHub API and archive transport.
  *
+ * Public repositories are inspected through github.com and raw.githubusercontent.com
+ * wherever possible, so routine update checks do not consume the REST API quota.
+ * The REST API is used for private repositories, for release details when a new
+ * version appears, and always with conditional (ETag) requests.
+ *
  * @package WP_Store
  */
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Performs authenticated GitHub API requests and package downloads.
+ * Performs GitHub requests, release discovery and package downloads.
  */
 final class WP_Store_GitHub {
 	/**
 	 * Build headers with validated optional credentials.
 	 *
 	 * @param array $source GitHub source.
+	 * @param bool  $auth   Whether to attach the token.
 	 * @return array|WP_Error
 	 */
-	private static function headers( $source ) {
+	private static function headers( $source, $auth = true ) {
 		$headers = array(
 			'Accept'               => 'application/vnd.github+json',
 			'User-Agent'           => 'WP-Store/' . WP_STORE_VERSION,
 			'X-GitHub-Api-Version' => '2022-11-28',
 		);
-		if ( ! empty( $source['token'] ) ) {
+		if ( $auth && ! empty( $source['token'] ) ) {
 			$token = WP_Store_Sources::token( $source );
 			if ( is_wp_error( $token ) || ! is_string( $token ) || '' === $token ) {
 				return new WP_Error( 'wp_store_token_decrypt', __( 'The GitHub token cannot be decrypted. Check WP_STORE_ENCRYPTION_KEY.', 'wp-store' ) );
@@ -34,13 +40,86 @@ final class WP_Store_GitHub {
 	}
 
 	/**
-	 * Send a bounded GitHub API GET request.
+	 * Stable identifier used for per-source cooldown and quota records.
 	 *
-	 * @param string $url API URL.
-	 * @param array  $source Source credentials.
-	 * @return array|WP_Error
+	 * @param array $source GitHub source.
+	 * @return string
 	 */
-	public static function get( $url, $source ) {
+	private static function source_id( $source ) {
+		return isset( $source['id'] ) ? sanitize_key( $source['id'] ) : sanitize_key( isset( $source['owner'] ) ? $source['owner'] : 'default' );
+	}
+
+	/**
+	 * Collect the few response headers we care about into a lower-case map.
+	 *
+	 * @param array $response HTTP response.
+	 * @return array
+	 */
+	private static function meta( $response ) {
+		$meta = array();
+		foreach ( array( 'etag', 'location', 'retry-after', 'x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset' ) as $name ) {
+			$value = wp_remote_retrieve_header( $response, $name );
+			if ( is_array( $value ) ) {
+				$value = reset( $value );
+			}
+			if ( is_string( $value ) && '' !== $value ) {
+				$meta[ $name ] = $value;
+			}
+		}
+		return $meta;
+	}
+
+	/**
+	 * Return the time until which a source is paused by GitHub, or 0.
+	 *
+	 * @param array $source GitHub source.
+	 * @return int
+	 */
+	public static function limited_until( $source ) {
+		$blocked_until = get_transient( 'wps_github_limit_' . md5( self::source_id( $source ) ) );
+		return is_numeric( $blocked_until ) && (int) $blocked_until > time() ? (int) $blocked_until : 0;
+	}
+
+	/**
+	 * Last known API quota of a source.
+	 *
+	 * @param array $source GitHub source.
+	 * @return array|null limit, remaining, reset, at.
+	 */
+	public static function quota( $source ) {
+		$quota = get_transient( 'wps_github_quota_' . md5( self::source_id( $source ) ) );
+		return is_array( $quota ) ? $quota : null;
+	}
+
+	/**
+	 * Remember quota headers and pause early instead of burning the last requests.
+	 *
+	 * @param string $source_id Source identifier.
+	 * @param array  $meta      Response header map.
+	 * @return void
+	 */
+	private static function track_quota( $source_id, $meta ) {
+		$limit = WP_Store_Release_Parser::rate_limit( $meta );
+		if ( ! $limit ) {
+			return;
+		}
+		$limit['at'] = time();
+		set_transient( 'wps_github_quota_' . md5( $source_id ), $limit, DAY_IN_SECONDS );
+		$until = WP_Store_Release_Parser::proactive_pause( $limit, time() );
+		if ( $until > 0 ) {
+			set_transient( 'wps_github_limit_' . md5( $source_id ), $until, max( 60, $until - time() ) );
+		}
+	}
+
+	/**
+	 * Send a bounded GitHub API GET request, optionally conditional.
+	 *
+	 * @param string $url    API URL.
+	 * @param array  $source Source credentials.
+	 * @param array  $args   Optional: etag (If-None-Match value).
+	 * @return array|WP_Error status (200|304), etag, body.
+	 */
+	public static function request( $url, $source, $args = array() ) {
 		$headers = self::headers( $source );
 		if ( is_wp_error( $headers ) ) {
 			return $headers;
@@ -48,19 +127,20 @@ final class WP_Store_GitHub {
 		if ( 0 !== strpos( $url, 'https://api.github.com/' ) ) {
 			return new WP_Error( 'wp_store_github_url', __( 'Only GitHub API URLs are allowed.', 'wp-store' ) );
 		}
-
-		// Stop sending requests while GitHub has explicitly rate-limited this source.
-		$source_id     = isset( $source['id'] ) ? sanitize_key( $source['id'] ) : sanitize_key( $source['owner'] ?? 'default' );
-		$blocked_until = get_transient( 'wps_github_limit_' . md5( $source_id ) );
-		if ( is_numeric( $blocked_until ) && (int) $blocked_until > time() ) {
+		$source_id = self::source_id( $source );
+		$until     = self::limited_until( $source );
+		if ( $until > 0 ) {
 			return new WP_Error(
 				'wp_store_github_rate_limit',
 				sprintf(
 					/* translators: %s: time when GitHub API access is expected to resume. */
 					__( 'GitHub temporarily limited API requests for this source. Cached catalog data will be used; retry after %s.', 'wp-store' ),
-					wp_date( get_option( 'time_format' ), (int) $blocked_until )
+					wp_date( get_option( 'time_format' ), $until )
 				)
 			);
+		}
+		if ( ! empty( $args['etag'] ) ) {
+			$headers['If-None-Match'] = (string) $args['etag'];
 		}
 
 		$response = wp_safe_remote_get(
@@ -76,26 +156,30 @@ final class WP_Store_GitHub {
 		if ( is_wp_error( $response ) ) {
 			return $response;
 		}
-		$status = wp_remote_retrieve_response_code( $response );
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		$meta   = self::meta( $response );
+		self::track_quota( $source_id, $meta );
 		if ( 304 === $status ) {
-			return new WP_Error( 'wp_store_github_not_modified', __( 'GitHub returned an unexpected not-modified response.', 'wp-store' ) );
+			return array(
+				'status' => 304,
+				'etag'   => isset( $meta['etag'] ) ? $meta['etag'] : (string) ( isset( $args['etag'] ) ? $args['etag'] : '' ),
+				'body'   => null,
+			);
 		}
 		if ( 403 === $status || 429 === $status ) {
-			$remaining = (string) wp_remote_retrieve_header( $response, 'x-ratelimit-remaining' );
-			$reset     = absint( wp_remote_retrieve_header( $response, 'x-ratelimit-reset' ) );
-			$retry     = absint( wp_remote_retrieve_header( $response, 'retry-after' ) );
-			$until     = $retry > 0 ? time() + $retry : ( $reset > time() ? $reset : time() + HOUR_IN_SECONDS );
-			if ( '0' === $remaining || 429 === $status || $reset > time() || $retry > 0 ) {
+			$until = WP_Store_Release_Parser::cooldown_until( $status, $meta, time() );
+			if ( $until > 0 ) {
 				set_transient( 'wps_github_limit_' . md5( $source_id ), $until, max( 60, $until - time() ) );
+				return new WP_Error(
+					'wp_store_github_rate_limit',
+					sprintf(
+						/* translators: %s: time when GitHub API access is expected to resume. */
+						__( 'GitHub API rate limit exceeded. Cached data will be used; retry after %s.', 'wp-store' ),
+						wp_date( get_option( 'time_format' ), $until )
+					)
+				);
 			}
-			return new WP_Error(
-				'wp_store_github_rate_limit',
-				sprintf(
-					/* translators: %s: time when GitHub API access is expected to resume. */
-					__( 'GitHub API rate limit exceeded. Cached data will be used; retry after %s.', 'wp-store' ),
-					wp_date( get_option( 'time_format' ), $until )
-				)
-			);
+			return new WP_Error( 'wp_store_github_forbidden', __( 'GitHub denied access. Check the token permissions (Metadata: read, Contents: read).', 'wp-store' ) );
 		}
 		if ( 401 === $status ) {
 			return new WP_Error( 'wp_store_github_auth', __( 'GitHub rejected the configured token.', 'wp-store' ) );
@@ -114,84 +198,406 @@ final class WP_Store_GitHub {
 			);
 		}
 		$decoded = json_decode( wp_remote_retrieve_body( $response ), true );
-		return is_array( $decoded ) ? $decoded : new WP_Error( 'wp_store_github_json', __( 'GitHub returned invalid JSON.', 'wp-store' ) );
+		if ( ! is_array( $decoded ) ) {
+			return new WP_Error( 'wp_store_github_json', __( 'GitHub returned invalid JSON.', 'wp-store' ) );
+		}
+		return array(
+			'status' => 200,
+			'etag'   => isset( $meta['etag'] ) ? $meta['etag'] : '',
+			'body'   => $decoded,
+		);
+	}
+
+	/**
+	 * Send a bounded GitHub API GET request and return the decoded body.
+	 *
+	 * @param string $url    API URL.
+	 * @param array  $source Source credentials.
+	 * @return array|WP_Error
+	 */
+	public static function get( $url, $source ) {
+		$result = self::request( $url, $source );
+		return is_wp_error( $result ) ? $result : $result['body'];
+	}
+
+	/**
+	 * Read a file of a public repository from raw.githubusercontent.com (no API quota, no token).
+	 *
+	 * @param string $full_name Owner/repository.
+	 * @param string $branch    Branch, tag or HEAD.
+	 * @param string $path      File path.
+	 * @param bool   $head_only Only test for existence.
+	 * @return string|bool|null|WP_Error File contents (or true for head_only), null when missing.
+	 */
+	public static function raw( $full_name, $branch, $path, $head_only = false ) {
+		$parts = explode( '/', trim( (string) $full_name, '/' ) );
+		if ( 2 !== count( $parts ) ) {
+			return new WP_Error( 'wp_store_github_repo', __( 'Invalid GitHub repository.', 'wp-store' ) );
+		}
+		if ( false !== get_transient( 'wps_github_web_limit' ) ) {
+			return new WP_Error( 'wp_store_github_web_limited', __( 'GitHub temporarily limited public requests.', 'wp-store' ) );
+		}
+		$url  = 'https://raw.githubusercontent.com/' . rawurlencode( $parts[0] ) . '/' . rawurlencode( $parts[1] ) . '/';
+		$url .= implode( '/', array_map( 'rawurlencode', explode( '/', '' !== $branch ? $branch : 'HEAD' ) ) ) . '/';
+		$url .= implode( '/', array_map( 'rawurlencode', explode( '/', ltrim( (string) $path, '/' ) ) ) );
+		$args = array(
+			'timeout'             => 10,
+			'redirection'         => 0,
+			'reject_unsafe_urls'  => true,
+			'limit_response_size' => 262144,
+			'headers'             => array( 'User-Agent' => 'WP-Store/' . WP_STORE_VERSION ),
+		);
+
+		$response = $head_only ? wp_safe_remote_head( $url, $args ) : wp_safe_remote_get( $url, $args );
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		if ( 404 === $status ) {
+			return null;
+		}
+		if ( 429 === $status ) {
+			$retry = absint( wp_remote_retrieve_header( $response, 'retry-after' ) );
+			set_transient( 'wps_github_web_limit', time(), max( 60, min( HOUR_IN_SECONDS, $retry ) ) );
+			return new WP_Error( 'wp_store_github_web_limited', __( 'GitHub temporarily limited public requests.', 'wp-store' ) );
+		}
+		if ( 200 !== $status ) {
+			return new WP_Error( 'wp_store_github_http', sprintf( /* translators: %d: HTTP status. */ __( 'GitHub returned HTTP status %d.', 'wp-store' ), $status ) );
+		}
+		return $head_only ? true : (string) wp_remote_retrieve_body( $response );
+	}
+
+	/**
+	 * Find the latest release tag of a public repository without using the REST API.
+	 *
+	 * github.com/OWNER/REPO/releases/latest answers with a redirect to the tag page.
+	 *
+	 * @param string $full_name Owner/repository.
+	 * @return string|WP_Error Tag; empty string when the repository has no release; wp_store_github_not_found when it is not public.
+	 */
+	private static function probe_latest_tag( $full_name ) {
+		$parts = explode( '/', trim( $full_name, '/' ) );
+		if ( 2 !== count( $parts ) ) {
+			return new WP_Error( 'wp_store_github_repo', __( 'Invalid GitHub repository.', 'wp-store' ) );
+		}
+		if ( false !== get_transient( 'wps_github_web_limit' ) ) {
+			return new WP_Error( 'wp_store_github_web_limited', __( 'GitHub temporarily limited public requests.', 'wp-store' ) );
+		}
+		$url = 'https://github.com/' . rawurlencode( $parts[0] ) . '/' . rawurlencode( $parts[1] ) . '/releases/latest';
+		for ( $hop = 0; $hop < 3; $hop++ ) {
+			$response = wp_safe_remote_head(
+				$url,
+				array(
+					'timeout'            => 10,
+					'redirection'        => 0,
+					'reject_unsafe_urls' => true,
+					'headers'            => array( 'User-Agent' => 'WP-Store/' . WP_STORE_VERSION ),
+				)
+			);
+			if ( is_wp_error( $response ) ) {
+				return $response;
+			}
+			$status   = (int) wp_remote_retrieve_response_code( $response );
+			$location = wp_remote_retrieve_header( $response, 'location' );
+			$location = is_array( $location ) ? (string) reset( $location ) : (string) $location;
+			if ( 429 === $status ) {
+				$retry = absint( wp_remote_retrieve_header( $response, 'retry-after' ) );
+				set_transient( 'wps_github_web_limit', time(), max( 60, min( HOUR_IN_SECONDS, $retry ) ) );
+				return new WP_Error( 'wp_store_github_web_limited', __( 'GitHub temporarily limited public requests.', 'wp-store' ) );
+			}
+			if ( 404 === $status ) {
+				return new WP_Error( 'wp_store_github_not_found', __( 'GitHub repository or release was not found or is not accessible.', 'wp-store' ) );
+			}
+			if ( ! in_array( $status, array( 301, 302, 303, 307, 308 ), true ) || '' === $location ) {
+				break;
+			}
+			if ( 0 === strpos( $location, '/' ) ) {
+				$location = 'https://github.com' . $location;
+			}
+			if ( 0 !== strpos( $location, 'https://github.com/' ) ) {
+				break;
+			}
+			$tag = WP_Store_Release_Parser::tag_from_location( $location );
+			if ( '' !== $tag ) {
+				// A renamed or transferred repository redirects to its new name; the tag is still valid.
+				return $tag;
+			}
+			if ( WP_Store_Release_Parser::location_is_release_list( $location ) ) {
+				return '';
+			}
+			$url = $location;
+		}
+		return new WP_Error( 'wp_store_github_probe', __( 'GitHub returned an unexpected response.', 'wp-store' ) );
+	}
+
+	/**
+	 * Cache key of a repository release record.
+	 *
+	 * @param string $full_name Owner/repository.
+	 * @return string
+	 */
+	private static function release_key( $full_name ) {
+		return 'wps_release_' . md5( strtolower( $full_name ) );
+	}
+
+	/**
+	 * Strip internal bookkeeping from a release record.
+	 *
+	 * @param array $record Stored record.
+	 * @return array
+	 */
+	private static function public_release( $record ) {
+		return array(
+			'tag_name'     => isset( $record['tag_name'] ) ? $record['tag_name'] : '',
+			'html_url'     => isset( $record['html_url'] ) ? $record['html_url'] : '',
+			'assets'       => isset( $record['assets'] ) && is_array( $record['assets'] ) ? $record['assets'] : array(),
+			'published_at' => isset( $record['published_at'] ) ? $record['published_at'] : '',
+			'notes'        => isset( $record['notes'] ) ? $record['notes'] : '',
+			'private'      => isset( $record['visibility'] ) && 'private' === $record['visibility'],
+		);
+	}
+
+	/**
+	 * Release information that is already cached; never performs a request.
+	 *
+	 * @param string $full_name Owner/repository.
+	 * @return array|null
+	 */
+	public static function cached_release( $full_name ) {
+		$record = get_transient( self::release_key( $full_name ) );
+		return is_array( $record ) && ! empty( $record['tag_name'] ) ? self::public_release( $record ) : null;
+	}
+
+	/**
+	 * Convert a REST API release into a stored record.
+	 *
+	 * @param array $release Decoded API response.
+	 * @param array $base    Previous record.
+	 * @param string $etag   Response ETag.
+	 * @return array
+	 */
+	private static function record_from_api( $release, $base, $etag ) {
+		$assets = array();
+		if ( ! empty( $release['assets'] ) && is_array( $release['assets'] ) ) {
+			foreach ( array_slice( $release['assets'], 0, 30 ) as $asset ) {
+				if ( isset( $asset['name'], $asset['browser_download_url'] ) ) {
+					$assets[] = array(
+						'name'                 => (string) $asset['name'],
+						'browser_download_url' => (string) $asset['browser_download_url'],
+					);
+				}
+			}
+		}
+		$notes = isset( $release['body'] ) && is_string( $release['body'] ) ? trim( wp_strip_all_tags( $release['body'] ) ) : '';
+		return array_merge(
+			$base,
+			array(
+				'tag_name'      => (string) $release['tag_name'],
+				'html_url'      => isset( $release['html_url'] ) ? esc_url_raw( (string) $release['html_url'] ) : '',
+				'assets'        => $assets,
+				'published_at'  => isset( $release['published_at'] ) ? (string) $release['published_at'] : '',
+				'notes'         => function_exists( 'mb_substr' ) ? mb_substr( $notes, 0, 1500 ) : substr( $notes, 0, 1500 ),
+				'etag'          => $etag,
+				'via'           => 'release',
+				'assets_loaded' => true,
+			)
+		);
+	}
+
+	/**
+	 * Revalidate the latest release of a repository.
+	 *
+	 * @param array $source Source credentials.
+	 * @param array $parts  Owner and repository.
+	 * @param array $record Previous record (may be empty).
+	 * @param bool  $light  Do not spend an API request on release details for public repositories.
+	 * @return array|WP_Error
+	 */
+	private static function refresh_release( $source, $parts, $record, $light ) {
+		$full_name  = $parts[0] . '/' . $parts[1];
+		$now        = time();
+		$visibility = isset( $record['visibility'] ) ? $record['visibility'] : '';
+		$base       = array_merge(
+			array(
+				'tag_name'         => '',
+				'assets_loaded'    => false,
+				'release_probe_at' => 0,
+			),
+			$record,
+			array( 'checked_at' => $now )
+		);
+		$api_base   = 'https://api.github.com/repos/' . rawurlencode( $parts[0] ) . '/' . rawurlencode( $parts[1] );
+		$no_release = false;
+
+		// 1. Public repositories: ask github.com (no REST quota). Private ones are re-tested once a day.
+		$probe_due = 'private' !== $visibility || ( $now - (int) ( isset( $record['visibility_at'] ) ? $record['visibility_at'] : 0 ) ) > DAY_IN_SECONDS;
+		if ( $probe_due ) {
+			$tag = self::probe_latest_tag( $full_name );
+			if ( ! is_wp_error( $tag ) ) {
+				$base['visibility']    = 'public';
+				$base['visibility_at'] = $now;
+				if ( '' !== $tag && $tag === $base['tag_name'] ) {
+					$needs_details = ! $light && empty( $base['assets_loaded'] ) && $now - (int) ( isset( $base['details_attempt_at'] ) ? $base['details_attempt_at'] : 0 ) > 30 * MINUTE_IN_SECONDS;
+					if ( ! $needs_details ) {
+						return $base;
+					}
+				}
+				if ( '' !== $tag ) {
+					$base['via'] = 'release';
+					if ( $tag !== $base['tag_name'] ) {
+						$base = array_merge(
+							$base,
+							array(
+								'tag_name'      => $tag,
+								'html_url'      => 'https://github.com/' . $full_name . '/releases/tag/' . rawurlencode( $tag ),
+								'assets'        => array(),
+								'notes'         => '',
+								'published_at'  => '',
+								'etag'          => '',
+								'assets_loaded' => false,
+							)
+						);
+					}
+					if ( $light ) {
+						return $base;
+					}
+					$base['details_attempt_at'] = $now;
+					$details                    = self::request( $api_base . '/releases/tags/' . rawurlencode( $tag ), $source );
+					if ( ! is_wp_error( $details ) && 200 === $details['status'] && isset( $details['body']['tag_name'] ) ) {
+						return self::record_from_api( $details['body'], $base, $details['etag'] );
+					}
+					return $base;
+				}
+				// Public repository without a GitHub Release: fall through to tags.
+				$base['via'] = 'tags';
+				$no_release  = true;
+			} elseif ( 'wp_store_github_not_found' === $tag->get_error_code() ) {
+				$base['visibility']    = 'private';
+				$base['visibility_at'] = $now;
+				if ( empty( $source['token'] ) ) {
+					return $tag;
+				}
+			} else {
+				// Network trouble or a public-request limit: keep the last record rather than spend REST quota.
+				return $tag;
+			}
+		}
+
+		// 2. REST API with conditional requests (a 304 does not count against the quota).
+		$tags_only = $no_release || ( 'tags' === ( isset( $base['via'] ) ? $base['via'] : '' ) && $now - (int) $base['release_probe_at'] < 6 * HOUR_IN_SECONDS );
+		if ( ! $tags_only ) {
+			$base['release_probe_at'] = $now;
+			$result                   = self::request( $api_base . '/releases/latest', $source, array( 'etag' => 'release' === ( isset( $base['via'] ) ? $base['via'] : '' ) && isset( $base['etag'] ) ? $base['etag'] : '' ) );
+			if ( ! is_wp_error( $result ) ) {
+				if ( 304 === $result['status'] ) {
+					return $base;
+				}
+				if ( isset( $result['body']['tag_name'] ) ) {
+					return self::record_from_api( $result['body'], $base, $result['etag'] );
+				}
+			} elseif ( 'wp_store_github_not_found' !== $result->get_error_code() ) {
+				return $result;
+			}
+		}
+
+		// 3. Repositories that only publish version tags.
+		$result = self::request( $api_base . '/tags?per_page=100', $source, array( 'etag' => 'tags' === ( isset( $base['via'] ) ? $base['via'] : '' ) && isset( $base['etag'] ) ? $base['etag'] : '' ) );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( 304 === $result['status'] ) {
+			return $base;
+		}
+		$names = array();
+		foreach ( (array) $result['body'] as $tag_item ) {
+			if ( isset( $tag_item['name'] ) ) {
+				$names[] = (string) $tag_item['name'];
+			}
+		}
+		$latest = WP_Store_Release_Parser::latest_semver_tag( $names );
+		if ( '' === $latest ) {
+			return new WP_Error( 'wp_store_github_not_found', __( 'GitHub repository or release was not found or is not accessible.', 'wp-store' ) );
+		}
+		return array_merge(
+			$base,
+			array(
+				'tag_name'      => $latest,
+				'html_url'      => 'https://github.com/' . $full_name . '/releases/tag/' . rawurlencode( $latest ),
+				'assets'        => array(),
+				'notes'         => '',
+				'etag'          => $result['etag'],
+				'via'           => 'tags',
+				'assets_loaded' => true,
+			)
+		);
 	}
 
 	/**
 	 * Fetch latest release metadata for a repository owned by this source.
 	 *
-	 * @param array  $source Source credentials.
+	 * Results are cached as a record with a soft lifetime. When it expires the
+	 * record is revalidated with a quota-free request instead of being discarded,
+	 * and the last known record is served if GitHub is unreachable.
+	 *
+	 * @param array  $source    Source credentials.
 	 * @param string $full_name Owner/repository.
+	 * @param bool   $force     Revalidate even when the record is fresh.
+	 * @param bool   $light     Version only: skip release details for public repositories.
 	 * @return array|WP_Error
 	 */
-	public static function release( $source, $full_name ) {
+	public static function release( $source, $full_name, $force = false, $light = false ) {
 		$parts = explode( '/', trim( $full_name, '/' ) );
 		if ( 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) ) {
 			return new WP_Error( 'wp_store_github_repo', __( 'The repository does not belong to the selected GitHub source.', 'wp-store' ) );
 		}
-		$url       = sprintf(
-			'https://api.github.com/repos/%s/%s/releases/latest',
-			rawurlencode( $parts[0] ),
-			rawurlencode( $parts[1] )
-		);
-		$cache_key = 'wps_release_' . md5( strtolower( $full_name ) );
-		$stale_key = $cache_key . '_stale';
-		$stale     = get_transient( $stale_key );
-		$release   = get_transient( $cache_key );
-		if ( false !== $release ) {
-			return $release;
+		$cache_key = self::release_key( $full_name );
+		$record    = get_transient( $cache_key );
+		$record    = is_array( $record ) ? $record : array();
+		if ( ! $force && ! empty( $record['none_until'] ) && (int) $record['none_until'] > time() ) {
+			return new WP_Error( 'wp_store_github_not_found', __( 'GitHub repository or release was not found or is not accessible.', 'wp-store' ) );
 		}
-		$release = self::get( $url, $source );
-		if ( is_wp_error( $release ) && 'wp_store_github_not_found' === $release->get_error_code() ) {
-			// Many plugin repositories publish version tags without creating GitHub Releases.
-			// The catalog already recognizes tags; update delivery must support them too.
-			$tags = self::get(
-				sprintf(
-					'https://api.github.com/repos/%s/%s/tags?per_page=100',
-					rawurlencode( $parts[0] ),
-					rawurlencode( $parts[1] )
-				),
-				$source
-			);
-			if ( ! is_wp_error( $tags ) && is_array( $tags ) ) {
-				$latest = '';
-				foreach ( $tags as $tag ) {
-					$name    = isset( $tag['name'] ) ? (string) $tag['name'] : '';
-					$version = ltrim( $name, 'vV' );
-					if ( ! preg_match( '/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/', $version ) ) {
-						continue;
-					}
-					if ( '' === $latest || version_compare( $version, ltrim( $latest, 'vV' ), '>' ) ) {
-						$latest = $name;
-					}
-				}
-				if ( '' !== $latest ) {
-					$release = array(
-						'tag_name' => $latest,
-						'html_url' => 'https://github.com/' . rawurlencode( $parts[0] ) . '/' . rawurlencode( $parts[1] ) . '/releases/tag/' . rawurlencode( $latest ),
-						'assets'   => array(),
-					);
-				}
+		$ttl       = (int) apply_filters( 'wp_store_release_ttl', 10 * MINUTE_IN_SECONDS, $full_name );
+		$fresh     = ! $force && ! empty( $record['tag_name'] ) && time() - (int) ( isset( $record['checked_at'] ) ? $record['checked_at'] : 0 ) < $ttl;
+		$pending   = isset( $record['visibility'] ) && 'public' === $record['visibility'] && empty( $record['assets_loaded'] );
+		$recent    = time() - (int) ( isset( $record['details_attempt_at'] ) ? $record['details_attempt_at'] : 0 ) < 30 * MINUTE_IN_SECONDS;
+		if ( $fresh && ( $light || ! $pending || $recent ) ) {
+			return self::public_release( $record );
+		}
+		$updated = self::refresh_release( $source, $parts, $record, $light );
+		if ( is_wp_error( $updated ) ) {
+			if ( 'wp_store_github_not_found' === $updated->get_error_code() && empty( $record['tag_name'] ) ) {
+				// Remember "nothing to release" so catalog builds do not ask again for every repository.
+				$none = (int) apply_filters( 'wp_store_no_release_ttl', 6 * HOUR_IN_SECONDS, $full_name );
+				set_transient( $cache_key, array( 'none_until' => time() + $none ), $none );
 			}
+			// Preserve the last known release during outages and rate limits.
+			return ! empty( $record['tag_name'] ) ? self::public_release( $record ) : $updated;
 		}
-		if ( ! is_wp_error( $release ) ) {
-			set_transient( $cache_key, $release, 15 * MINUTE_IN_SECONDS );
-			set_transient( $stale_key, $release, 7 * 24 * HOUR_IN_SECONDS );
-			return $release;
-		}
-		// Preserve the last known release during API outages and rate limits.
-		if ( is_array( $stale ) ) {
-			return $stale;
-		}
-		return $release;
+		set_transient( $cache_key, $updated, 14 * DAY_IN_SECONDS );
+		return self::public_release( $updated );
 	}
 
 	/**
-	 * Resolve a release ZIP or authenticated API zipball URL.
+	 * Latest version string of a repository, without a leading "v".
 	 *
-	 * @param array  $source Source credentials.
+	 * @param array  $source    Source credentials.
 	 * @param string $full_name Owner/repository.
-	 * @param string $tag Optional tag.
+	 * @return string
+	 */
+	public static function latest_version( $source, $full_name ) {
+		$release = self::release( $source, $full_name, false, true );
+		return is_wp_error( $release ) || empty( $release['tag_name'] ) ? '' : ltrim( (string) $release['tag_name'], 'vV' );
+	}
+
+	/**
+	 * Resolve a package URL for a tag.
+	 *
+	 * Public repositories use the github.com archive (no REST quota); private ones
+	 * use the authenticated API zipball.
+	 *
+	 * @param array  $source    Source credentials.
+	 * @param string $full_name Owner/repository.
+	 * @param string $tag       Optional tag.
 	 * @return string|WP_Error
 	 */
 	public static function package( $source, $full_name, $tag = '' ) {
@@ -205,7 +611,11 @@ final class WP_Store_GitHub {
 				$tag = $release['tag_name'];
 			}
 		}
-		$tag = '' !== $tag ? $tag : 'HEAD';
+		$tag    = '' !== $tag ? $tag : 'HEAD';
+		$record = get_transient( self::release_key( $full_name ) );
+		if ( is_array( $record ) && isset( $record['visibility'] ) && 'public' === $record['visibility'] ) {
+			return WP_Store_Release_Parser::archive_url( $full_name, $tag );
+		}
 		return sprintf(
 			'https://api.github.com/repos/%s/%s/zipball/%s',
 			rawurlencode( $parts[0] ),
@@ -215,14 +625,38 @@ final class WP_Store_GitHub {
 	}
 
 	/**
+	 * Check a token and return the account it belongs to.
+	 *
+	 * @param array $source Source with a token.
+	 * @return array|WP_Error login (may be empty), quota.
+	 */
+	public static function verify( $source ) {
+		$limit = self::request( 'https://api.github.com/rate_limit', $source );
+		if ( is_wp_error( $limit ) ) {
+			return $limit;
+		}
+		$login = '';
+		$user  = self::request( 'https://api.github.com/user', $source );
+		if ( ! is_wp_error( $user ) && isset( $user['body']['login'] ) ) {
+			$login = sanitize_text_field( (string) $user['body']['login'] );
+		}
+		return array(
+			'login' => $login,
+			'quota' => self::quota( $source ),
+		);
+	}
+
+	/**
 	 * Download a package to a temporary file.
 	 *
-	 * @param string $url GitHub package URL.
+	 * The token is only ever sent to api.github.com, never to github.com archive or asset URLs.
+	 *
+	 * @param string $url    GitHub package URL.
 	 * @param array  $source Source credentials.
 	 * @return string|WP_Error
 	 */
 	public static function download( $url, $source ) {
-		$headers = self::headers( $source );
+		$headers = self::headers( $source, 0 === strpos( $url, 'https://api.github.com/' ) );
 		if ( is_wp_error( $headers ) ) {
 			return $headers;
 		}

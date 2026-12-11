@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.6.2 -->
+<!-- WP_STORE_VERSION=1.7.0 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,13 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.7
+
+- **App Store style interface** – sidebar navigation, large titles, featured card, app rows with one-tap *Pobierz / Aktywuj / Aktualizuj* buttons and a product sheet with details.
+- **Faster updates that spare the GitHub API limit** – a background watcher (every 10–60 min, default 15) detects new releases without anyone opening wp-admin. Public repositories are checked through `github.com/<owner>/<repo>/releases/latest` (a redirect, no REST quota) and downloaded from public archive/release URLs. Private repositories use conditional requests (`ETag` / `If-None-Match`; a `304` costs nothing), per-source cooldowns and a proactive pause when the remaining quota gets low. Reading the WordPress update transients never blocks on the network.
+- **Sources and priorities** – add an owner, `owner/repo` or a GitHub URL, attach/replace/test/remove an encrypted token per source, choose *all repositories* or *selected repositories*, enable/disable or remove a source and drag sources to set priority (lower number wins slug collisions; WordPress.org is always last).
+- Optional `wp-store.json` fields `icon` and `description` customise how a repository appears.
 
 ## Features
 

@@ -32,7 +32,12 @@ final class WP_Store_Installer {
 	 */
 	public static function pre_download( $reply, $package, $upgrader, $hook_extra ) {
 		unset( $upgrader );
-		if ( false !== $reply || ! is_string( $package ) || 0 !== strpos( $package, 'https://api.github.com/repos/' ) ) {
+		if ( false !== $reply || ! is_string( $package ) ) {
+			return $reply;
+		}
+		$is_api    = 0 === strpos( $package, 'https://api.github.com/repos/' );
+		$is_public = 1 === preg_match( '#^https://github\.com/[^/]+/[^/]+/(?:archive|releases/download)/#', $package );
+		if ( ! $is_api && ! $is_public ) {
 			return $reply;
 		}
 		$type    = isset( $hook_extra['type'] ) ? sanitize_key( $hook_extra['type'] ) : '';
@@ -54,10 +59,11 @@ final class WP_Store_Installer {
 			return new WP_Error( 'wp_store_update_mapping', __( 'The GitHub update package type does not match the installed resource manifest.', 'wp-store' ) );
 		}
 		$parts = explode( '/', trim( (string) wp_parse_url( $package, PHP_URL_PATH ), '/' ) );
-		if ( count( $parts ) < 5 || 'repos' !== $parts[0] ) {
+		if ( $is_api && ( count( $parts ) < 5 || 'repos' !== $parts[0] ) ) {
 			return new WP_Error( 'wp_store_update_url', __( 'Invalid GitHub update package URL.', 'wp-store' ) );
 		}
-		$repo = rawurldecode( $parts[1] ) . '/' . rawurldecode( $parts[2] );
+		$offset = $is_api ? 1 : 0;
+		$repo   = rawurldecode( $parts[ $offset ] ) . '/' . rawurldecode( $parts[ $offset + 1 ] );
 		if ( strtolower( $repo ) !== strtolower( $mapping['repo_full_name'] ) ) {
 			return new WP_Error( 'wp_store_update_repo', __( 'The update package repository does not match the installed resource manifest.', 'wp-store' ) );
 		}
@@ -148,6 +154,53 @@ final class WP_Store_Installer {
 		if ( is_wp_error( $result ) || ! $result ) {
 			delete_transient( 'wps_pending' );
 			return is_wp_error( $result ) ? $result : new WP_Error( 'wp_store_install_failed', __( 'WordPress could not install the package.', 'wp-store' ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Update an installed plugin or theme through the native upgrader.
+	 *
+	 * Offers come from the update transient, so GitHub and WordPress.org updates
+	 * share one code path. A plugin that was active stays active.
+	 *
+	 * @param string $type       Plugin or theme.
+	 * @param string $identifier Plugin basename or theme stylesheet.
+	 * @return true|WP_Error
+	 */
+	public static function update( $type, $identifier ) {
+		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || '' === $identifier || 0 !== validate_file( $identifier ) ) {
+			return new WP_Error( 'wp_store_update_type', __( 'Unsupported resource type.', 'wp-store' ) );
+		}
+		$capability = 'plugin' === $type ? 'update_plugins' : 'update_themes';
+		if ( ! current_user_can( $capability ) ) {
+			return new WP_Error( 'wp_store_update_capability', __( 'You are not allowed to update this resource.', 'wp-store' ) );
+		}
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/update.php';
+
+		$skin = new Automatic_Upgrader_Skin();
+		if ( 'plugin' === $type ) {
+			$was_active = is_plugin_active( $identifier );
+			$upgrader   = new Plugin_Upgrader( $skin );
+		} else {
+			$was_active = false;
+			$upgrader   = new Theme_Upgrader( $skin );
+		}
+		$result = $upgrader->upgrade( $identifier );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( ! $result ) {
+			$errors = $skin->get_errors();
+			return is_wp_error( $errors ) && $errors->has_errors() ? $errors : new WP_Error( 'wp_store_update_failed', __( 'WordPress could not update the package.', 'wp-store' ) );
+		}
+		if ( 'plugin' === $type && $was_active && ! is_plugin_active( $identifier ) ) {
+			$activated = activate_plugin( $identifier, '', false, true );
+			if ( is_wp_error( $activated ) ) {
+				return $activated;
+			}
 		}
 		return true;
 	}
