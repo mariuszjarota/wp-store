@@ -51,7 +51,17 @@ final class WP_Store_Release_Parser_Test extends TestCase {
 	 */
 	public function test_cooldown_follows_retry_after_reset_and_ignores_permission_errors() {
 		$this->assertSame( 1100, WP_Store_Release_Parser::cooldown_until( 429, array( 'retry-after' => '100' ), 1000 ) );
-		$this->assertSame( 5000, WP_Store_Release_Parser::cooldown_until( 403, array( 'x-ratelimit-remaining' => '0', 'x-ratelimit-reset' => '5000' ), 1000 ) );
+		$this->assertSame(
+			5000,
+			WP_Store_Release_Parser::cooldown_until(
+				403,
+				array(
+					'x-ratelimit-remaining' => '0',
+					'x-ratelimit-reset'     => '5000',
+				),
+				1000
+			)
+		);
 		$this->assertSame( 4600, WP_Store_Release_Parser::cooldown_until( 403, array( 'x-ratelimit-remaining' => '0' ), 1000 ) );
 		$this->assertSame( 0, WP_Store_Release_Parser::cooldown_until( 403, array( 'x-ratelimit-remaining' => '4999' ), 1000 ) );
 		$this->assertSame( 0, WP_Store_Release_Parser::cooldown_until( 200, array(), 1000 ) );

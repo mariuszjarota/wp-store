@@ -17,11 +17,11 @@ final class WP_Store_Updater_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options']    = array();
-		$GLOBALS['wp_store_test_transients'] = array();
-		$GLOBALS['wp_store_test_filters']    = array();
+		$GLOBALS['wp_store_test_options']       = array();
+		$GLOBALS['wp_store_test_transients']    = array();
+		$GLOBALS['wp_store_test_filters']       = array();
 		$GLOBALS['wp_store_test_release_calls'] = 0;
-		$GLOBALS['wp_store_test_release']    = array(
+		$GLOBALS['wp_store_test_release']       = array(
 			'tag_name' => 'v2.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
 		);
@@ -424,9 +424,9 @@ final class WP_Store_Updater_Test extends TestCase {
 		$public                           = WP_Store_Updater::plugins( $transient );
 		$this->assertSame( $asset['browser_download_url'], $public->response['sample/sample.php']->package );
 
-		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_transients']         = array();
 		$GLOBALS['wp_store_test_release']['private'] = true;
-		$private = WP_Store_Updater::plugins(
+		$private                                     = WP_Store_Updater::plugins(
 			(object) array(
 				'checked'  => array( 'sample/sample.php' => '1.0.0' ),
 				'response' => array(),

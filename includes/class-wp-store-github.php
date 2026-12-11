@@ -371,8 +371,8 @@ final class WP_Store_GitHub {
 	/**
 	 * Convert a REST API release into a stored record.
 	 *
-	 * @param array $release Decoded API response.
-	 * @param array $base    Previous record.
+	 * @param array  $release Decoded API response.
+	 * @param array  $base    Previous record.
 	 * @param string $etag   Response ETag.
 	 * @return array
 	 */
@@ -556,10 +556,10 @@ final class WP_Store_GitHub {
 		if ( ! $force && ! empty( $record['none_until'] ) && (int) $record['none_until'] > time() ) {
 			return new WP_Error( 'wp_store_github_not_found', __( 'GitHub repository or release was not found or is not accessible.', 'wp-store' ) );
 		}
-		$ttl       = (int) apply_filters( 'wp_store_release_ttl', 10 * MINUTE_IN_SECONDS, $full_name );
-		$fresh     = ! $force && ! empty( $record['tag_name'] ) && time() - (int) ( isset( $record['checked_at'] ) ? $record['checked_at'] : 0 ) < $ttl;
-		$pending   = isset( $record['visibility'] ) && 'public' === $record['visibility'] && empty( $record['assets_loaded'] );
-		$recent    = time() - (int) ( isset( $record['details_attempt_at'] ) ? $record['details_attempt_at'] : 0 ) < 30 * MINUTE_IN_SECONDS;
+		$ttl     = (int) apply_filters( 'wp_store_release_ttl', 10 * MINUTE_IN_SECONDS, $full_name );
+		$fresh   = ! $force && ! empty( $record['tag_name'] ) && time() - (int) ( isset( $record['checked_at'] ) ? $record['checked_at'] : 0 ) < $ttl;
+		$pending = isset( $record['visibility'] ) && 'public' === $record['visibility'] && empty( $record['assets_loaded'] );
+		$recent  = time() - (int) ( isset( $record['details_attempt_at'] ) ? $record['details_attempt_at'] : 0 ) < 30 * MINUTE_IN_SECONDS;
 		if ( $fresh && ( $light || ! $pending || $recent ) ) {
 			return self::public_release( $record );
 		}

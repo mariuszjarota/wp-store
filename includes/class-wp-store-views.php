@@ -249,8 +249,8 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function sidebar( $tab, $search ) {
-		$counts = self::update_counts();
-		$badge  = $counts['plugins'] + $counts['themes'] + $counts['core'];
+		$counts     = self::update_counts();
+		$badge      = $counts['plugins'] + $counts['themes'] + $counts['core'];
 		$search_tab = 'themes' === $tab ? 'themes' : 'plugins';
 
 		echo '<aside class="wps-sidebar"><div class="wps-brand"><img class="wps-brand-logo" src="' . esc_url( WP_STORE_URL . 'assets/logo.svg' ) . '" alt=""><span class="wps-brand-name">WP Store</span></div>';
@@ -836,8 +836,8 @@ final class WP_Store_Views {
 				if ( ! $theme->exists() ) {
 					continue;
 				}
-				$offer     = (array) $offer;
-				$rows[]    = array(
+				$offer  = (array) $offer;
+				$rows[] = array(
 					'type'    => 'theme',
 					'file'    => $stylesheet,
 					'name'    => (string) $theme->get( 'Name' ),
@@ -947,7 +947,7 @@ final class WP_Store_Views {
 		echo '<ul class="wps-sources wps-sources--fixed"><li class="wps-source is-fixed"><div class="wps-source-main"><span class="wps-source-lock">';
 		self::icon( 'lock' );
 		echo '</span><span class="wps-icon wps-icon--sm wps-icon--plain">';
-		self::icon( 'wordpress' );
+		self::icon( 'WordPress' );
 		echo '</span><div class="wps-source-title"><strong>WordPress.org</strong><span>' . esc_html__( 'Oficjalny katalog · zawsze ostatni (priorytet 9999)', 'wp-store' ) . '</span></div>';
 		echo '<span class="wps-chip-static">' . esc_html( ! isset( $settings['wporg'] ) || $settings['wporg'] ? __( 'Włączone', 'wp-store' ) : __( 'Wyłączone w ustawieniach', 'wp-store' ) ) . '</span></div></li></ul>';
 
