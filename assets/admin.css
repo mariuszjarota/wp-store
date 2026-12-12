@@ -258,3 +258,5 @@
 .wps-bulk-summary li.is-error{color:var(--wps-red)}
 .wps-diag{margin:0;padding:0;list-style:none;font-size:13px}
 .wps-diag li{padding:4px 0;color:var(--wps-orange)}
+.wps-publisher{margin:-8px 0 18px}
+.wps-publisher label{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--wps-muted)}

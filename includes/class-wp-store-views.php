@@ -344,6 +344,25 @@ final class WP_Store_Views {
 		$settings = get_option( 'wp_store_settings', array() );
 		$wporg_on = ! isset( $settings['wporg'] ) || $settings['wporg'];
 
+		// Sources are providers (GitHub, WordPress.org); GitHub accounts are publishers
+		// inside the GitHub provider, never top-level tabs.
+		$github = array();
+		foreach ( WP_Store_Sources::ordered() as $source_id => $source_data ) {
+			if ( ! empty( $source_data['enabled'] ) ) {
+				$github[ $source_id ] = $source_data;
+			}
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog filter.
+		$publisher = isset( $_GET['publisher'] ) ? sanitize_key( wp_unslash( $_GET['publisher'] ) ) : '';
+		if ( isset( $github[ $source ] ) ) {
+			// Links from before the GitHub tab pointed at one account.
+			$publisher = $source;
+			$source    = 'github';
+		}
+		if ( 'github' !== $source || ! isset( $github[ $publisher ] ) ) {
+			$publisher = '';
+		}
+
 		self::head(
 			'theme' === $type ? __( 'Motywy', 'wp-store' ) : __( 'Wtyczki', 'wp-store' ),
 			'' !== $search
@@ -366,21 +385,32 @@ final class WP_Store_Views {
 			) . '">' . esc_html( $label ) . '</a>';
 		};
 		$chip( 'all', __( 'Wszystkie', 'wp-store' ) );
-		foreach ( WP_Store_Sources::ordered() as $source_id => $source_data ) {
-			if ( ! empty( $source_data['enabled'] ) ) {
-				$chip( $source_id, $source_data['owner'] );
-			}
+		if ( ! empty( $github ) ) {
+			$chip( 'github', 'GitHub' );
 		}
 		if ( $wporg_on ) {
 			$chip( 'wordpress.org', 'WordPress.org' );
 		}
 		echo '</div>';
 
+		// Optional narrowing by publisher, shown only for GitHub and only when it can help.
+		if ( 'github' === $source && count( $github ) > 1 ) {
+			echo '<form class="wps-publisher" method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '"><input type="hidden" name="page" value="wp-store"><input type="hidden" name="tab" value="' . esc_attr( $tab ) . '"><input type="hidden" name="source" value="github">';
+			if ( '' !== $search ) {
+				echo '<input type="hidden" name="s" value="' . esc_attr( $search ) . '">';
+			}
+			echo '<label>' . esc_html__( 'Wydawca', 'wp-store' ) . '<select class="wps-input wps-input--compact" name="publisher" data-autosubmit><option value="">' . esc_html__( 'Wszyscy wydawcy', 'wp-store' ) . '</option>';
+			foreach ( $github as $source_id => $source_data ) {
+				echo '<option value="' . esc_attr( $source_id ) . '" ' . selected( $publisher, $source_id, false ) . '>' . esc_html( WP_Store_Sources::publisher_name( $source_data ) ) . '</option>';
+			}
+			echo '</select></label><noscript><button type="submit" class="wps-btn wps-btn--soft">' . esc_html__( 'Filtruj', 'wp-store' ) . '</button></noscript></form>';
+		}
+
 		$seen  = array();
 		$items = array();
 		if ( 'wordpress.org' !== $source ) {
 			foreach ( WP_Store_Sources::all_repos( $type ) as $repository ) {
-				if ( 'all' !== $source && $source !== $repository['source_id'] ) {
+				if ( '' !== $publisher && $publisher !== $repository['source_id'] ) {
 					continue;
 				}
 				$slug = sanitize_title( $repository['repo'] );
@@ -395,7 +425,7 @@ final class WP_Store_Views {
 				$items[]       = array(
 					'name'        => $label,
 					'slug'        => $slug,
-					'author'      => ! empty( $repository['author'] ) ? $repository['author'] : $repository['owner'],
+					'author'      => ! empty( $repository['author'] ) ? $repository['author'] : ( isset( $github[ $repository['source_id'] ] ) ? WP_Store_Sources::publisher_name( $github[ $repository['source_id'] ] ) : $repository['owner'] ),
 					'requires'    => isset( $repository['requires'] ) ? $repository['requires'] : '',
 					'version'     => isset( $repository['version'] ) ? $repository['version'] : '',
 					'description' => $repository['description'],

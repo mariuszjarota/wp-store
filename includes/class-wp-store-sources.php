@@ -972,6 +972,42 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Publisher name of a source: the GitHub profile's full name, else the login.
+	 *
+	 * Reads the cache only, so rendering a page never waits for GitHub; the name is
+	 * filled in by the background catalog refresh.
+	 *
+	 * @param array $source GitHub source.
+	 * @return string
+	 */
+	public static function publisher_name( $source ) {
+		$cached = get_transient( 'wps_publisher_' . md5( $source['id'] ) );
+		return is_string( $cached ) && '' !== $cached ? $cached : (string) $source['owner'];
+	}
+
+	/**
+	 * Cache the publisher's profile name for a week.
+	 *
+	 * A failed lookup is not cached, so the next refresh retries it.
+	 *
+	 * @param array $source GitHub source.
+	 * @return void
+	 */
+	private static function refresh_publisher( $source ) {
+		$key    = 'wps_publisher_' . md5( $source['id'] );
+		$cached = get_transient( $key );
+		if ( is_string( $cached ) && '' !== $cached ) {
+			return;
+		}
+		$profile = WP_Store_GitHub::get( 'https://api.github.com/users/' . rawurlencode( $source['owner'] ), $source );
+		if ( is_wp_error( $profile ) || ! is_array( $profile ) ) {
+			return;
+		}
+		$name = isset( $profile['name'] ) && is_string( $profile['name'] ) ? trim( sanitize_text_field( $profile['name'] ) ) : '';
+		set_transient( $key, '' !== $name ? $name : (string) $source['owner'], 7 * DAY_IN_SECONDS );
+	}
+
+	/**
 	 * Repositories of a source that could not be read, with what to do about it.
 	 *
 	 * @param string $id Source key.
@@ -1190,6 +1226,7 @@ final class WP_Store_Sources {
 		if ( is_wp_error( $repositories ) ) {
 			return $repositories;
 		}
+		self::refresh_publisher( $source );
 		$output    = array();
 		$processed = 0;
 		$total     = count( $repositories );
