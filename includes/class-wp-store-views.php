@@ -242,10 +242,9 @@ final class WP_Store_Views {
 	}
 
 	/**
-	 * Left navigation with search.
+	 * Left navigation.
 	 *
-	 * @param string $tab    Active tab.
-	 * @param string $search Search phrase.
+	 * @param string $tab Active tab.
 	 * @return void
 	 */
 	private static function sidebar( $tab, $search ) {
