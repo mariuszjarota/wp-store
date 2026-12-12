@@ -447,12 +447,6 @@ final class WP_Store_Updater {
 	}
 
 	/**
-	 * Prevent WP.org from replacing a mapped GitHub plugin update.
-	 *
-	 * @param object $transient Update transient.
-	 * @return object
-	 */
-	/**
 	 * Plugin files that must not receive WordPress.org updates.
 	 *
 	 * @return string[]
@@ -477,6 +471,12 @@ final class WP_Store_Updater {
 		update_option( 'wp_store_blocked_plugins', array_values( $list ), false );
 	}
 
+	/**
+	 * Prevent WP.org from replacing a mapped GitHub plugin update.
+	 *
+	 * @param object $transient Update transient.
+	 * @return object
+	 */
 	public static function guard_plugins( $transient ) {
 		if ( ! is_object( $transient ) || empty( $transient->response ) ) {
 			return $transient;
