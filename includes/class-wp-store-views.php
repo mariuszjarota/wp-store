@@ -387,14 +387,16 @@ final class WP_Store_Views {
 				if ( isset( $seen[ $slug ] ) ) {
 					continue;
 				}
-				if ( '' !== $search && false === stripos( $repository['repo'] . ' ' . $repository['description'], $search ) ) {
+				$label = ! empty( $repository['label'] ) ? $repository['label'] : $repository['repo'];
+				if ( '' !== $search && false === stripos( $repository['repo'] . ' ' . $label . ' ' . $repository['description'], $search ) ) {
 					continue;
 				}
 				$seen[ $slug ] = $repository['source_id'];
 				$items[]       = array(
-					'name'        => $repository['repo'],
+					'name'        => $label,
 					'slug'        => $slug,
-					'author'      => $repository['owner'],
+					'author'      => ! empty( $repository['author'] ) ? $repository['author'] : $repository['owner'],
+					'requires'    => isset( $repository['requires'] ) ? $repository['requires'] : '',
 					'version'     => isset( $repository['version'] ) ? $repository['version'] : '',
 					'description' => $repository['description'],
 					'image'       => isset( $repository['image'] ) ? $repository['image'] : '',
@@ -1010,6 +1012,11 @@ final class WP_Store_Views {
 		echo '<span class="wps-chip-static ' . ( $has_key ? 'is-private' : '' ) . '">';
 		self::icon( $has_key ? 'key' : 'github' );
 		echo esc_html( $has_key ? __( 'Token', 'wp-store' ) : __( 'Publiczne', 'wp-store' ) ) . '</span>';
+		$diagnostics = WP_Store_Sources::diagnostics( $id );
+		if ( ! empty( $diagnostics ) ) {
+			/* translators: %d: number of repositories the token cannot read. */
+			echo '<span class="wps-chip-static is-warn" title="' . esc_attr( implode( ' ', $diagnostics ) ) . '">' . esc_html( sprintf( __( 'Brak dostępu: %d', 'wp-store' ), count( $diagnostics ) ) ) . '</span>';
+		}
 		if ( $limited > 0 ) {
 			echo '<span class="wps-chip-static is-warn">' . esc_html__( 'Limit API', 'wp-store' ) . '</span>';
 		} elseif ( is_array( $status ) && 'ok' !== $status['state'] ) {
@@ -1028,6 +1035,15 @@ final class WP_Store_Views {
 
 		// Manage panel.
 		echo '<details class="wps-source-manage"><summary>' . esc_html__( 'Zarządzaj', 'wp-store' ) . '</summary><div class="wps-source-body">';
+
+		// Repositories the token cannot read, and what to change.
+		if ( ! empty( $diagnostics ) ) {
+			echo '<div class="wps-field"><h3>' . esc_html__( 'Brak dostępu do repozytoriów', 'wp-store' ) . '</h3><ul class="wps-diag">';
+			foreach ( $diagnostics as $message ) {
+				echo '<li>' . esc_html( $message ) . '</li>';
+			}
+			echo '</ul></div>';
+		}
 
 		// Token.
 		echo '<div class="wps-field"><h3>' . esc_html__( 'Token prywatny', 'wp-store' ) . '</h3>';

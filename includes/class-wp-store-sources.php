@@ -19,6 +19,13 @@ final class WP_Store_Sources {
 	const OPT = 'wp_store_sources';
 
 	/**
+	 * Layout of cached repository metadata. Bump it to rebuild the cache.
+	 *
+	 * @var int
+	 */
+	const META_SCHEMA = 2;
+
+	/**
 	 * Register default source and background catalog refresh.
 	 *
 	 * @return void
@@ -712,16 +719,87 @@ final class WP_Store_Sources {
 		if ( in_array( 'wordpress-plugin', $topics, true ) || in_array( 'wp-plugin', $topics, true ) ) {
 			return 'plugin';
 		}
-		if ( preg_match( '/^\\s*Plugin Name\\s*:/mi', $plugin_content ) ) {
+		if ( isset( self::parse_headers( $plugin_content, 'plugin' )['name'] ) ) {
 			return 'plugin';
 		}
 		if ( in_array( 'wordpress-theme', $topics, true ) || in_array( 'wp-theme', $topics, true ) ) {
 			return 'theme';
 		}
-		if ( preg_match( '/^\\s*Theme Name\\s*:/mi', $style_content ) ) {
+		if ( isset( self::parse_headers( $style_content, 'theme' )['name'] ) ) {
 			return 'theme';
 		}
 		return 'plugin';
+	}
+
+	/**
+	 * Read standard WordPress plugin or theme headers from file contents.
+	 *
+	 * Mirrors WordPress' own header parsing: only the first 8 KB are read and a
+	 * field must start its line, so a repository needs no manifest to be understood.
+	 *
+	 * @param string $content File contents (a plugin PHP file or style.css).
+	 * @param string $kind    Plugin or theme.
+	 * @return array Any of name, description, author, version, requires, requires_php.
+	 */
+	public static function parse_headers( $content, $kind = 'plugin' ) {
+		$content = str_replace( "\r", "\n", substr( (string) $content, 0, 8192 ) );
+		$fields  = array(
+			'name'         => 'theme' === $kind ? 'Theme Name' : 'Plugin Name',
+			'description'  => 'Description',
+			'author'       => 'Author',
+			'version'      => 'Version',
+			'requires'     => 'Requires at least',
+			'requires_php' => 'Requires PHP',
+		);
+		$headers = array();
+		foreach ( $fields as $key => $label ) {
+			if ( preg_match( '/^(?:[ \t]*<\?php)?[ \t\/*#@]*' . preg_quote( $label, '/' ) . ':(.*)$/mi', $content, $match ) ) {
+				$value = trim( (string) preg_replace( '/\s*(?:\*\/|\?>).*/', '', $match[1] ) );
+				if ( '' !== $value ) {
+					$headers[ $key ] = sanitize_text_field( $value );
+				}
+			}
+		}
+		return $headers;
+	}
+
+	/**
+	 * Whether a path may be served as a repository image.
+	 *
+	 * @param mixed $path Repository-relative path.
+	 * @return bool
+	 */
+	public static function is_asset_path( $path ) {
+		return is_string( $path ) && false === strpos( $path, '..' ) && 1 === preg_match( '#^(?:[A-Za-z0-9_-]+/){0,2}[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:png|jpe?g|gif|svg|webp)$#i', $path );
+	}
+
+	/**
+	 * List a repository directory through the contents API.
+	 *
+	 * @param array  $source     GitHub source.
+	 * @param array  $repository Slim repository record.
+	 * @param string $dir        Directory, empty for the repository root.
+	 * @return array|WP_Error Map of repository path to entry type (file or dir).
+	 */
+	private static function list_dir( $source, $repository, $dir = '' ) {
+		$url = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/contents';
+		if ( '' !== $dir ) {
+			$url .= '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $dir ) ) );
+		}
+		if ( '' !== $repository['default_branch'] ) {
+			$url .= '?ref=' . rawurlencode( $repository['default_branch'] );
+		}
+		$response = WP_Store_GitHub::get( $url, $source );
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$entries = array();
+		foreach ( $response as $entry ) {
+			if ( is_array( $entry ) && isset( $entry['name'], $entry['type'] ) && is_string( $entry['name'] ) ) {
+				$entries[ '' !== $dir ? $dir . '/' . $entry['name'] : $entry['name'] ] = (string) $entry['type'];
+			}
+		}
+		return $entries;
 	}
 
 	/**
@@ -752,9 +830,164 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Discover what a repository is from its own files, without any manifest.
+	 *
+	 * Private repositories are listed first so only files that exist are read. The
+	 * plugin header is looked up in {repository}.php and, failing that, in the other
+	 * root PHP files, because the main file need not be named after the repository.
+	 *
+	 * @param array $source     GitHub source.
+	 * @param array $repository Slim repository record.
+	 * @return array manifest, style, plugin, plugin_file, files and error (a WP_Error when access failed).
+	 */
+	private static function inspect_repository( $source, $repository ) {
+		$result  = array(
+			'manifest'    => array(),
+			'style'       => '',
+			'plugin'      => '',
+			'plugin_file' => '',
+			'files'       => array(),
+			'error'       => null,
+		);
+		$private = ! empty( $repository['private'] );
+		if ( $private ) {
+			$listing = self::list_dir( $source, $repository );
+			if ( is_wp_error( $listing ) ) {
+				$result['error'] = $listing;
+				return $result;
+			}
+			$result['files'] = $listing;
+			if ( isset( $listing['assets'] ) && 'dir' === $listing['assets'] ) {
+				$assets = self::list_dir( $source, $repository, 'assets' );
+				if ( is_array( $assets ) ) {
+					$result['files'] += $assets;
+				}
+			}
+		}
+		$files = $result['files'];
+		$has   = static function ( $path ) use ( $private, $files ) {
+			return ! $private || ( isset( $files[ $path ] ) && 'file' === $files[ $path ] );
+		};
+
+		if ( $has( 'wp-store.json' ) ) {
+			$manifest_text = self::read_file( $source, $repository, 'wp-store.json' );
+			$parsed        = is_string( $manifest_text ) ? json_decode( $manifest_text, true ) : null;
+			if ( is_array( $parsed ) ) {
+				$result['manifest'] = $parsed;
+			}
+		}
+		$explicit = isset( $result['manifest']['type'] ) ? $result['manifest']['type'] : '';
+
+		$style = null;
+		if ( 'plugin' !== $explicit && $has( 'style.css' ) ) {
+			$style = self::read_file( $source, $repository, 'style.css' );
+		}
+		$main = $repository['name'] . '.php';
+		$php  = null;
+		if ( 'theme' !== $explicit && $has( $main ) ) {
+			$php = self::read_file( $source, $repository, $main );
+		}
+		if ( is_wp_error( $style ) && is_wp_error( $php ) ) {
+			$result['error'] = $php;
+		}
+		$result['style'] = is_string( $style ) ? $style : '';
+		if ( is_string( $php ) ) {
+			$result['plugin']      = $php;
+			$result['plugin_file'] = $main;
+		}
+
+		$has_header = isset( self::parse_headers( $result['plugin'], 'plugin' )['name'] ) || isset( self::parse_headers( $result['style'], 'theme' )['name'] );
+		if ( ! $has_header && 'theme' !== $explicit && null === $result['error'] ) {
+			if ( ! $private ) {
+				$listing = self::list_dir( $source, $repository );
+				if ( is_array( $listing ) ) {
+					$result['files'] = $listing;
+				}
+			}
+			$tried = 0;
+			foreach ( $result['files'] as $path => $kind ) {
+				if ( 'file' !== $kind || false !== strpos( $path, '/' ) || '.php' !== substr( $path, -4 ) || in_array( $path, array( $main, 'index.php', 'uninstall.php' ), true ) ) {
+					continue;
+				}
+				if ( ++$tried > 6 ) {
+					break;
+				}
+				$content = self::read_file( $source, $repository, $path );
+				if ( is_string( $content ) && isset( self::parse_headers( $content, 'plugin' )['name'] ) ) {
+					$result['plugin']      = $content;
+					$result['plugin_file'] = $path;
+					break;
+				}
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Describe an access problem so an administrator knows what to change.
+	 *
+	 * @param array    $repository Slim repository record.
+	 * @param WP_Error $error      Error returned by GitHub.
+	 * @return string Empty when the error is temporary (rate limits) and not an access problem.
+	 */
+	private static function diagnostic_message( $repository, $error ) {
+		$name = $repository['name'];
+		switch ( $error->get_error_code() ) {
+			case 'wp_store_github_forbidden':
+				/* translators: %s: repository name. */
+				return sprintf( __( '%s: GitHub denied access. Grant the token Contents: read for this repository.', 'wp-store' ), $name );
+			case 'wp_store_github_auth':
+				/* translators: %s: repository name. */
+				return sprintf( __( '%s: GitHub rejected the token. Replace it with a valid one.', 'wp-store' ), $name );
+			case 'wp_store_github_not_found':
+				/* translators: %s: repository name. */
+				return sprintf( __( '%s: its files cannot be read. Give the token access to this repository with Metadata: read and Contents: read (or the repository is empty).', 'wp-store' ), $name );
+			case 'wp_store_github_rate_limit':
+			case 'wp_store_token_decrypt':
+				return '';
+		}
+		/* translators: 1: repository name, 2: error message. */
+		return sprintf( __( '%1$s: %2$s', 'wp-store' ), $name, $error->get_error_message() );
+	}
+
+	/**
+	 * Remember or clear the access problem of one repository.
+	 *
+	 * @param array         $source     GitHub source.
+	 * @param array         $repository Slim repository record.
+	 * @param WP_Error|null $error      Error to remember, or null when the repository is readable.
+	 * @return void
+	 */
+	private static function track_diagnostic( $source, $repository, $error ) {
+		$key         = 'wps_source_diag_' . md5( $source['id'] );
+		$diagnostics = get_transient( $key );
+		$diagnostics = is_array( $diagnostics ) ? $diagnostics : array();
+		$message     = is_wp_error( $error ) ? self::diagnostic_message( $repository, $error ) : '';
+		if ( '' !== $message ) {
+			$diagnostics[ $repository['name'] ] = $message;
+		} elseif ( ! is_wp_error( $error ) ) {
+			unset( $diagnostics[ $repository['name'] ] );
+		}
+		set_transient( $key, $diagnostics, 30 * DAY_IN_SECONDS );
+	}
+
+	/**
+	 * Repositories of a source that could not be read, with what to do about it.
+	 *
+	 * @param string $id Source key.
+	 * @return string[] Messages keyed by repository name.
+	 */
+	public static function diagnostics( $id ) {
+		$diagnostics = get_transient( 'wps_source_diag_' . md5( $id ) );
+		return is_array( $diagnostics ) ? $diagnostics : array();
+	}
+
+	/**
 	 * Fetch and cache normalized metadata for a GitHub repository.
 	 *
-	 * Metadata is rebuilt only when the repository changed on GitHub.
+	 * Metadata is rebuilt only when the repository changed on GitHub. A repository
+	 * that cannot be read is cached briefly, so fixing the token takes effect soon
+	 * and one inaccessible repository never prevents the others from loading.
 	 *
 	 * @param array $source GitHub source.
 	 * @param array $repository Slim repository record.
@@ -765,35 +998,40 @@ final class WP_Store_Sources {
 		$cache_key = 'wps_repo_meta_' . md5( strtolower( $full_name ) );
 		$cached    = get_transient( $cache_key );
 		$signature = $repository['pushed_at'] . '|' . $repository['updated_at'] . '|' . implode( ',', $repository['topics'] ) . '|' . $repository['description'];
-		if ( is_array( $cached ) && isset( $cached['signature'] ) && $cached['signature'] === $signature ) {
+		if ( is_array( $cached ) && isset( $cached['signature'], $cached['schema'] ) && $cached['signature'] === $signature && self::META_SCHEMA === $cached['schema'] ) {
 			return $cached;
 		}
 
-		$manifest      = array();
-		$manifest_text = self::read_file( $source, $repository, 'wp-store.json' );
-		if ( is_string( $manifest_text ) ) {
-			$parsed   = json_decode( $manifest_text, true );
-			$manifest = is_array( $parsed ) ? $parsed : array();
+		$inspection = self::inspect_repository( $source, $repository );
+		$problem    = $inspection['error'];
+		self::track_diagnostic( $source, $repository, $problem );
+		if ( is_wp_error( $problem ) && is_array( $cached ) ) {
+			return $cached;
 		}
-		$style_content  = '';
-		$plugin_content = '';
-		$explicit       = isset( $manifest['type'] ) && in_array( $manifest['type'], array( 'plugin', 'theme' ), true );
-		if ( ! $explicit ) {
-			$style = self::read_file( $source, $repository, 'style.css' );
-			$php   = self::read_file( $source, $repository, $repository['name'] . '.php' );
-			if ( is_wp_error( $style ) && is_wp_error( $php ) && is_array( $cached ) ) {
-				return $cached;
-			}
-			$style_content  = is_string( $style ) ? $style : '';
-			$plugin_content = is_string( $php ) ? $php : '';
-		}
+		$manifest       = $inspection['manifest'];
+		$style_content  = $inspection['style'];
+		$plugin_content = $inspection['plugin'];
+		$type           = self::classify_repository( $repository, array(), $manifest, $style_content, $plugin_content );
+		$headers        = self::parse_headers( 'theme' === $type ? $style_content : $plugin_content, $type );
 
-		$image = '';
-		if ( empty( $repository['private'] ) ) {
-			$candidates = array( 'assets/icon.svg', 'assets/icon.png', 'assets/logo.svg', 'assets/logo.png', 'icon.png' );
-			if ( ! empty( $manifest['icon'] ) && is_string( $manifest['icon'] ) && false === strpos( $manifest['icon'], '..' ) ) {
-				array_unshift( $candidates, ltrim( $manifest['icon'], '/' ) );
+		$candidates = 'theme' === $type
+			? array( 'screenshot.png', 'screenshot.jpg', 'assets/icon.svg', 'assets/icon.png', 'assets/logo.svg', 'assets/logo.png' )
+			: array( 'assets/icon.svg', 'assets/icon.png', 'assets/logo.svg', 'assets/logo.png', 'assets/icon-256x256.png', 'assets/icon-128x128.png', 'icon.png' );
+		if ( ! empty( $manifest['icon'] ) && is_string( $manifest['icon'] ) && self::is_asset_path( ltrim( $manifest['icon'], '/' ) ) ) {
+			array_unshift( $candidates, ltrim( $manifest['icon'], '/' ) );
+		}
+		$image       = '';
+		$image_asset = '';
+		if ( ! empty( $repository['private'] ) ) {
+			// A private image cannot be loaded by the browser: it is served by an
+			// authenticated endpoint of this plugin, so the token never leaves the server.
+			foreach ( $candidates as $icon_path ) {
+				if ( isset( $inspection['files'][ $icon_path ] ) && 'file' === $inspection['files'][ $icon_path ] ) {
+					$image_asset = $icon_path;
+					break;
+				}
 			}
+		} else {
 			$branch = '' !== $repository['default_branch'] ? $repository['default_branch'] : 'HEAD';
 			foreach ( array_slice( $candidates, 0, 4 ) as $icon_path ) {
 				$found = WP_Store_GitHub::raw( $full_name, $branch, $icon_path, true );
@@ -808,15 +1046,117 @@ final class WP_Store_Sources {
 		if ( '' === $description && ! empty( $manifest['description'] ) && is_string( $manifest['description'] ) ) {
 			$description = $manifest['description'];
 		}
+		if ( '' === $description && ! empty( $headers['description'] ) ) {
+			$description = $headers['description'];
+		}
 		$metadata = array(
-			'type'        => self::classify_repository( $repository, array(), $manifest, $style_content, $plugin_content ),
-			'image'       => $image,
-			'tags'        => array_slice( array_map( 'sanitize_text_field', $repository['topics'] ), 0, 6 ),
-			'description' => sanitize_text_field( $description ),
-			'signature'   => $signature,
+			'schema'       => self::META_SCHEMA,
+			'type'         => $type,
+			'image'        => $image,
+			'image_asset'  => $image_asset,
+			'name'         => isset( $headers['name'] ) ? $headers['name'] : '',
+			'author'       => isset( $headers['author'] ) ? $headers['author'] : '',
+			'requires'     => isset( $headers['requires'] ) ? $headers['requires'] : '',
+			'requires_php' => isset( $headers['requires_php'] ) ? $headers['requires_php'] : '',
+			'plugin_file'  => $inspection['plugin_file'],
+			'tags'         => array_slice( array_map( 'sanitize_text_field', $repository['topics'] ), 0, 6 ),
+			'description'  => sanitize_text_field( $description ),
+			'signature'    => $signature,
 		);
-		set_transient( $cache_key, $metadata, 30 * DAY_IN_SECONDS );
+		set_transient( $cache_key, $metadata, is_wp_error( $problem ) ? 15 * MINUTE_IN_SECONDS : 30 * DAY_IN_SECONDS );
 		return $metadata;
+	}
+
+	/**
+	 * Fetch a repository image for the authenticated proxy endpoint.
+	 *
+	 * Only images in known repositories of an existing source are served, so the
+	 * endpoint cannot be used to read arbitrary files or reach other hosts.
+	 *
+	 * @param string $source_id Source key.
+	 * @param string $repo_name Repository name (without owner).
+	 * @param string $path      Repository-relative image path.
+	 * @return array|WP_Error mime and data.
+	 */
+	public static function asset( $source_id, $repo_name, $path ) {
+		$source = self::get( $source_id );
+		if ( ! $source ) {
+			return new WP_Error( 'wp_store_asset_source', __( 'GitHub source not found.', 'wp-store' ) );
+		}
+		if ( ! is_string( $repo_name ) || 1 !== preg_match( '/^[A-Za-z0-9_.-]+$/', $repo_name ) || ! self::is_asset_path( $path ) ) {
+			return new WP_Error( 'wp_store_asset_path', __( 'Invalid image request.', 'wp-store' ) );
+		}
+		$repositories = self::repos( $source_id );
+		if ( is_wp_error( $repositories ) ) {
+			return $repositories;
+		}
+		$repository = null;
+		foreach ( $repositories as $candidate ) {
+			if ( is_array( $candidate ) && isset( $candidate['name'] ) && 0 === strcasecmp( (string) $candidate['name'], $repo_name ) ) {
+				$repository = $candidate;
+				break;
+			}
+		}
+		if ( null === $repository ) {
+			return new WP_Error( 'wp_store_asset_repo', __( 'The repository is not part of this source.', 'wp-store' ) );
+		}
+		$mimes = array(
+			'png'  => 'image/png',
+			'jpg'  => 'image/jpeg',
+			'jpeg' => 'image/jpeg',
+			'gif'  => 'image/gif',
+			'webp' => 'image/webp',
+			'svg'  => 'image/svg+xml',
+		);
+		$mime  = $mimes[ strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ];
+
+		$cache_key = 'wps_asset_' . md5( strtolower( $source_id . '|' . $repo_name . '|' . $path . '|' . ( isset( $repository['pushed_at'] ) ? $repository['pushed_at'] : '' ) ) );
+		$cached    = get_transient( $cache_key );
+		if ( is_string( $cached ) && '' !== $cached ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Binary image cached as Base64 so it survives the options table.
+			$data = base64_decode( $cached, true );
+			if ( is_string( $data ) && '' !== $data ) {
+				return array(
+					'mime' => $mime,
+					'data' => $data,
+				);
+			}
+		}
+		$content = self::read_file( $source, $repository, $path );
+		if ( is_wp_error( $content ) ) {
+			return $content;
+		}
+		if ( ! is_string( $content ) || '' === $content || strlen( $content ) > 1048576 ) {
+			return new WP_Error( 'wp_store_asset_missing', __( 'The image was not found or is larger than 1 MB.', 'wp-store' ) );
+		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Binary image cached as Base64 so it survives the options table.
+		set_transient( $cache_key, base64_encode( $content ), 6 * HOUR_IN_SECONDS );
+		return array(
+			'mime' => $mime,
+			'data' => $content,
+		);
+	}
+
+	/**
+	 * URL of the authenticated image endpoint for a private repository image.
+	 *
+	 * The URL carries only identifiers; the token stays on the server.
+	 *
+	 * @param string $source_id Source key.
+	 * @param string $repo_name Repository name.
+	 * @param string $path      Repository-relative image path.
+	 * @return string
+	 */
+	public static function asset_url( $source_id, $repo_name, $path ) {
+		return add_query_arg(
+			array(
+				'action' => 'wp_store_asset',
+				'source' => $source_id,
+				'repo'   => $repo_name,
+				'path'   => $path,
+			),
+			admin_url( 'admin-ajax.php' )
+		);
 	}
 
 	/**
@@ -875,6 +1215,10 @@ final class WP_Store_Sources {
 				'type'        => $metadata['type'],
 				'version'     => WP_Store_GitHub::latest_version( $source, $source['owner'] . '/' . $repository['name'] ),
 				'image'       => $metadata['image'],
+				'image_asset' => isset( $metadata['image_asset'] ) ? $metadata['image_asset'] : '',
+				'label'       => isset( $metadata['name'] ) ? $metadata['name'] : '',
+				'author'      => isset( $metadata['author'] ) ? $metadata['author'] : '',
+				'requires'    => isset( $metadata['requires'] ) ? $metadata['requires'] : '',
 				'tags'        => $metadata['tags'],
 				'updated_at'  => $repository['pushed_at'],
 			);
@@ -1020,6 +1364,10 @@ final class WP_Store_Sources {
 			foreach ( $catalog as $repository ) {
 				// Priorities are administrator settings and may change independently of cached metadata.
 				$repository['priority'] = self::priority( $id );
+				if ( ! empty( $repository['image_asset'] ) && isset( $repository['repo'] ) ) {
+					// Resolved on read so a changed site address never leaves stale image URLs cached.
+					$repository['image'] = self::asset_url( $id, $repository['repo'], $repository['image_asset'] );
+				}
 				if ( '' === $type || $type === $repository['type'] ) {
 					$output[] = $repository;
 				}

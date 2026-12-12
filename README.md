@@ -72,6 +72,8 @@ WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 3. Attach the token to the already-existing owner source. Do not create a second source for the private repository.
 4. WP Store encrypts the token with AES-256-GCM and never prints it in the admin UI.
 
+No `wp-store.json` is needed. A private repository is discovered, classified and described from its standard WordPress headers (`Plugin Name`, `Description`, `Author`, `Version`, `Requires at least`, `Requires PHP` in the main plugin file — which need not be named after the repository — or `Theme Name` in `style.css`). Its icon (`assets/icon.svg|png`, or `screenshot.png` for themes) is served to the admin through an authenticated endpoint of the plugin, so the token never reaches the browser. Packages and updates are downloaded through the GitHub API with the server-side token. If the token cannot read a repository, the **Źródła** screen names the repository and the permission to grant (Metadata: read, Contents: read); the other repositories keep loading.
+
 Set an explicit encryption secret in `wp-config.php` before storing a token:
 
 ```php
@@ -82,7 +84,7 @@ Keep the secret outside source control and back it up securely. If the key chang
 
 ## Catalog and resource lifecycle
 
-- Plugin and theme views are separated using an explicit `wp-store.json` manifest, WordPress repository topics and theme headers. Ambiguous GitHub repositories default to plugins and are never shown as themes.
+- Plugin and theme views are separated using an optional `wp-store.json` manifest, WordPress repository topics and the standard plugin/theme headers (a manifest is never required). Ambiguous GitHub repositories default to plugins and are never shown as themes.
 - WordPress.org queries use the native `plugins_api()` and `themes_api()` APIs.
 - GitHub repository lists and normalized release metadata are cached with a seven-day last-known-good fallback. Rate-limit responses trigger a per-source cooldown based on GitHub reset/retry headers, preventing request storms while the catalog continues to render cached entries. Resource icons use repository or release artwork, never the account avatar.
 - Installing a GitHub resource validates the ZIP before passing it to `Plugin_Upgrader` or `Theme_Upgrader`.

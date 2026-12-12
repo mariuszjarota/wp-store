@@ -1,0 +1,464 @@
+<?php
+/**
+ * Private GitHub repository discovery tests (#40).
+ *
+ * @package WP_Store
+ */
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * A private repository is understood from standard WordPress headers alone.
+ */
+final class WP_Store_Private_Repository_Test extends TestCase {
+	const API = 'https://api.github.com/repos/ExampleOrg/';
+
+	/**
+	 * Reset options, transients and the GitHub double.
+	 *
+	 * @return void
+	 */
+	protected function setUp(): void {
+		$GLOBALS['wp_store_test_options']         = array();
+		$GLOBALS['wp_store_test_transients']      = array();
+		$GLOBALS['wp_store_test_transient_ttl']   = array();
+		$GLOBALS['wp_store_test_github_response'] = null;
+		$GLOBALS['wp_store_test_github_routes']   = array();
+		$GLOBALS['wp_store_test_github_requests'] = array();
+		$GLOBALS['wp_store_test_github_raw']      = array();
+		$GLOBALS['wp_store_test_release']         = array(
+			'tag_name' => 'v1.2.0',
+			'html_url' => 'https://github.com/ExampleOrg/x/releases/tag/v1.2.0',
+		);
+	}
+
+	/**
+	 * Leave no routed GitHub state behind for other tests.
+	 *
+	 * @return void
+	 */
+	protected function tearDown(): void {
+		$GLOBALS['wp_store_test_github_routes'] = array();
+	}
+
+	/**
+	 * A raw GitHub repository record.
+	 *
+	 * @param string $name    Repository name.
+	 * @param bool   $private Whether it is private.
+	 * @return array
+	 */
+	private function repo( $name, $private = true ) {
+		return array(
+			'name'           => $name,
+			'html_url'       => 'https://github.com/ExampleOrg/' . $name,
+			'private'        => $private,
+			'default_branch' => 'main',
+			'description'    => '',
+			'topics'         => array(),
+			'updated_at'     => '2026-01-01T00:00:00Z',
+			'pushed_at'      => '2026-01-01T00:00:00Z',
+		);
+	}
+
+	/**
+	 * A contents API directory listing.
+	 *
+	 * @param array $entries Name => file|dir.
+	 * @return array
+	 */
+	private function listing( array $entries ) {
+		$list = array();
+		foreach ( $entries as $name => $type ) {
+			$list[] = array(
+				'name' => $name,
+				'type' => $type,
+			);
+		}
+		return $list;
+	}
+
+	/**
+	 * A contents API file response.
+	 *
+	 * @param string $text File contents.
+	 * @return array
+	 */
+	private function file( $text ) {
+		return array(
+			'content'  => base64_encode( $text ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Test fixture mimics the GitHub API.
+			'encoding' => 'base64',
+		);
+	}
+
+	/**
+	 * Create a source limited to the given repositories, with GitHub routes.
+	 *
+	 * @param array $repos Repository name => route map (relative to the repository URL).
+	 * @return array Source.
+	 */
+	private function source_with( array $repos ) {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Sources::set_scope( $source['id'], 'selected' );
+		foreach ( $repos as $name => $routes ) {
+			WP_Store_Sources::include_repo( $source['id'], $name );
+			$GLOBALS['wp_store_test_github_routes'][ self::API . $name ] = $routes['repo'];
+			foreach ( $routes['routes'] as $suffix => $response ) {
+				$GLOBALS['wp_store_test_github_routes'][ self::API . $name . $suffix ] = $response;
+			}
+		}
+		return WP_Store_Sources::get( $source['id'] );
+	}
+
+	/**
+	 * Build the catalog and return its items keyed by repository.
+	 *
+	 * @param array $source Source.
+	 * @return array
+	 */
+	private function catalog( array $source ) {
+		WP_Store_Sources::refresh_catalogs( 0.0, true );
+		$items = array();
+		$stored = isset( $GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] ) ? $GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] : array();
+		foreach ( $stored as $item ) {
+			$items[ $item['repo'] ] = $item;
+		}
+		return $items;
+	}
+
+	/**
+	 * Standard plugin headers are enough: no manifest, and the main file is found
+	 * even though it is not named after the repository.
+	 *
+	 * @return void
+	 */
+	public function test_private_plugin_is_discovered_from_headers_without_a_manifest() {
+		$header = "<?php\n/**\n * Plugin Name: Biuro App\n * Description: Leads and offers.\n * Author: Dobry Elektryk\n * Version: 1.4.0\n * Requires at least: 6.5\n * Requires PHP: 7.4\n */\n";
+		$source = $this->source_with(
+			array(
+				'de-biuro' => array(
+					'repo'   => $this->repo( 'de-biuro' ),
+					'routes' => array(
+						'/contents?ref=main'                 => $this->listing(
+							array(
+								'biuro-app.php' => 'file',
+								'index.php'     => 'file',
+								'assets'        => 'dir',
+							)
+						),
+						'/contents/assets?ref=main'          => $this->listing( array( 'icon.svg' => 'file' ) ),
+						'/contents/biuro-app.php?ref=main'   => $this->file( $header ),
+					),
+				),
+			)
+		);
+
+		$items = $this->catalog( $source );
+
+		$this->assertArrayHasKey( 'de-biuro', $items );
+		$item = $items['de-biuro'];
+		$this->assertSame( 'plugin', $item['type'] );
+		$this->assertTrue( $item['private'] );
+		$this->assertSame( 'Biuro App', $item['label'] );
+		$this->assertSame( 'Dobry Elektryk', $item['author'] );
+		$this->assertSame( '6.5', $item['requires'] );
+		$this->assertSame( 'Leads and offers.', $item['description'] );
+		$this->assertSame( '1.2.0', $item['version'], 'the version still comes from the GitHub release' );
+		foreach ( $GLOBALS['wp_store_test_github_requests'] as $url ) {
+			$this->assertStringNotContainsString( 'wp-store.json', $url, 'a manifest must never be required' );
+		}
+	}
+
+	/**
+	 * A private theme is recognised from style.css and uses screenshot.png as image.
+	 *
+	 * @return void
+	 */
+	public function test_private_theme_uses_style_header_and_screenshot() {
+		$style  = "/*\nTheme Name: De Motyw\nAuthor: Mariusz\nVersion: 2.0.0\nRequires at least: 6.4\n*/\n";
+		$source = $this->source_with(
+			array(
+				'de-motyw' => array(
+					'repo'   => $this->repo( 'de-motyw' ),
+					'routes' => array(
+						'/contents?ref=main'              => $this->listing(
+							array(
+								'style.css'      => 'file',
+								'screenshot.png' => 'file',
+							)
+						),
+						'/contents/style.css?ref=main'    => $this->file( $style ),
+					),
+				),
+			)
+		);
+
+		$item = $this->catalog( $source )['de-motyw'];
+
+		$this->assertSame( 'theme', $item['type'] );
+		$this->assertSame( 'De Motyw', $item['label'] );
+		$this->assertSame( 'screenshot.png', $item['image_asset'] );
+	}
+
+	/**
+	 * The icon of a private repository is served by the authenticated endpoint;
+	 * the URL carries identifiers only and never a token.
+	 *
+	 * @return void
+	 */
+	public function test_private_icon_uses_the_proxy_url_without_secrets() {
+		$source = $this->source_with(
+			array(
+				'de-cennik' => array(
+					'repo'   => $this->repo( 'de-cennik' ),
+					'routes' => array(
+						'/contents?ref=main'                     => $this->listing(
+							array(
+								'de-cennik.php' => 'file',
+								'assets'        => 'dir',
+							)
+						),
+						'/contents/assets?ref=main'              => $this->listing( array( 'icon.png' => 'file' ) ),
+						'/contents/de-cennik.php?ref=main'       => $this->file( "<?php\n/* Plugin Name: Cennik */\n" ),
+					),
+				),
+			)
+		);
+		$this->catalog( $source );
+
+		$items = WP_Store_Sources::all_repos( 'plugin' );
+
+		$this->assertCount( 1, $items );
+		$this->assertStringStartsWith( 'https://example.test/wp-admin/admin-ajax.php?action=wp_store_asset', $items[0]['image'] );
+		$this->assertStringContainsString( 'repo=de-cennik', $items[0]['image'] );
+		$this->assertStringNotContainsString( 'raw.githubusercontent.com', $items[0]['image'] );
+		$this->assertStringNotContainsString( 'token', strtolower( $items[0]['image'] ) );
+	}
+
+	/**
+	 * Losing access to one repository must not hide the others, and the reason
+	 * must say which permission to grant.
+	 *
+	 * @return void
+	 */
+	public function test_an_inaccessible_repository_does_not_block_the_others() {
+		$source = $this->source_with(
+			array(
+				'de-ok'     => array(
+					'repo'   => $this->repo( 'de-ok' ),
+					'routes' => array(
+						'/contents?ref=main'          => $this->listing( array( 'de-ok.php' => 'file' ) ),
+						'/contents/de-ok.php?ref=main' => $this->file( "<?php\n/* Plugin Name: OK */\n" ),
+					),
+				),
+				'de-denied' => array(
+					'repo'   => $this->repo( 'de-denied' ),
+					'routes' => array(
+						'/contents?ref=main' => new WP_Error( 'wp_store_github_forbidden', 'denied' ),
+					),
+				),
+			)
+		);
+
+		$items       = $this->catalog( $source );
+		$diagnostics = WP_Store_Sources::diagnostics( $source['id'] );
+
+		$this->assertArrayHasKey( 'de-ok', $items );
+		$this->assertSame( 'OK', $items['de-ok']['label'] );
+		$this->assertArrayHasKey( 'de-denied', $items, 'the repository stays listed' );
+		$this->assertArrayHasKey( 'de-denied', $diagnostics );
+		$this->assertStringContainsString( 'Contents: read', $diagnostics['de-denied'] );
+		$this->assertArrayNotHasKey( 'de-ok', $diagnostics );
+	}
+
+	/**
+	 * A missing token permission is reported for a repository GitHub hides (404).
+	 *
+	 * @return void
+	 */
+	public function test_hidden_repository_contents_are_explained() {
+		$source = $this->source_with(
+			array(
+				'de-hidden' => array(
+					'repo'   => $this->repo( 'de-hidden' ),
+					'routes' => array(),
+				),
+			)
+		);
+
+		$this->catalog( $source );
+		$diagnostics = WP_Store_Sources::diagnostics( $source['id'] );
+
+		$this->assertStringContainsString( 'Metadata: read and Contents: read', $diagnostics['de-hidden'] );
+	}
+
+	/**
+	 * Fixing the token takes effect soon: a failed inspection is cached briefly
+	 * and the warning disappears once the repository can be read.
+	 *
+	 * @return void
+	 */
+	public function test_failed_inspection_is_retried_and_the_warning_clears() {
+		$source = $this->source_with(
+			array(
+				'de-fix' => array(
+					'repo'   => $this->repo( 'de-fix' ),
+					'routes' => array(
+						'/contents?ref=main' => new WP_Error( 'wp_store_github_forbidden', 'denied' ),
+					),
+				),
+			)
+		);
+		$this->catalog( $source );
+		$key = 'wps_repo_meta_' . md5( 'exampleorg/de-fix' );
+		$this->assertSame( 15 * MINUTE_IN_SECONDS, $GLOBALS['wp_store_test_transient_ttl'][ $key ], 'a failed inspection must not be cached for long' );
+		$this->assertNotEmpty( WP_Store_Sources::diagnostics( $source['id'] ) );
+
+		// The administrator grants Contents: read; the short cache expires.
+		unset( $GLOBALS['wp_store_test_transients'][ $key ] );
+		$GLOBALS['wp_store_test_github_routes'][ self::API . 'de-fix/contents?ref=main' ]           = $this->listing( array( 'de-fix.php' => 'file' ) );
+		$GLOBALS['wp_store_test_github_routes'][ self::API . 'de-fix/contents/de-fix.php?ref=main' ] = $this->file( "<?php\n/* Plugin Name: Fixed */\n" );
+
+		$items = $this->catalog( $source );
+
+		$this->assertSame( 'Fixed', $items['de-fix']['label'] );
+		$this->assertSame( array(), WP_Store_Sources::diagnostics( $source['id'] ) );
+		$this->assertSame( 30 * DAY_IN_SECONDS, $GLOBALS['wp_store_test_transient_ttl'][ $key ] );
+	}
+
+	/**
+	 * Public repositories keep working as before: raw files, direct image URL.
+	 *
+	 * @return void
+	 */
+	public function test_public_repository_regression() {
+		$GLOBALS['wp_store_test_github_raw'] = array(
+			'ExampleOrg/pub-plugin/pub-plugin.php' => "<?php\n/* Plugin Name: Public Plugin\n * Author: Someone */\n",
+			'ExampleOrg/pub-plugin/assets/icon.svg' => '<svg/>',
+		);
+		$source = $this->source_with(
+			array(
+				'pub-plugin' => array(
+					'repo'   => $this->repo( 'pub-plugin', false ),
+					'routes' => array(),
+				),
+			)
+		);
+
+		$item = $this->catalog( $source )['pub-plugin'];
+
+		$this->assertSame( 'plugin', $item['type'] );
+		$this->assertSame( 'Public Plugin', $item['label'] );
+		$this->assertSame( 'Someone', $item['author'] );
+		$this->assertSame( 'https://raw.githubusercontent.com/ExampleOrg/pub-plugin/main/assets/icon.svg', $item['image'] );
+		$this->assertSame( '', $item['image_asset'] );
+		$this->assertSame( array(), WP_Store_Sources::diagnostics( $source['id'] ) );
+	}
+
+	/**
+	 * Header parsing follows WordPress' rules.
+	 *
+	 * @return void
+	 */
+	public function test_header_parser_reads_standard_fields() {
+		$headers = WP_Store_Sources::parse_headers( "<?php\n/**\n * Plugin Name: My Plugin\n * Plugin URI: https://example.com\n * Author: Jane Doe\n * Author URI: https://jane.example\n * Version: 3.1.4\n * Requires at least: 6.5\n * Requires PHP: 8.0 */\n" );
+
+		$this->assertSame( 'My Plugin', $headers['name'] );
+		$this->assertSame( 'Jane Doe', $headers['author'], 'Author URI must not be mistaken for Author' );
+		$this->assertSame( '3.1.4', $headers['version'] );
+		$this->assertSame( '6.5', $headers['requires'] );
+		$this->assertSame( '8.0', $headers['requires_php'] );
+		$this->assertArrayNotHasKey( 'description', $headers );
+		$this->assertSame( array(), WP_Store_Sources::parse_headers( 'no headers here' ) );
+		$this->assertSame( 'Skin', WP_Store_Sources::parse_headers( "/*\nTheme Name: Skin\n*/", 'theme' )['name'] );
+	}
+
+	/**
+	 * Only plain image paths may be requested through the proxy.
+	 *
+	 * @return void
+	 */
+	public function test_asset_paths_are_restricted_to_images() {
+		foreach ( array( 'assets/icon.svg', 'assets/icon-256x256.png', 'screenshot.jpg', 'assets/img/logo.webp' ) as $path ) {
+			$this->assertTrue( WP_Store_Sources::is_asset_path( $path ), $path );
+		}
+		foreach ( array( '../wp-config.php', 'assets/../secret.png', 'wp-store.json', 'assets/icon.php', '/etc/passwd', 'a/b/c/d.png', 'assets/icon.png%00.php', '' ) as $path ) {
+			$this->assertFalse( WP_Store_Sources::is_asset_path( $path ), $path );
+		}
+		$this->assertFalse( WP_Store_Sources::is_asset_path( null ) );
+	}
+
+	/**
+	 * The proxy serves images of listed repositories and nothing else.
+	 *
+	 * @return void
+	 */
+	public function test_asset_proxy_serves_only_known_repositories_and_images() {
+		$source = $this->source_with(
+			array(
+				'de-img' => array(
+					'repo'   => $this->repo( 'de-img' ),
+					'routes' => array(
+						'/contents/assets/icon.png?ref=main' => $this->file( 'PNGDATA' ),
+					),
+				),
+			)
+		);
+		WP_Store_Sources::repos( $source['id'], true );
+
+		$asset = WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png' );
+		$this->assertIsArray( $asset );
+		$this->assertSame( 'image/png', $asset['mime'] );
+		$this->assertSame( 'PNGDATA', $asset['data'] );
+
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::asset( $source['id'], 'other-repo', 'assets/icon.png' ), 'a repository outside the source' );
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::asset( $source['id'], 'de-img', 'wp-config.php' ), 'not an image path' );
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::asset( $source['id'], '../de-img', 'assets/icon.png' ), 'a traversal in the repository name' );
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::asset( 'missing', 'de-img', 'assets/icon.png' ), 'an unknown source' );
+	}
+
+	/**
+	 * A second request is answered from the cache without calling GitHub again.
+	 *
+	 * @return void
+	 */
+	public function test_asset_proxy_caches_images() {
+		$source = $this->source_with(
+			array(
+				'de-img' => array(
+					'repo'   => $this->repo( 'de-img' ),
+					'routes' => array(
+						'/contents/assets/icon.png?ref=main' => $this->file( 'PNGDATA' ),
+					),
+				),
+			)
+		);
+		WP_Store_Sources::repos( $source['id'], true );
+		WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png' );
+		$calls = count( $GLOBALS['wp_store_test_github_requests'] );
+
+		$again = WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png' );
+
+		$this->assertSame( 'PNGDATA', $again['data'] );
+		$this->assertSame( $calls, count( $GLOBALS['wp_store_test_github_requests'] ) );
+	}
+
+	/**
+	 * An image that cannot be read reports a clear error instead of empty output.
+	 *
+	 * @return void
+	 */
+	public function test_asset_proxy_reports_missing_images() {
+		$source = $this->source_with(
+			array(
+				'de-img' => array(
+					'repo'   => $this->repo( 'de-img' ),
+					'routes' => array(),
+				),
+			)
+		);
+		WP_Store_Sources::repos( $source['id'], true );
+
+		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png' ) );
+	}
+}

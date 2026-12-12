@@ -29,6 +29,7 @@ final class WP_Store_Admin {
 			'check_updates' => 'check_updates_ajax',
 			'sync_catalog'  => 'sync_catalog_ajax',
 			'priorities'    => 'priorities',
+			'asset'         => 'asset_ajax',
 		);
 		foreach ( $ajax as $action => $callback ) {
 			add_action( 'wp_ajax_wp_store_' . $action, array( __CLASS__, $callback ) );
@@ -528,6 +529,38 @@ final class WP_Store_Admin {
 				'file'    => $file,
 			)
 		);
+	}
+
+	/**
+	 * Serve a private repository image through the server-side token.
+	 *
+	 * The browser only ever sees this URL, never the token. Access needs a logged-in
+	 * administrator, and WP_Store_Sources::asset() accepts only known repositories
+	 * and image paths. The request changes no state, so no nonce is involved.
+	 *
+	 * @return void
+	 */
+	public static function asset_ajax() {
+		if ( ! current_user_can( 'install_plugins' ) && ! current_user_can( 'install_themes' ) ) {
+			status_header( 403 );
+			exit;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only image request; it changes no state.
+		$source = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : '';
+		$repo   = isset( $_GET['repo'] ) ? sanitize_text_field( wp_unslash( $_GET['repo'] ) ) : '';
+		$path   = isset( $_GET['path'] ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$asset = WP_Store_Sources::asset( $source, $repo, $path );
+		if ( is_wp_error( $asset ) ) {
+			status_header( 404 );
+			exit;
+		}
+		header( 'Content-Type: ' . $asset['mime'] );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Cache-Control: private, max-age=3600' );
+		header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox" );
+		echo $asset['data']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Binary image data with a fixed image content type.
+		exit;
 	}
 
 	/**
