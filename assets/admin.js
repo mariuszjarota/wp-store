@@ -290,35 +290,37 @@
 	if (sync) {
 		var bar = $('.wps-progress span', sync);
 		var count = $('.wps-sync-count', sync);
+		var alertBox = $('.wps-sync-alert', sync);
 		var errBox = $('.wps-sync-error', sync);
+		var retryText = $('.wps-sync-retrytext', sync);
+		var actions = $('.wps-sync-actions', sync);
 		var retry = $('.wps-sync-retry', sync);
+		var dismiss = $('.wps-sync-dismiss', sync);
 		var step = 0;
-		var dismiss = document.createElement('button');
-		dismiss.type = 'button';
-		dismiss.className = 'wps-btn wps-btn--soft';
-		dismiss.textContent = '×';
-		dismiss.hidden = true;
-		dismiss.setAttribute('aria-label', t.close || 'Close');
-		retry.parentNode.appendChild(dismiss);
-		dismiss.addEventListener('click', function () { sync.remove(); });
 		var failures = 0;
 		var timer = null;
 		var stop = function () {
 			if (timer) { window.clearInterval(timer); timer = null; }
 		};
+		var showError = function (on) {
+			sync.classList.toggle('is-error', on);
+			alertBox.hidden = !on;
+			actions.hidden = !on;
+			sync.setAttribute('aria-busy', on ? 'false' : 'true');
+		};
+		dismiss.addEventListener('click', function () { stop(); sync.remove(); });
 		/* Wait 3 s, then 6, 12, 24 ... never more than 3 minutes. */
 		var scheduleRetry = function (text) {
 			var wait = Math.min(180, 3 * Math.pow(2, failures));
 			failures += 1;
 			stop();
+			errBox.textContent = text;
+			showError(true);
 			var tick = function () {
-				errBox.textContent = text + ' ' + fmt(t.retryIn, [wait]);
+				retryText.textContent = fmt(t.retryIn, [wait]);
 				if (wait <= 0) { stop(); run(); return; }
 				wait -= 1;
 			};
-			errBox.hidden = false;
-			retry.hidden = false;
-			dismiss.hidden = false;
 			tick();
 			timer = window.setInterval(tick, 1000);
 		};
@@ -326,16 +328,14 @@
 			stop();
 			if (step > 200) {
 				errBox.textContent = t.syncFailed;
-				errBox.hidden = false;
-				retry.hidden = false;
-				dismiss.hidden = false;
+				retryText.textContent = '';
+				showError(true);
 				return;
 			}
-			errBox.hidden = true;
-			retry.hidden = true;
+			showError(false);
 			post('wp_store_sync_catalog', { step: step }).then(function (res) {
 				if (!res.success) {
-					scheduleRetry(message(res) || t.syncFailed);
+					scheduleRetry(res.data && res.data.message && res.data.message !== t.failed ? res.data.message : t.syncFailed);
 					return;
 				}
 				failures = 0;

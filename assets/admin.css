@@ -196,10 +196,20 @@
 @keyframes wps-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 /* Sync overlay */
 .wps-sync{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(245,245,247,.82);backdrop-filter:blur(14px)}
-.wps-sync-card{width:min(420px,90vw);padding:32px;border-radius:22px;background:#fff;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.wps-sync-card{transition:box-shadow .2s;width:min(420px,90vw);padding:32px;border-radius:22px;background:#fff;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.18)}
 .wps-sync-card h2{margin:12px 0 6px;padding:0;font-size:20px}
 .wps-sync-text,.wps-sync-count{color:var(--wps-muted);font-size:13.5px;margin:0 0 14px}
-.wps-sync-error{color:var(--wps-red);font-size:13px}
+.wps-sync-card .wps-progress{margin:0 0 12px}
+.wps-sync-alert{display:flex;gap:12px;align-items:flex-start;text-align:left;margin:18px 0 16px;padding:14px 16px;border-radius:14px;background:#fff6e5;box-shadow:inset 0 0 0 1px rgba(199,106,0,.22)}
+.wps-sync-alert[hidden],.wps-sync-actions[hidden]{display:none}
+.wps-sync-alert div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wps-sync-alert-icon{flex:none;width:24px;height:24px;border-radius:50%;background:var(--wps-orange);color:#fff;font-weight:700;font-size:14px;line-height:24px;text-align:center}
+.wps-sync-error{font-size:13.5px;font-weight:600;color:var(--wps-text);overflow-wrap:anywhere}
+.wps-sync-retrytext{font-size:12.5px;color:var(--wps-muted)}
+.wps-sync-actions{display:flex;justify-content:center;gap:10px}
+.wps-sync-actions .wps-btn{height:36px;padding:0 20px}
+.wps-sync.is-error .wps-spinner{animation:none;border-color:rgba(199,106,0,.25);border-top-color:var(--wps-orange)}
+.wps-sync.is-error .wps-progress span{background:rgba(199,106,0,.5)}
 .wps-spinner{display:inline-block;width:34px;height:34px;border-radius:50%;border:3px solid rgba(0,113,227,.2);border-top-color:var(--wps-blue);animation:wps-spin .8s linear infinite}
 /* Product sheet */
 .wps-sheet{width:min(640px,94vw);max-height:88vh;padding:0;border:0;border-radius:24px;background:#fff;color:var(--wps-text);box-shadow:0 30px 90px rgba(0,0,0,.35);overflow:auto}
