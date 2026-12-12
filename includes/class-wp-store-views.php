@@ -661,7 +661,10 @@ final class WP_Store_Views {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$slug    = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 			$source  = isset( $mapping['repo_full_name'] ) ? $mapping['repo_full_name'] : __( 'Nieprzypisano', 'wp-store' );
-			if ( ! is_array( $mapping ) ) {
+			if ( $file === $self_file ) {
+				// WP Store updates itself from its own release through a built-in mapping.
+				$source = 'mariuszjarota/wp-store';
+			} elseif ( ! is_array( $mapping ) ) {
 				$preferred = WP_Store_Sources::preferred_repo( $slug, 'plugin' );
 				if ( $preferred ) {
 					$source = $preferred['full'];
