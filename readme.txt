@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 1.9.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,9 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.9.1 =
+* Move catalog search from the global sidebar into an App Store-style contextual catalog toolbar.
 
 = 1.9.0 =
 * New: the catalog source filter is now All / GitHub / WordPress.org. GitHub accounts are no longer top-level tabs; with several GitHub sources an optional publisher dropdown narrows results by the profile's full name (login as fallback). Old account links keep working.

@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.9.0 -->
+<!-- WP_STORE_VERSION=1.9.1 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.9.1
+
+- **Catalog search toolbar** – moved search from global sidebar navigation into the catalog itself, with an App Store-style contextual search field for plugins and themes.
 
 ## What's new in 1.7
 
