@@ -674,7 +674,7 @@ final class WP_Store_Views {
 			);
 			echo '<li class="wps-list-row">';
 			self::app_icon( $plugin['Name'], isset( $catalog_images[ $slug ] ) ? $catalog_images[ $slug ] : '', 'wps-icon--sm' );
-			echo '<div class="wps-list-body"><strong>' . esc_html( $plugin['Name'] ) . '</strong><span>' . esc_html( 'v' . $plugin['Version'] . ' · ' . $source ) . '</span></div><div class="wps-list-controls">';
+			echo '<div class="wps-list-body"><strong>' . esc_html( $plugin['Name'] ) . '</strong><span>' . esc_html( 'v' . $plugin['Version'] . ' · ' . $source . ( in_array( $file, WP_Store_Updater::blocked(), true ) ? ' · ' . __( 'bez WordPress.org', 'wp-store' ) : '' ) ) . '</span></div><div class="wps-list-controls">';
 			if ( ! empty( $info['update'] ) && current_user_can( 'update_plugins' ) ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-action="update" data-type="plugin" data-file="' . esc_attr( $file ) . '">' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>';
 			}
@@ -759,7 +759,8 @@ final class WP_Store_Views {
 				$options .= '<option value="' . esc_attr( $repository['source_id'] ) . '" data-repo="' . esc_attr( $repository['full'] ) . '" ' . selected( $current['source_id'], $repository['source_id'], false ) . '>' . esc_html( $repository['full'] ) . '</option>';
 			}
 		}
-		if ( '' === $options && ! $can_delete ) {
+		$can_block = 'plugin' === $type && ! $protected && current_user_can( 'update_plugins' );
+		if ( '' === $options && ! $can_delete && ! $can_block ) {
 			return;
 		}
 		echo '<details class="wps-menu"><summary aria-label="' . esc_attr__( 'Więcej', 'wp-store' ) . '">';
@@ -772,6 +773,12 @@ final class WP_Store_Views {
 			echo '<input type="hidden" name="repo" value="' . esc_attr( $current['repo_full_name'] ) . '"><input type="hidden" name="source_id" value="' . esc_attr( $current['source_id'] ) . '">';
 			wp_nonce_field( 'wp_store_pin_source' );
 			echo '<select name="target">' . $options . '</select><button type="submit" class="wps-btn wps-btn--soft">' . esc_html__( 'Przypnij', 'wp-store' ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped when built above.
+		}
+		if ( $can_block ) {
+			$is_blocked = in_array( $file, WP_Store_Updater::blocked(), true );
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_block_wporg"><input type="hidden" name="plugin_file" value="' . esc_attr( $file ) . '"><input type="hidden" name="op" value="' . esc_attr( $is_blocked ? 'allow' : 'block' ) . '">';
+			wp_nonce_field( 'wp_store_block_wporg' );
+			echo '<button type="submit" class="wps-menu-item">' . esc_html( $is_blocked ? __( 'Przywróć aktualizacje z WordPress.org', 'wp-store' ) : __( 'To moja wtyczka — nie aktualizuj z WordPress.org', 'wp-store' ) ) . '</button></form>';
 		}
 		if ( $can_delete ) {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-confirm="' . esc_attr__( 'Na pewno usunąć ten dodatek?', 'wp-store' ) . '"><input type="hidden" name="action" value="wp_store_delete"><input type="hidden" name="type" value="' . esc_attr( $type ) . '">';
@@ -880,6 +887,11 @@ final class WP_Store_Views {
 				echo '</div><div class="wps-list-controls">';
 				if ( '' !== $row['url'] ) {
 					echo '<a class="wps-link" href="' . esc_url( $row['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Szczegóły', 'wp-store' ) . '</a>';
+				}
+				if ( 'plugin' === $row['type'] && 'WordPress.org' === $row['source'] && current_user_can( 'update_plugins' ) ) {
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-confirm="' . esc_attr__( 'Ta wtyczka nie będzie już dostawać aktualizacji z WordPress.org. Kontynuować?', 'wp-store' ) . '"><input type="hidden" name="action" value="wp_store_block_wporg"><input type="hidden" name="plugin_file" value="' . esc_attr( $row['file'] ) . '"><input type="hidden" name="op" value="block"><input type="hidden" name="back" value="updates">';
+					wp_nonce_field( 'wp_store_block_wporg' );
+					echo '<button type="submit" class="wps-link" title="' . esc_attr__( 'Wtyczka o tym samym slugu na WordPress.org to inny projekt niż Twój', 'wp-store' ) . '">' . esc_html__( 'To moja wtyczka', 'wp-store' ) . '</button></form>';
 				}
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-action="update" data-type="' . esc_attr( $row['type'] ) . '" data-file="' . esc_attr( $row['file'] ) . '">' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button></div></li>';
 			}
