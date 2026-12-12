@@ -17,8 +17,34 @@ class WP_Store_GitHub {
 	 * @return array|WP_Error
 	 */
 	public static function get( $url, $source ) {
-		unset( $url, $source );
+		unset( $source );
+		$GLOBALS['wp_store_test_github_requests'][] = $url;
+		if ( ! empty( $GLOBALS['wp_store_test_github_routes'] ) ) {
+			// Routed mode: an exact URL map; anything unlisted is not accessible.
+			return array_key_exists( $url, $GLOBALS['wp_store_test_github_routes'] )
+				? $GLOBALS['wp_store_test_github_routes'][ $url ]
+				: new WP_Error( 'wp_store_github_not_found', 'not found' );
+		}
 		return $GLOBALS['wp_store_test_github_response'];
+	}
+
+	/**
+	 * Read a file of a public repository from a configured map (path => contents).
+	 *
+	 * @param string $full_name Owner/repository.
+	 * @param string $branch    Branch.
+	 * @param string $path      File path.
+	 * @param bool   $head_only Only test for existence.
+	 * @return string|bool|null
+	 */
+	public static function raw( $full_name, $branch, $path, $head_only = false ) {
+		unset( $branch );
+		$files = isset( $GLOBALS['wp_store_test_github_raw'] ) ? $GLOBALS['wp_store_test_github_raw'] : array();
+		$key   = $full_name . '/' . $path;
+		if ( ! isset( $files[ $key ] ) ) {
+			return null;
+		}
+		return $head_only ? true : $files[ $key ];
 	}
 
 	/**
@@ -30,8 +56,8 @@ class WP_Store_GitHub {
 	 * @return array|WP_Error
 	 */
 	public static function request( $url, $source, $args = array() ) {
-		unset( $url, $source, $args );
-		$response = $GLOBALS['wp_store_test_github_response'];
+		unset( $args );
+		$response = self::get( $url, $source );
 		return is_wp_error( $response ) ? $response : array(
 			'status' => 200,
 			'etag'   => '"etag"',

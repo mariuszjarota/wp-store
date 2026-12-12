@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.7.2
+Stable tag: 1.8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,12 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.8.0 =
+* New: private GitHub repositories are discovered from standard WordPress headers (no wp-store.json); icons and theme screenshots are served through an authenticated endpoint; inaccessible repositories are reported with the permission to grant.
+* New: WordPress Core update row and plugin/theme icons and compatibility notes in the Updates screen, with a link to the native update screen.
+* Fix: Update All reports each plugin's result with real error details, and uses a per-resource offer cache so repositories with several plugins no longer install the wrong package.
+* Fix: Plugins submenu pages added by other plugins stay reachable; the Core notice banner was removed; the release watchdog reads the version correctly.
 
 = 1.7.2 =
 * Fix: a custom plugin whose slug matches an unrelated WordPress.org plugin no longer gets that plugin's updates. Use "To moja wtyczka" on the Updates tab or the plugin menu on the Installed tab to block WordPress.org updates for it.

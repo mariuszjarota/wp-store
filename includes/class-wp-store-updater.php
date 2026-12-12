@@ -30,10 +30,28 @@ final class WP_Store_Updater {
 		add_filter( 'allow_minor_auto_core_updates', array( __CLASS__, 'allow_minor_core' ), 99 );
 		add_filter( 'allow_major_auto_core_updates', array( __CLASS__, 'allow_major_core' ), 99 );
 		add_filter( 'allow_dev_auto_core_updates', array( __CLASS__, 'allow_dev_core' ), 99 );
-		add_action( 'admin_notices', array( __CLASS__, 'update_notice' ) );
 		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- The interval is an administrator setting (minimum 10 minutes).
 		add_action( 'wp_store_check_releases', array( __CLASS__, 'watch' ) );
 		self::schedule();
+	}
+
+	/**
+	 * Best icon URL of a plugin update offer, or an empty string.
+	 *
+	 * Only HTTPS images are used; the caller falls back to a letter glyph.
+	 *
+	 * @param object|array $offer Update offer from the update_plugins transient.
+	 * @return string
+	 */
+	public static function offer_icon( $offer ) {
+		$offer = (array) $offer;
+		$icons = isset( $offer['icons'] ) ? (array) $offer['icons'] : array();
+		foreach ( array( 'svg', '2x', '1x', 'default' ) as $size ) {
+			if ( ! empty( $icons[ $size ] ) && is_string( $icons[ $size ] ) && 0 === strpos( $icons[ $size ], 'https://' ) ) {
+				return $icons[ $size ];
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -190,7 +208,13 @@ final class WP_Store_Updater {
 		if ( empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
 			return false;
 		}
-		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) );
+		// One repository can deliver several resources. Keying the offer by the
+		// repository alone let the second resource of a repository read the
+		// first one's cached package during a bulk update, so it installed the
+		// wrong ZIP and failed. The slug and type identify the resource.
+		$resource  = isset( $mapping['slug'] ) ? strtolower( (string) $mapping['slug'] ) : '';
+		$resource .= '|' . ( isset( $mapping['type'] ) ? (string) $mapping['type'] : '' );
+		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) . '|' . $resource );
 		$cached    = get_transient( $cache_key );
 		$stale     = get_transient( $cache_key . '_stale' );
 		if ( ! $force && is_array( $cached ) && ! empty( $cached['version'] ) && ! empty( $cached['package'] ) ) {
@@ -572,20 +596,5 @@ final class WP_Store_Updater {
 	public static function allow_dev_core( $allow ) {
 		$settings = get_option( 'wp_store_settings', array() );
 		return isset( $settings['core_dev_auto_updates'] ) ? (bool) $settings['core_dev_auto_updates'] : $allow;
-	}
-
-	/**
-	 * Explain the Core update channel and current policy.
-	 *
-	 * @return void
-	 */
-	public static function update_notice() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin page routing; this notice does not change state.
-		if ( ! current_user_can( 'update_core' ) || ! isset( $_GET['page'] ) || 'wp-store' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
-			return;
-		}
-		echo '<div class="notice notice-info"><p>';
-		esc_html_e( 'Aktualizacje WordPress Core są sprawdzane i instalowane przez natywny mechanizm WordPress. WP-Store zarządza zasadami automatycznych aktualizacji Core, a źródła GitHub obsługują wyłącznie przypisane wtyczki i motywy.', 'wp-store' );
-		echo '</p></div>';
 	}
 }

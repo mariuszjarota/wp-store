@@ -387,14 +387,16 @@ final class WP_Store_Views {
 				if ( isset( $seen[ $slug ] ) ) {
 					continue;
 				}
-				if ( '' !== $search && false === stripos( $repository['repo'] . ' ' . $repository['description'], $search ) ) {
+				$label = ! empty( $repository['label'] ) ? $repository['label'] : $repository['repo'];
+				if ( '' !== $search && false === stripos( $repository['repo'] . ' ' . $label . ' ' . $repository['description'], $search ) ) {
 					continue;
 				}
 				$seen[ $slug ] = $repository['source_id'];
 				$items[]       = array(
-					'name'        => $repository['repo'],
+					'name'        => $label,
 					'slug'        => $slug,
-					'author'      => $repository['owner'],
+					'author'      => ! empty( $repository['author'] ) ? $repository['author'] : $repository['owner'],
+					'requires'    => isset( $repository['requires'] ) ? $repository['requires'] : '',
 					'version'     => isset( $repository['version'] ) ? $repository['version'] : '',
 					'description' => $repository['description'],
 					'image'       => isset( $repository['image'] ) ? $repository['image'] : '',
@@ -793,6 +795,74 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Short compatibility note from an update offer (tested WP version, minimum PHP).
+	 *
+	 * @param object|array $offer Update offer.
+	 * @return string
+	 */
+	private static function compat( $offer ) {
+		$offer = (array) $offer;
+		$parts = array();
+		if ( ! empty( $offer['tested'] ) ) {
+			/* translators: %s: WordPress version the update was tested with. */
+			$parts[] = sprintf( __( 'testowane z WP %s', 'wp-store' ), (string) $offer['tested'] );
+		}
+		if ( ! empty( $offer['requires_php'] ) ) {
+			/* translators: %s: minimum PHP version. */
+			$parts[] = sprintf( __( 'PHP %s+', 'wp-store' ), (string) $offer['requires_php'] );
+		}
+		return implode( ', ', $parts );
+	}
+
+	/**
+	 * The pending WordPress Core update, if the user may apply it.
+	 *
+	 * @return object|null
+	 */
+	private static function core_offer() {
+		if ( ! current_user_can( 'update_core' ) ) {
+			return null;
+		}
+		if ( ! function_exists( 'get_core_updates' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/update.php';
+		}
+		foreach ( (array) get_core_updates() as $candidate ) {
+			if ( is_object( $candidate ) && isset( $candidate->response ) && in_array( $candidate->response, array( 'upgrade', 'development' ), true ) ) {
+				return $candidate;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * WordPress Core row. The update itself runs in WordPress' own handler, which
+	 * keeps its filesystem credentials, maintenance mode and locking safeguards.
+	 *
+	 * @param object $offer Core update offer.
+	 * @return void
+	 */
+	private static function core_row( $offer ) {
+		$new   = isset( $offer->current ) ? (string) $offer->current : '';
+		$notes = array( get_bloginfo( 'version' ) . ' → ' . $new, 'WordPress.org' );
+		if ( ! empty( $offer->php_version ) ) {
+			/* translators: %s: minimum PHP version. */
+			$notes[] = sprintf( __( 'PHP %s+', 'wp-store' ), (string) $offer->php_version );
+		}
+		if ( ! empty( $offer->mysql_version ) ) {
+			/* translators: %s: minimum MySQL version. */
+			$notes[] = sprintf( __( 'MySQL %s+', 'wp-store' ), (string) $offer->mysql_version );
+		}
+		echo '<section class="wps-group"><h2 class="wps-group-title">WordPress</h2><ul class="wps-list"><li class="wps-list-row wps-core-row">';
+		self::app_icon( 'WordPress', '', 'wps-icon--sm' );
+		echo '<div class="wps-list-body"><strong>' . esc_html__( 'WordPress Core', 'wp-store' ) . '</strong><span>' . esc_html( implode( ' · ', $notes ) ) . '</span></div><div class="wps-list-controls">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'update-core.php?action=do-core-upgrade' ) ) . '" data-confirm="' . esc_attr__( 'Zaktualizować WordPress? Zalecamy wcześniejszą kopię zapasową.', 'wp-store' ) . '">';
+		wp_nonce_field( 'upgrade-core' );
+		echo '<input type="hidden" name="version" value="' . esc_attr( $new ) . '"><input type="hidden" name="locale" value="' . esc_attr( isset( $offer->locale ) ? (string) $offer->locale : '' ) . '">';
+		echo '<button type="submit" name="upgrade" class="wps-btn wps-btn--update">' . esc_html__( 'Aktualizuj WordPress', 'wp-store' ) . '</button></form>';
+		echo '</div></li></ul><p class="wps-footnote">' . esc_html__( 'Core nie jest częścią „Aktualizuj wszystko” — jego aktualizacja przebiega w oficjalnym mechanizmie WordPress z trybem konserwacji.', 'wp-store' ) . '</p></section>';
+	}
+
+	/**
 	 * Pending updates and update health.
 	 *
 	 * @return void
@@ -835,6 +905,8 @@ final class WP_Store_Views {
 					'source'  => is_array( $mapping ) ? $mapping['repo_full_name'] : ( ! empty( $offer->_wp_store_source ) || 'wp-store/wp-store.php' === $file ? 'GitHub' : 'WordPress.org' ),
 					'url'     => isset( $offer->url ) ? (string) $offer->url : '',
 					'notes'   => is_array( $cached ) && ! empty( $cached['notes'] ) ? $cached['notes'] : '',
+					'icon'    => WP_Store_Updater::offer_icon( $offer ),
+					'compat'  => self::compat( $offer ),
 					'preview' => '',
 				);
 			}
@@ -856,16 +928,19 @@ final class WP_Store_Views {
 					'source'  => ! empty( $offer['_wp_store_source'] ) ? 'GitHub' : 'WordPress.org',
 					'url'     => isset( $offer['url'] ) ? (string) $offer['url'] : '',
 					'notes'   => '',
+					'icon'    => (string) $theme->get_screenshot(),
+					'compat'  => self::compat( $offer ),
 					'preview' => '',
 				);
 			}
 		}
 
-		if ( $counts['core'] > 0 ) {
-			echo '<div class="wps-callout"><div><strong>' . esc_html__( 'Dostępna jest nowa wersja WordPress', 'wp-store' ) . '</strong><span>' . esc_html__( 'Core jest aktualizowany oficjalnym mechanizmem WordPress.', 'wp-store' ) . '</span></div><a class="wps-btn wps-btn--update" href="' . esc_url( admin_url( 'update-core.php' ) ) . '">' . esc_html__( 'Przejdź do aktualizacji', 'wp-store' ) . '</a></div>';
+		$core = self::core_offer();
+		if ( null !== $core ) {
+			self::core_row( $core );
 		}
 
-		if ( empty( $rows ) ) {
+		if ( empty( $rows ) && null === $core ) {
 			echo '<div class="wps-empty">';
 			self::icon( 'installed', 'wps-empty-icon is-ok' );
 			echo '<h2>' . esc_html__( 'Wszystko jest aktualne', 'wp-store' ) . '</h2><p>' . esc_html__( 'Nowe wersje pojawią się tutaj automatycznie.', 'wp-store' ) . '</p></div>';
@@ -882,8 +957,9 @@ final class WP_Store_Views {
 			foreach ( $rows as $row ) {
 				$slug = 'plugin' === $row['type'] ? ( '.' === dirname( $row['file'] ) ? sanitize_title( basename( $row['file'], '.php' ) ) : sanitize_title( dirname( $row['file'] ) ) ) : sanitize_title( $row['file'] );
 				echo '<li class="wps-list-row wps-update-row">';
-				self::app_icon( $row['name'], isset( $images[ $slug ] ) ? $images[ $slug ] : '', 'wps-icon--sm' );
-				echo '<div class="wps-list-body"><strong>' . esc_html( $row['name'] ) . '</strong><span>' . esc_html( $row['from'] . ' → ' . $row['to'] . ' · ' . $row['source'] ) . '</span>';
+				$image = ! empty( $images[ $slug ] ) ? $images[ $slug ] : $row['icon'];
+				self::app_icon( $row['name'], $image, 'wps-icon--sm' );
+				echo '<div class="wps-list-body"><strong>' . esc_html( $row['name'] ) . '</strong><span>' . esc_html( $row['from'] . ' → ' . $row['to'] . ' · ' . $row['source'] . ( '' !== $row['compat'] ? ' · ' . $row['compat'] : '' ) ) . '</span>';
 				if ( '' !== $row['notes'] ) {
 					echo '<details class="wps-notes"><summary>' . esc_html__( 'Co nowego', 'wp-store' ) . '</summary><p>' . esc_html( $row['notes'] ) . '</p></details>';
 				}
@@ -899,6 +975,11 @@ final class WP_Store_Views {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-action="update" data-type="' . esc_attr( $row['type'] ) . '" data-file="' . esc_attr( $row['file'] ) . '">' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button></div></li>';
 			}
 			echo '</ul></section>';
+		}
+
+		// A dependable route that does not depend on WP-Store.
+		if ( current_user_can( 'update_core' ) || current_user_can( 'update_plugins' ) || current_user_can( 'update_themes' ) ) {
+			echo '<p class="wps-footnote">' . esc_html__( 'Jeśli aktualizacja w WP-Store się nie powiedzie, możesz użyć', 'wp-store' ) . ' <a href="' . esc_url( admin_url( 'update-core.php' ) ) . '">' . esc_html__( 'natywnego ekranu aktualizacji WordPress', 'wp-store' ) . '</a>.</p>';
 		}
 
 		// Health of the GitHub connection.
@@ -1010,6 +1091,11 @@ final class WP_Store_Views {
 		echo '<span class="wps-chip-static ' . ( $has_key ? 'is-private' : '' ) . '">';
 		self::icon( $has_key ? 'key' : 'github' );
 		echo esc_html( $has_key ? __( 'Token', 'wp-store' ) : __( 'Publiczne', 'wp-store' ) ) . '</span>';
+		$diagnostics = WP_Store_Sources::diagnostics( $id );
+		if ( ! empty( $diagnostics ) ) {
+			/* translators: %d: number of repositories the token cannot read. */
+			echo '<span class="wps-chip-static is-warn" title="' . esc_attr( implode( ' ', $diagnostics ) ) . '">' . esc_html( sprintf( __( 'Brak dostępu: %d', 'wp-store' ), count( $diagnostics ) ) ) . '</span>';
+		}
 		if ( $limited > 0 ) {
 			echo '<span class="wps-chip-static is-warn">' . esc_html__( 'Limit API', 'wp-store' ) . '</span>';
 		} elseif ( is_array( $status ) && 'ok' !== $status['state'] ) {
@@ -1028,6 +1114,15 @@ final class WP_Store_Views {
 
 		// Manage panel.
 		echo '<details class="wps-source-manage"><summary>' . esc_html__( 'Zarządzaj', 'wp-store' ) . '</summary><div class="wps-source-body">';
+
+		// Repositories the token cannot read, and what to change.
+		if ( ! empty( $diagnostics ) ) {
+			echo '<div class="wps-field"><h3>' . esc_html__( 'Brak dostępu do repozytoriów', 'wp-store' ) . '</h3><ul class="wps-diag">';
+			foreach ( $diagnostics as $message ) {
+				echo '<li>' . esc_html( $message ) . '</li>';
+			}
+			echo '</ul></div>';
+		}
 
 		// Token.
 		echo '<div class="wps-field"><h3>' . esc_html__( 'Token prywatny', 'wp-store' ) . '</h3>';

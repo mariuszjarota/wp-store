@@ -208,9 +208,30 @@ function get_transient( $key ) {
  * @return bool
  */
 function set_transient( $key, $value, $expiration = 0 ) {
-	unset( $expiration );
-	$GLOBALS['wp_store_test_transients'][ $key ] = $value;
+	$GLOBALS['wp_store_test_transients'][ $key ]    = $value;
+	$GLOBALS['wp_store_test_transient_ttl'][ $key ] = $expiration;
 	return true;
+}
+
+/**
+ * Build an admin URL.
+ *
+ * @param string $path Path relative to wp-admin.
+ * @return string
+ */
+function admin_url( $path = '' ) {
+	return 'https://example.test/wp-admin/' . ltrim( $path, '/' );
+}
+
+/**
+ * Append query arguments to a URL.
+ *
+ * @param array  $args Query arguments.
+ * @param string $url  URL.
+ * @return string
+ */
+function add_query_arg( $args, $url ) {
+	return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $args );
 }
 
 /**

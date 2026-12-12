@@ -46,13 +46,14 @@
 				function (r) {
 					return r.json().catch(
 						function () {
-							return { success: false, data: { message: t.failed } }; }
+							// Not JSON: a PHP fatal, a proxy timeout or a login redirect. Say which.
+							return { success: false, data: { message: t.failed + ' (HTTP ' + r.status + ')' } }; }
 					);
 				}
 			)
 			.catch(
-				function () {
-					return { success: false, data: { message: t.failed } }; }
+				function (e) {
+					return { success: false, data: { message: t.failed + ' (' + (e && e.message ? e.message : 'network') + ')' } }; }
 			);
 	}
 
@@ -252,7 +253,17 @@
 	);
 
 	/* Update / activate / toggle ---------------------------------------- */
+	function rowName(btn) {
+		var row  = btn.closest( '.wps-update-row' );
+		var name = row ? row.querySelector( '.wps-list-body strong' ) : null;
+		return name ? name.textContent : btn.dataset.file;
+	}
+
+	/**
+	 * Run one update and resolve with its own, isolated result.
+	 */
 	function runUpdate(btn) {
+		var name = rowName( btn );
 		busy( btn, true );
 		return post( 'wp_store_update', { type: btn.dataset.type, file: btn.dataset.file } ).then(
 			function (res) {
@@ -261,13 +272,63 @@
 					btn.disabled    = true;
 					btn.textContent = t.updated;
 					btn.classList.add( 'wps-btn--soft' );
-					return true;
+					return { ok: true, name: name, message: '' };
 				}
 				busy( btn, false );
-				toast( message( res ), true );
-				return false;
+				return { ok: false, name: name, message: message( res ) };
 			}
 		);
+	}
+
+	/**
+	 * Show exactly which updates succeeded and which failed, with the reason.
+	 */
+	function bulkSummary(results) {
+		var box = $( '.wps-bulk-summary' );
+		if ( ! box) {
+			box           = document.createElement( 'div' );
+			box.className = 'wps-bulk-summary';
+			box.setAttribute( 'role', 'status' );
+			var anchor = $( '.wps-update-row' );
+			var list   = anchor ? anchor.parentNode : null;
+			if (list && list.parentNode) {
+				list.parentNode.insertBefore( box, list );
+			} else {
+				root.appendChild( box );
+			}
+		}
+		while (box.firstChild) {
+			box.removeChild( box.firstChild );
+		}
+		var done   = results.filter(
+			function (r) {
+				return r.ok; }
+		);
+		var failed = results.filter(
+			function (r) {
+				return ! r.ok; }
+		);
+		var head         = document.createElement( 'strong' );
+		head.textContent = fmt( t.bulkResult, [done.length, failed.length] );
+		box.appendChild( head );
+		box.classList.toggle( 'has-errors', failed.length > 0 );
+		var ul = document.createElement( 'ul' );
+		results.forEach(
+			function (r) {
+				var li         = document.createElement( 'li' );
+				li.className   = r.ok ? 'is-ok' : 'is-error';
+				li.textContent = r.ok ? r.name + ' — ' + t.updated : r.name + ' — ' + r.message;
+				ul.appendChild( li );
+			}
+		);
+		box.appendChild( ul );
+		if (failed.length > 0 && cfg.native) {
+			// A recovery path that does not depend on WP-Store.
+			var link         = document.createElement( 'a' );
+			link.href        = cfg.native;
+			link.textContent = t.native;
+			box.appendChild( link );
+		}
 	}
 
 	root.addEventListener(
@@ -279,9 +340,13 @@
 			var kind = btn.getAttribute( 'data-wps-action' );
 			if (kind === 'update') {
 				runUpdate( btn ).then(
-					function (ok) {
-						if (ok) {
-								toast( t.updated ); } }
+					function (r) {
+						if (r.ok) {
+							toast( r.name + ' — ' + t.updated );
+						} else {
+							toast( r.name + ' — ' + r.message, true );
+						}
+					}
 				);
 			} else if (kind === 'activate') {
 				busy( btn, true );
@@ -337,23 +402,40 @@
 					function (b) {
 						return ! b.disabled; }
 				);
+				var results = [];
 				busy( all, true );
+				// One update at a time: the WordPress upgrader and filesystem are not
+				// safe to drive concurrently, and each result must be tracked on its own.
 				buttons.reduce(
 					function (chain, b) {
 						return chain.then(
 							function () {
-								return runUpdate( b ); }
+								return runUpdate( b ).then(
+									function (r) {
+										results.push( r ); }
+								);
+							}
 						);
 					},
 					Promise.resolve()
 				).then(
 					function () {
+						bulkSummary( results );
+						var failures = results.filter(
+							function (r) {
+								return ! r.ok; }
+						).length;
+						busy( all, false );
+						if (failures > 0) {
+							toast( fmt( t.bulkResult, [results.length - failures, failures] ), true );
+							return;
+						}
 						all.remove();
 						toast( t.updated );
 						setTimeout(
 							function () {
 								window.location.reload(); },
-							900
+							1500
 						);
 					}
 				);
