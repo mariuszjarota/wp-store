@@ -5,24 +5,7 @@
  * @package WP_Store
  */
 
-/**
- * Filesystem double backed by rename().
- */
-class WP_Store_Test_Filesystem {
-	/**
-	 * Move a directory.
-	 *
-	 * @param string $from      Source.
-	 * @param string $to        Target.
-	 * @param bool   $overwrite Overwrite flag.
-	 * @return bool
-	 */
-	public function move( $from, $to, $overwrite = false ) {
-		unset( $overwrite );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Test double.
-		return rename( $from, $to );
-	}
-}
+require_once dirname( __DIR__, 2 ) . '/class-wp-store-test-filesystem.php';
 
 /**
  * Initialize the test filesystem.
@@ -30,6 +13,7 @@ class WP_Store_Test_Filesystem {
  * @return bool
  */
 function WP_Filesystem() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid
+	// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Deliberate WordPress filesystem global double.
 	$GLOBALS['wp_filesystem'] = new WP_Store_Test_Filesystem();
 	return true;
 }

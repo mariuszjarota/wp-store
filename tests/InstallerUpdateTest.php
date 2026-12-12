@@ -9,45 +9,8 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/wp-admin/includes/plugin.php';
 require_once __DIR__ . '/wp-admin/includes/class-wp-upgrader.php';
+require_once __DIR__ . '/wp-core-stubs.php';
 
-if ( ! function_exists( 'current_user_can' ) ) {
-	/**
-	 * Grant every capability in tests.
-	 *
-	 * @return bool
-	 */
-	function current_user_can() {
-		return true;
-	}
-}
-if ( ! function_exists( 'validate_file' ) ) {
-	/**
-	 * Accept every path in tests.
-	 *
-	 * @return int
-	 */
-	function validate_file() {
-		return 0;
-	}
-}
-if ( ! function_exists( 'is_multisite' ) ) {
-	/**
-	 * Single-site tests.
-	 *
-	 * @return bool
-	 */
-	function is_multisite() {
-		return false;
-	}
-}
-if ( ! function_exists( 'do_action' ) ) {
-	/**
-	 * Ignore actions in tests.
-	 *
-	 * @return void
-	 */
-	function do_action() {}
-}
 require_once dirname( __DIR__ ) . '/includes/class-wp-store-installer.php';
 
 /**
