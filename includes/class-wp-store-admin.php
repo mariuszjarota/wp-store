@@ -45,6 +45,7 @@ final class WP_Store_Admin {
 			'settings',
 			'priorities',
 			'pin_source',
+			'block_wporg',
 			'activate',
 			'activate_theme',
 			'toggle_plugin',
@@ -759,6 +760,33 @@ final class WP_Store_Admin {
 			self::go( 'installed', '', $result->get_error_message() );
 		}
 		self::go( 'installed', __( 'Źródło aktualizacji zostało przypięte.', 'wp-store' ) );
+	}
+
+	/**
+	 * Mark an installed plugin as the administrator's own: no WordPress.org updates.
+	 *
+	 * @return void
+	 */
+	public static function block_wporg() {
+		self::guard( 'update_plugins' );
+		check_admin_referer( 'wp_store_block_wporg' );
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		$plugin_file = self::post( 'plugin_file' );
+		$block       = 'allow' !== self::post( 'op' );
+		$tab         = 'updates' === self::post( 'back' ) ? 'updates' : 'installed';
+		if ( '' === $plugin_file || 0 !== validate_file( $plugin_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $plugin_file ) ) {
+			self::go( $tab, '', __( 'Nieprawidłowy plik wtyczki.', 'wp-store' ) );
+		}
+		WP_Store_Updater::set_blocked( $plugin_file, $block );
+		if ( $block ) {
+			// Drop the offer that is already stored so it disappears immediately.
+			$transient = get_site_transient( 'update_plugins' );
+			if ( is_object( $transient ) && isset( $transient->response[ $plugin_file ] ) && empty( $transient->response[ $plugin_file ]->_wp_store_source ) ) {
+				unset( $transient->response[ $plugin_file ] );
+				set_site_transient( 'update_plugins', $transient );
+			}
+		}
+		self::go( $tab, $block ? __( 'Wtyczka nie będzie aktualizowana z WordPress.org.', 'wp-store' ) : __( 'Aktualizacje z WordPress.org zostały przywrócone.', 'wp-store' ) );
 	}
 
 	/**

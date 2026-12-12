@@ -447,6 +447,31 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Plugin files that must not receive WordPress.org updates.
+	 *
+	 * @return string[]
+	 */
+	public static function blocked() {
+		$blocked = get_option( 'wp_store_blocked_plugins', array() );
+		return is_array( $blocked ) ? array_values( array_filter( array_map( 'strval', $blocked ) ) ) : array();
+	}
+
+	/**
+	 * Block or allow WordPress.org updates for one installed plugin.
+	 *
+	 * @param string $plugin_file Plugin basename.
+	 * @param bool   $block       Whether to block WordPress.org updates.
+	 * @return void
+	 */
+	public static function set_blocked( $plugin_file, $block ) {
+		$list = array_diff( self::blocked(), array( $plugin_file ) );
+		if ( $block ) {
+			$list[] = $plugin_file;
+		}
+		update_option( 'wp_store_blocked_plugins', array_values( $list ), false );
+	}
+
+	/**
 	 * Prevent WP.org from replacing a mapped GitHub plugin update.
 	 *
 	 * @param object $transient Update transient.
@@ -455,6 +480,14 @@ final class WP_Store_Updater {
 	public static function guard_plugins( $transient ) {
 		if ( ! is_object( $transient ) || empty( $transient->response ) ) {
 			return $transient;
+		}
+		// Plugins the administrator marked as their own never take WordPress.org updates,
+		// even when a different plugin on WordPress.org happens to share the slug.
+		foreach ( self::blocked() as $blocked_file ) {
+			$blocked_offer = isset( $transient->response[ $blocked_file ] ) ? $transient->response[ $blocked_file ] : null;
+			if ( $blocked_offer && empty( $blocked_offer->_wp_store_source ) ) {
+				unset( $transient->response[ $blocked_file ] );
+			}
 		}
 		foreach ( WP_Store_Manifest::all() as $mapping ) {
 			if ( 'plugin' !== $mapping['type'] || 'wordpress.org' === $mapping['source_id'] || empty( $mapping['plugin_file'] ) ) {

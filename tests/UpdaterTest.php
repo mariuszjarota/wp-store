@@ -450,4 +450,22 @@ final class WP_Store_Updater_Test extends TestCase {
 		update_option( 'wp_store_settings', array( 'background_checks' => false ) );
 		$this->assertFalse( WP_Store_Updater::background_enabled() );
 	}
+
+	/**
+	 * A plugin marked as the administrator's own never gets a WordPress.org offer.
+	 */
+	public function test_blocked_plugin_never_receives_a_wordpress_org_offer() {
+		WP_Store_Updater::set_blocked( 'wp-smtp/wp-smtp.php', true );
+		$transient           = new stdClass();
+		$transient->response = array(
+			'wp-smtp/wp-smtp.php' => (object) array( 'new_version' => '3.0.0' ),
+			'other/other.php'     => (object) array( 'new_version' => '2.0.0' ),
+		);
+		$result              = WP_Store_Updater::guard_plugins( $transient );
+		$this->assertArrayNotHasKey( 'wp-smtp/wp-smtp.php', $result->response );
+		$this->assertArrayHasKey( 'other/other.php', $result->response );
+
+		WP_Store_Updater::set_blocked( 'wp-smtp/wp-smtp.php', false );
+		$this->assertSame( array(), WP_Store_Updater::blocked() );
+	}
 }
