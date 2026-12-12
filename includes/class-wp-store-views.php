@@ -249,14 +249,10 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function sidebar( $tab, $search ) {
-		$counts     = self::update_counts();
-		$badge      = $counts['plugins'] + $counts['themes'] + $counts['core'];
-		$search_tab = 'themes' === $tab ? 'themes' : 'plugins';
+		$counts = self::update_counts();
+		$badge  = $counts['plugins'] + $counts['themes'] + $counts['core'];
 
 		echo '<aside class="wps-sidebar"><div class="wps-brand"><img class="wps-brand-logo" src="' . esc_url( WP_STORE_URL . 'assets/logo.svg' ) . '" alt=""><span class="wps-brand-name">WP Store</span></div>';
-		echo '<form class="wps-search" method="get" role="search"><input type="hidden" name="page" value="wp-store"><input type="hidden" name="tab" value="' . esc_attr( $search_tab ) . '">';
-		self::icon( 'search' );
-		echo '<input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Szukaj', 'wp-store' ) . '" aria-label="' . esc_attr__( 'Szukaj wtyczek i motywów', 'wp-store' ) . '"></form>';
 		echo '<nav class="wps-nav" aria-label="WP Store">';
 		$group = 1;
 		foreach ( self::tabs() as $key => $item ) {
@@ -275,7 +271,6 @@ final class WP_Store_Views {
 		}
 		echo '</nav></aside>';
 	}
-
 	/**
 	 * First-sync overlay with progress.
 	 *
