@@ -102,9 +102,11 @@ jobs:
           fi
 
           RELEASE_ID="$(printf '%s' "$RELEASE_JSON" | jq -r '.id // empty')"
-          DRAFT="$(printf '%s' "$RELEASE_JSON" | jq -r '.draft // true')"
-          PRERELEASE="$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease // true')"
+          DRAFT="$(printf '%s' "$RELEASE_JSON" | jq -r 'if .draft == true then "true" else "false" end')"
+          PRERELEASE="$(printf '%s' "$RELEASE_JSON" | jq -r 'if .prerelease == true then "true" else "false" end')"
           ASSET="$(printf '%s' "$RELEASE_JSON" | jq -r --arg name "wp-store-$VERSION.zip" '.assets[]? | select(.name == $name and .state == "uploaded") | .name' | head -n 1)"
+          ASSET_FOUND=false
+          [ -n "$ASSET" ] && ASSET_FOUND=true
           RELEASE_SHA="$(git rev-parse "$TAG^{commit}" 2>/dev/null || true)"
           AHEAD="$(git rev-list --count "$TAG..HEAD" 2>/dev/null || printf 'unknown')"
           TAG_ANCESTOR=false
@@ -119,12 +121,14 @@ jobs:
             done)"
           fi
 
-          if [ "$DRAFT" != "false" ] || [ "$PRERELEASE" != "false" ] || [ -z "$RELEASE_ID" ] || [ -z "$ASSET" ] || [ "$TAG_ANCESTOR" != "true" ] || [ -n "$PACKAGE_CHANGES" ]; then
+          RELEASE_ID_FOUND=false
+          [ -n "$RELEASE_ID" ] && RELEASE_ID_FOUND=true
+          if [ "$DRAFT" != "false" ] || [ "$PRERELEASE" != "false" ] || [ "$RELEASE_ID_FOUND" != "true" ] || [ "$ASSET_FOUND" != "true" ] || [ "$TAG_ANCESTOR" != "true" ] || [ -n "$PACKAGE_CHANGES" ]; then
             echo "issue=true" >> "$GITHUB_OUTPUT"
-            echo "detail=main version=$VERSION; release=$TAG; draft=$DRAFT; prerelease=$PRERELEASE; tag-ancestor=$TAG_ANCESTOR; commits-since-release=$AHEAD; shipped-file-changes=${PACKAGE_CHANGES:-none}; expected uploaded asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
+            echo "detail=main version=$VERSION; release=$TAG; release-id-found=$RELEASE_ID_FOUND; draft=$DRAFT; prerelease=$PRERELEASE; asset-found=$ASSET_FOUND; tag-ancestor=$TAG_ANCESTOR; commits-since-release=$AHEAD; shipped-file-changes=${PACKAGE_CHANGES:-none}; expected asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
           else
             echo "issue=false" >> "$GITHUB_OUTPUT"
-            echo "detail=main version=$VERSION; published release=$TAG; tag is an ancestor of main; no shipped files changed since release; uploaded asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
+            echo "detail=main version=$VERSION; release=$TAG; release-id-found=true; draft=false; prerelease=false; asset-found=true; tag is an ancestor of main; no shipped files changed since release." >> "$GITHUB_OUTPUT"
           fi
       - name: Create or update one health issue
         if: always()
