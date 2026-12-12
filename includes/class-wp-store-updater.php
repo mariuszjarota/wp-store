@@ -36,6 +36,25 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Best icon URL of a plugin update offer, or an empty string.
+	 *
+	 * Only HTTPS images are used; the caller falls back to a letter glyph.
+	 *
+	 * @param object|array $offer Update offer from the update_plugins transient.
+	 * @return string
+	 */
+	public static function offer_icon( $offer ) {
+		$offer = (array) $offer;
+		$icons = isset( $offer['icons'] ) ? (array) $offer['icons'] : array();
+		foreach ( array( 'svg', '2x', '1x', 'default' ) as $size ) {
+			if ( ! empty( $icons[ $size ] ) && is_string( $icons[ $size ] ) && 0 === strpos( $icons[ $size ], 'https://' ) ) {
+				return $icons[ $size ];
+			}
+		}
+		return '';
+	}
+
+	/**
 	 * Background check interval chosen in the settings, in seconds.
 	 *
 	 * @return int

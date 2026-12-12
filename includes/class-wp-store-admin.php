@@ -137,6 +137,7 @@ final class WP_Store_Admin {
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 				'nonce'   => wp_create_nonce( 'wp_store_ajax' ),
+				'native'  => admin_url( 'update-core.php' ),
 				'i18n'    => array(
 					'get'         => __( 'Pobierz', 'wp-store' ),
 					'installing'  => __( 'Instalowanie…', 'wp-store' ),
@@ -170,6 +171,7 @@ final class WP_Store_Admin {
 					'privateRepo' => __( 'Prywatne repozytorium', 'wp-store' ),
 					'openRepo'    => __( 'Otwórz stronę projektu', 'wp-store' ),
 					'noDesc'      => __( 'Brak opisu.', 'wp-store' ),
+					'native'      => __( 'Otwórz natywny ekran aktualizacji WordPress', 'wp-store' ),
 					/* translators: 1: number of updated items, 2: number of failed items. */
 					'bulkResult'  => __( 'Zaktualizowano: %1$s, nie powiodło się: %2$s', 'wp-store' ),
 				),

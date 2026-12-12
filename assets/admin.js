@@ -322,6 +322,13 @@
 			}
 		);
 		box.appendChild( ul );
+		if (failed.length > 0 && cfg.native) {
+			// A recovery path that does not depend on WP-Store.
+			var link         = document.createElement( 'a' );
+			link.href        = cfg.native;
+			link.textContent = t.native;
+			box.appendChild( link );
+		}
 	}
 
 	root.addEventListener(
