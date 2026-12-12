@@ -87,19 +87,16 @@ jobs:
 
       - name: Detect unpublished version or broken release
         id: release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -n 1)"
-          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "Could not read a valid plugin version from wp-store.php" >&2; exit 1; }
-
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9]*)$ ]] || { echo "Could not read a valid plugin version from wp-store.php" >&2; exit 1; }
           TAG="v$VERSION"
-          RELEASE_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/$TAG" 2>/dev/null || true)"
-          if [ -z "$RELEASE_JSON" ] || [ "$RELEASE_JSON" = "null" ]; then
+
+          if ! RELEASE_JSON="$(curl --fail --silent --show-error --location --retry 3 --header 'Accept: application/vnd.github+json' --header 'X-GitHub-Api-Version: 2022-11-28' "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}")"; then
             echo "issue=true" >> "$GITHUB_OUTPUT"
-            echo "detail=main version=$VERSION; matching published release=$TAG is missing; expected asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
+            echo "detail=main version=$VERSION; GitHub public API could not return release=$TAG; verify release availability and API connectivity." >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -108,19 +105,25 @@ jobs:
           PRERELEASE="$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease // true')"
           ASSET="$(printf '%s' "$RELEASE_JSON" | jq -r --arg name "wp-store-$VERSION.zip" '.assets[]? | select(.name == $name and .state == "uploaded") | .name' | head -n 1)"
           RELEASE_SHA="$(git rev-parse "$TAG^{commit}" 2>/dev/null || true)"
-          AHEAD=0
-          if [ -n "$RELEASE_SHA" ]; then
-            AHEAD="$(git rev-list --count "$RELEASE_SHA"..HEAD)"
-          else
-            AHEAD=-1
+          AHEAD="$(git rev-list --count "$TAG..HEAD" 2>/dev/null || printf 'unknown')"
+          TAG_ANCESTOR=false
+          PACKAGE_CHANGES=""
+          if [ -n "$RELEASE_SHA" ] && git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            TAG_ANCESTOR=true
+            PACKAGE_CHANGES="$(git diff --name-only "$TAG" HEAD -- | while IFS= read -r path; do
+              case "$path" in
+                .*|*/.*|AGENTS.md|CONTRIBUTING.md|README.md|docs/*|tests/*|vendor/*|dist/*|composer.json|composer.lock|phpcs.xml.dist|phpstan.neon.dist|phpunit.xml.dist) continue ;;
+                *) printf '%s\n' "$path" ;;
+              esac
+            done)"
           fi
 
-          if [ "$DRAFT" != "false" ] || [ "$PRERELEASE" != "false" ] || [ -z "$RELEASE_ID" ] || [ -z "$ASSET" ] || [ "$AHEAD" -ne 0 ]; then
+          if [ "$DRAFT" != "false" ] || [ "$PRERELEASE" != "false" ] || [ -z "$RELEASE_ID" ] || [ -z "$ASSET" ] || [ "$TAG_ANCESTOR" != "true" ] || [ -n "$PACKAGE_CHANGES" ]; then
             echo "issue=true" >> "$GITHUB_OUTPUT"
-            echo "detail=main version=$VERSION; release=$TAG; draft=$DRAFT; prerelease=$PRERELEASE; tag-to-main commits=$AHEAD; expected uploaded asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
+            echo "detail=main version=$VERSION; release=$TAG; draft=$DRAFT; prerelease=$PRERELEASE; tag-ancestor=$TAG_ANCESTOR; commits-since-release=$AHEAD; shipped-file-changes=${PACKAGE_CHANGES:-none}; expected uploaded asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
           else
             echo "issue=false" >> "$GITHUB_OUTPUT"
-            echo "detail=main version=$VERSION; published release=$TAG; tag matches main; uploaded asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
+            echo "detail=main version=$VERSION; published release=$TAG; tag is an ancestor of main; no shipped files changed since release; uploaded asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
           fi
       - name: Create or update one health issue
         if: always()
