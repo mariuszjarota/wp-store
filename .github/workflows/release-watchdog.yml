@@ -92,7 +92,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="$(sed -n 's/^ *\\* Version: *//p' wp-store.php | head -n 1)"
+          VERSION="$(sed -n 's/^ *\* Version: *//p' wp-store.php | head -n 1)"
+          # An empty version made the audit look for "wp-store-.zip" and always report a problem.
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "Could not read a valid plugin version from wp-store.php" >&2; exit 1; }
           RELEASE_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" 2>/dev/null || true)"
           LATEST="$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')"
           AHEAD=0
