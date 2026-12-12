@@ -250,3 +250,9 @@
 
 .wps-menu-item{width:100%;text-align:left;background:none;border:0;padding:6px 4px;font-size:14px;color:var(--wps-text);cursor:pointer;border-radius:8px}
 .wps-menu-item:hover{background:rgba(120,120,128,.12)}
+.wps-bulk-summary{margin:0 0 16px;padding:14px 18px;border-radius:14px;background:var(--wps-card);box-shadow:var(--wps-shadow);font-size:13px;border-left:4px solid var(--wps-green)}
+.wps-bulk-summary.has-errors{border-left-color:var(--wps-red)}
+.wps-bulk-summary strong{display:block;font-size:14.5px;margin-bottom:6px}
+.wps-bulk-summary ul{margin:0;padding:0;list-style:none}
+.wps-bulk-summary li{padding:3px 0;color:var(--wps-muted)}
+.wps-bulk-summary li.is-error{color:var(--wps-red)}
