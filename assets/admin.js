@@ -300,11 +300,11 @@
 		while (box.firstChild) {
 			box.removeChild( box.firstChild );
 		}
-		var done   = results.filter(
+		var done         = results.filter(
 			function (r) {
 				return r.ok; }
 		);
-		var failed = results.filter(
+		var failed       = results.filter(
 			function (r) {
 				return ! r.ok; }
 		);

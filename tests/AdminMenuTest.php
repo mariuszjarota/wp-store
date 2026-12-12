@@ -83,9 +83,16 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 		$this->assertSame( 'edit_posts', $subs[1][3], 'the original capability is preserved' );
 		$this->assertSame( 'plugins.php?page=bar-tools', $subs[1][4] );
 		$this->assertSame( 'baz/admin.php', $subs[2][4], 'a file link is kept as it is' );
-		$this->assertSame( array( 'foo-settings', 'bar-tools', 'baz/admin.php' ), array_map( static function ( $item ) {
-			return 'plugins.php?page=' === substr( $item[4], 0, 17 ) ? substr( $item[4], 17 ) : $item[4];
-		}, $subs ), 'the original ordering is preserved' );
+		$this->assertSame(
+			array( 'foo-settings', 'bar-tools', 'baz/admin.php' ),
+			array_map(
+				static function ( $item ) {
+					return 'plugins.php?page=' === substr( $item[4], 0, 17 ) ? substr( $item[4], 17 ) : $item[4];
+				},
+				$subs
+			),
+			'the original ordering is preserved'
+		);
 	}
 
 	/**

@@ -26,7 +26,17 @@ final class WP_Store_Update_Icon_Test extends TestCase {
 		);
 
 		$this->assertSame( 'https://ps.w.org/x/icon-256.png', WP_Store_Updater::offer_icon( $offer ) );
-		$this->assertSame( 'https://ps.w.org/x/icon.svg', WP_Store_Updater::offer_icon( array( 'icons' => array( 'svg' => 'https://ps.w.org/x/icon.svg', '2x' => 'https://ps.w.org/x/a.png' ) ) ) );
+		$this->assertSame(
+			'https://ps.w.org/x/icon.svg',
+			WP_Store_Updater::offer_icon(
+				array(
+					'icons' => array(
+						'svg' => 'https://ps.w.org/x/icon.svg',
+						'2x'  => 'https://ps.w.org/x/a.png',
+					),
+				)
+			)
+		);
 	}
 
 	/**
@@ -35,7 +45,17 @@ final class WP_Store_Update_Icon_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_unsafe_or_missing_icons_are_ignored(): void {
-		$this->assertSame( '', WP_Store_Updater::offer_icon( (object) array( 'icons' => array( '1x' => 'http://insecure.example/i.png', '2x' => 'javascript:alert(1)' ) ) ) );
+		$this->assertSame(
+			'',
+			WP_Store_Updater::offer_icon(
+				(object) array(
+					'icons' => array(
+						'1x' => 'http://insecure.example/i.png',
+						'2x' => 'javascript:alert(1)',
+					),
+				)
+			)
+		);
 		$this->assertSame( '', WP_Store_Updater::offer_icon( (object) array() ) );
 		$this->assertSame( '', WP_Store_Updater::offer_icon( array( 'icons' => 'not-an-array' ) ) );
 	}

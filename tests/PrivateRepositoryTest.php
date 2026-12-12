@@ -118,7 +118,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	 */
 	private function catalog( array $source ) {
 		WP_Store_Sources::refresh_catalogs( 0.0, true );
-		$items = array();
+		$items  = array();
 		$stored = isset( $GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] ) ? $GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] : array();
 		foreach ( $stored as $item ) {
 			$items[ $item['repo'] ] = $item;
@@ -139,15 +139,15 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 				'de-biuro' => array(
 					'repo'   => $this->repo( 'de-biuro' ),
 					'routes' => array(
-						'/contents?ref=main'                 => $this->listing(
+						'/contents?ref=main'               => $this->listing(
 							array(
 								'biuro-app.php' => 'file',
 								'index.php'     => 'file',
 								'assets'        => 'dir',
 							)
 						),
-						'/contents/assets?ref=main'          => $this->listing( array( 'icon.svg' => 'file' ) ),
-						'/contents/biuro-app.php?ref=main'   => $this->file( $header ),
+						'/contents/assets?ref=main'        => $this->listing( array( 'icon.svg' => 'file' ) ),
+						'/contents/biuro-app.php?ref=main' => $this->file( $header ),
 					),
 				),
 			)
@@ -181,13 +181,13 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 				'de-motyw' => array(
 					'repo'   => $this->repo( 'de-motyw' ),
 					'routes' => array(
-						'/contents?ref=main'              => $this->listing(
+						'/contents?ref=main'           => $this->listing(
 							array(
 								'style.css'      => 'file',
 								'screenshot.png' => 'file',
 							)
 						),
-						'/contents/style.css?ref=main'    => $this->file( $style ),
+						'/contents/style.css?ref=main' => $this->file( $style ),
 					),
 				),
 			)
@@ -212,14 +212,14 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 				'de-cennik' => array(
 					'repo'   => $this->repo( 'de-cennik' ),
 					'routes' => array(
-						'/contents?ref=main'                     => $this->listing(
+						'/contents?ref=main'               => $this->listing(
 							array(
 								'de-cennik.php' => 'file',
 								'assets'        => 'dir',
 							)
 						),
-						'/contents/assets?ref=main'              => $this->listing( array( 'icon.png' => 'file' ) ),
-						'/contents/de-cennik.php?ref=main'       => $this->file( "<?php\n/* Plugin Name: Cennik */\n" ),
+						'/contents/assets?ref=main'        => $this->listing( array( 'icon.png' => 'file' ) ),
+						'/contents/de-cennik.php?ref=main' => $this->file( "<?php\n/* Plugin Name: Cennik */\n" ),
 					),
 				),
 			)
@@ -247,7 +247,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 				'de-ok'     => array(
 					'repo'   => $this->repo( 'de-ok' ),
 					'routes' => array(
-						'/contents?ref=main'          => $this->listing( array( 'de-ok.php' => 'file' ) ),
+						'/contents?ref=main'           => $this->listing( array( 'de-ok.php' => 'file' ) ),
 						'/contents/de-ok.php?ref=main' => $this->file( "<?php\n/* Plugin Name: OK */\n" ),
 					),
 				),
@@ -316,7 +316,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 
 		// The administrator grants Contents: read; the short cache expires.
 		unset( $GLOBALS['wp_store_test_transients'][ $key ] );
-		$GLOBALS['wp_store_test_github_routes'][ self::API . 'de-fix/contents?ref=main' ]           = $this->listing( array( 'de-fix.php' => 'file' ) );
+		$GLOBALS['wp_store_test_github_routes'][ self::API . 'de-fix/contents?ref=main' ]            = $this->listing( array( 'de-fix.php' => 'file' ) );
 		$GLOBALS['wp_store_test_github_routes'][ self::API . 'de-fix/contents/de-fix.php?ref=main' ] = $this->file( "<?php\n/* Plugin Name: Fixed */\n" );
 
 		$items = $this->catalog( $source );
@@ -333,10 +333,10 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	 */
 	public function test_public_repository_regression() {
 		$GLOBALS['wp_store_test_github_raw'] = array(
-			'ExampleOrg/pub-plugin/pub-plugin.php' => "<?php\n/* Plugin Name: Public Plugin\n * Author: Someone */\n",
+			'ExampleOrg/pub-plugin/pub-plugin.php'  => "<?php\n/* Plugin Name: Public Plugin\n * Author: Someone */\n",
 			'ExampleOrg/pub-plugin/assets/icon.svg' => '<svg/>',
 		);
-		$source = $this->source_with(
+		$source                              = $this->source_with(
 			array(
 				'pub-plugin' => array(
 					'repo'   => $this->repo( 'pub-plugin', false ),
