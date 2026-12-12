@@ -5,14 +5,13 @@
  * @package WP_Store
  */
 
-require_once dirname( __DIR__, 2 ) . '/class-wp-store-test-filesystem.php';
-
 /**
  * Initialize the test filesystem.
  *
  * @return bool
  */
 function WP_Filesystem() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid
+	require_once dirname( __DIR__, 2 ) . '/class-wp-store-test-filesystem.php';
 	// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Deliberate WordPress filesystem global double.
 	$GLOBALS['wp_filesystem'] = new WP_Store_Test_Filesystem();
 	return true;

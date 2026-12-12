@@ -5,6 +5,6 @@
  * @package WP_Store
  */
 
-require_once __DIR__ . '/class-automatic-upgrader-skin.php';
-require_once __DIR__ . '/class-plugin-upgrader.php';
-require_once __DIR__ . '/class-theme-upgrader.php';
+foreach ( array( 'automatic-upgrader-skin', 'plugin-upgrader', 'theme-upgrader' ) as $wp_store_test_double ) {
+	require_once __DIR__ . '/class-' . $wp_store_test_double . '.php';
+}
