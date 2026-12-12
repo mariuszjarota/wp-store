@@ -243,6 +243,22 @@ final class WP_Store_Zip {
 				}
 			}
 		}
+		// An update must land in the directory the plugin is installed in. WP Store itself has
+		// no manifest entry, so without this a differently named archive root would replace
+		// the plugin with a new directory and leave the installed entry file missing.
+		if ( isset( $extra['action'], $extra['type'] ) && 'update' === $extra['action'] && 'plugin' === $extra['type'] && ! empty( $extra['plugin'] ) ) {
+			$installed_dir = dirname( (string) $extra['plugin'] );
+			$self_file     = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
+			if ( '.' !== $installed_dir && ( $extra['plugin'] === $self_file || ( is_array( $pending ) && ! empty( $pending['slug'] ) ) ) ) {
+				if ( ! preg_match( '/^[A-Za-z0-9._-]{1,120}$/', $installed_dir ) ) {
+					return new WP_Error( 'wp_store_extract_slug', __( 'The target slug is invalid.', 'wp-store' ) );
+				}
+				$pending = array(
+					'slug'     => $installed_dir,
+					'verbatim' => true,
+				);
+			}
+		}
 		if ( ! is_array( $pending ) || empty( $pending['slug'] ) ) {
 			return $source;
 		}
@@ -251,7 +267,7 @@ final class WP_Store_Zip {
 		if ( ! $source_real || ! $remote_real || 0 !== strpos( wp_normalize_path( $source_real ), trailingslashit( wp_normalize_path( $remote_real ) ) ) ) {
 			return new WP_Error( 'wp_store_extract_path', __( 'The extracted package path is outside the expected temporary directory.', 'wp-store' ) );
 		}
-		$slug   = sanitize_title( $pending['slug'] );
+		$slug   = ! empty( $pending['verbatim'] ) ? (string) $pending['slug'] : sanitize_title( $pending['slug'] );
 		$target = trailingslashit( dirname( $source_real ) ) . $slug;
 		if ( '' === $slug ) {
 			return new WP_Error( 'wp_store_extract_slug', __( 'The target slug is invalid.', 'wp-store' ) );

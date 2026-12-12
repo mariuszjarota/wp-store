@@ -57,6 +57,15 @@ class WP_Error {
 	}
 
 	/**
+	 * Whether the error holds any code or message.
+	 *
+	 * @return bool
+	 */
+	public function has_errors() {
+		return '' !== $this->code || array() !== $this->messages;
+	}
+
+	/**
 	 * Return every stored message.
 	 *
 	 * @return string[]

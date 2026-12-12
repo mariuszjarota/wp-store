@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.1
+Stable tag: 1.9.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,9 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.9.2 =
+* Fix: an active plugin is reactivated after an update even when the update fails, and WP Store updating itself no longer risks landing in a different directory and leaving its entry file missing. Update steps can be logged with WP_DEBUG_LOG (action `wp_store_update_event`).
 
 = 1.9.1 =
 * Move catalog search from the global sidebar into an App Store-style contextual catalog toolbar.
