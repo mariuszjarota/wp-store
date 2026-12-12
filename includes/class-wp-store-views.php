@@ -288,8 +288,8 @@ final class WP_Store_Views {
 		echo '<p class="wps-sync-text">' . esc_html__( 'Przygotowujemy Twoje źródła. Dzięki temu kolejne wizyty będą natychmiastowe.', 'wp-store' ) . '</p>';
 		echo '<div class="wps-progress" aria-hidden="true"><span></span></div>';
 		echo '<p class="wps-sync-count"></p>';
-		echo '<p class="wps-sync-error" hidden></p>';
-		echo '<button type="button" class="wps-btn wps-btn--get wps-sync-retry" hidden>' . esc_html__( 'Spróbuj ponownie', 'wp-store' ) . '</button>';
+		echo '<div class="wps-sync-alert" hidden><span class="wps-sync-alert-icon" aria-hidden="true">!</span><div><strong class="wps-sync-error"></strong><span class="wps-sync-retrytext"></span></div></div>';
+		echo '<div class="wps-sync-actions" hidden><button type="button" class="wps-btn wps-btn--update wps-sync-retry">' . esc_html__( 'Spróbuj teraz', 'wp-store' ) . '</button><button type="button" class="wps-btn wps-btn--soft wps-sync-dismiss">' . esc_html__( 'Zamknij', 'wp-store' ) . '</button></div>';
 		echo '</div></div>';
 	}
 
