@@ -200,7 +200,7 @@ final class WP_Store_Views {
 		}
 		echo '<div class="wrap wp-store wps" id="wps-root"><hr class="wp-header-end">';
 		echo '<div class="wps-shell">';
-		self::sidebar( $tab, $search );
+		self::sidebar( $tab );
 		echo '<main class="wps-main">';
 		echo '<div class="wps-toasts" role="status" aria-live="polite"></div>';
 		self::flash();
@@ -247,7 +247,7 @@ final class WP_Store_Views {
 	 * @param string $tab Active tab.
 	 * @return void
 	 */
-	private static function sidebar( $tab, $search ) {
+	private static function sidebar( $tab ) {
 		$counts = self::update_counts();
 		$badge  = $counts['plugins'] + $counts['themes'] + $counts['core'];
 
