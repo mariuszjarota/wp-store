@@ -7,53 +7,36 @@
 (function () {
 	'use strict';
 
-	var cfg  = window.WPStoreAdmin || { ajaxUrl: '', nonce: '', i18n: {} };
-	var t    = cfg.i18n || {};
-	var root = document.getElementById( 'wps-root' );
-	if ( ! root) {
+	var cfg = window.WPStoreAdmin || { ajaxUrl: '', nonce: '', i18n: {} };
+	var t = cfg.i18n || {};
+	var root = document.getElementById('wps-root');
+	if (!root) {
 		return;
 	}
 
-	function $(sel, ctx) {
-		return (ctx || root).querySelector( sel ); }
-	function $$(sel, ctx) {
-		return Array.prototype.slice.call( (ctx || root).querySelectorAll( sel ) ); }
+	function $(sel, ctx) { return (ctx || root).querySelector(sel); }
+	function $$(sel, ctx) { return Array.prototype.slice.call((ctx || root).querySelectorAll(sel)); }
 	function fmt(str, args) {
 		var i = 0;
-		return String( str ).replace(
-			/%(?:\d\$)?[sd]/g,
-			function () {
-				return String( args[i++] ); }
-		);
+		return String(str).replace(/%(?:\d\$)?[sd]/g, function () { return String(args[i++]); });
 	}
 
 	function post(action, data, useNonceField) {
 		var body = new FormData();
-		body.append( 'action', action );
+		body.append('action', action);
 		if (useNonceField !== false) {
-			body.append( 'nonce', cfg.nonce );
+			body.append('nonce', cfg.nonce);
 		}
-		Object.keys( data || {} ).forEach(
-			function (k) {
-				body.append( k, data[k] ); }
-		);
-		return send( body );
+		Object.keys(data || {}).forEach(function (k) { body.append(k, data[k]); });
+		return send(body);
 	}
 
 	function send(body) {
-		return fetch( cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body } )
-			.then(
-				function (r) {
-					return r.json().catch(
-						function () {
-							return { success: false, data: { message: t.failed } }; }
-					);
-				}
-			)
-			.catch(
-				function () {
-					return { success: false, data: { message: t.failed } }; }
-			);
+		return fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+			.then(function (r) {
+				return r.json().catch(function () { return { success: false, data: { message: t.failed } }; });
+			})
+			.catch(function () { return { success: false, data: { message: t.failed } }; });
 	}
 
 	function message(res) {
@@ -61,513 +44,384 @@
 	}
 
 	function toast(text, isError) {
-		var box = $( '.wps-toasts' );
-		if ( ! box) {
-			return; }
-		var el         = document.createElement( 'div' );
-		el.className   = 'wps-toast' + (isError ? ' is-error' : '');
+		var box = $('.wps-toasts');
+		if (!box) { return; }
+		var el = document.createElement('div');
+		el.className = 'wps-toast' + (isError ? ' is-error' : '');
 		el.textContent = text;
-		box.appendChild( el );
-		setTimeout(
-			function () {
-				if (el.parentNode) {
-					el.parentNode.removeChild( el ); } },
-			isError ? 7000 : 3500
-		);
+		box.appendChild(el);
+		setTimeout(function () { if (el.parentNode) { el.parentNode.removeChild(el); } }, isError ? 7000 : 3500);
 	}
 
 	function busy(btn, on) {
-		btn.classList.toggle( 'is-busy', on );
+		btn.classList.toggle('is-busy', on);
 		btn.disabled = on;
-		btn.setAttribute( 'aria-busy', on ? 'true' : 'false' );
+		btn.setAttribute('aria-busy', on ? 'true' : 'false');
 	}
 
 	/* Product sheet ------------------------------------------------------ */
-	var sheet = document.getElementById( 'wps-sheet' );
+	var sheet = document.getElementById('wps-sheet');
 
-	function slot(name) {
-		return sheet.querySelector( '[data-slot="' + name + '"]' ); }
+	function slot(name) { return sheet.querySelector('[data-slot="' + name + '"]'); }
 
 	function fact(list, label, value) {
-		if ( ! value) {
-			return; }
-		var wrap       = document.createElement( 'div' );
-		var dt         = document.createElement( 'dt' );
-		var dd         = document.createElement( 'dd' );
+		if (!value) { return; }
+		var wrap = document.createElement('div');
+		var dt = document.createElement('dt');
+		var dd = document.createElement('dd');
 		dt.textContent = label;
 		dd.textContent = value;
-		wrap.appendChild( dt );
-		wrap.appendChild( dd );
-		list.appendChild( wrap );
+		wrap.appendChild(dt);
+		wrap.appendChild(dd);
+		list.appendChild(wrap);
 	}
 
 	function openSheet(card) {
 		var app;
-		try {
-			app = JSON.parse( card.getAttribute( 'data-wps-app' ) ); } catch (e) {
-			return; }
-			if ( ! sheet || ! app || typeof sheet.showModal !== 'function') {
-				return; }
+		try { app = JSON.parse(card.getAttribute('data-wps-app')); } catch (e) { return; }
+		if (!sheet || !app || typeof sheet.showModal !== 'function') { return; }
 
-			var icon         = slot( 'icon' );
-			icon.textContent = '';
-			var box          = document.createElement( 'span' );
-			if (app.image && /^https?:\/\//i.test( app.image )) {
-				box.className = 'wps-icon';
-				var img       = document.createElement( 'img' );
-				img.src       = app.image;
-				img.alt       = '';
-				box.appendChild( img );
-			} else {
-				box.className = 'wps-icon wps-icon--glyph';
-				box.setAttribute( 'style', app.palette || '' );
-				box.textContent = app.initial || '';
-			}
-			icon.appendChild( box );
+		var icon = slot('icon');
+		icon.textContent = '';
+		var box = document.createElement('span');
+		if (app.image && /^https?:\/\//i.test(app.image)) {
+			box.className = 'wps-icon';
+			var img = document.createElement('img');
+			img.src = app.image;
+			img.alt = '';
+			box.appendChild(img);
+		} else {
+			box.className = 'wps-icon wps-icon--glyph';
+			box.setAttribute('style', app.palette || '');
+			box.textContent = app.initial || '';
+		}
+		icon.appendChild(box);
 
-			slot( 'name' ).textContent   = app.name;
-			slot( 'author' ).textContent = app.author || '';
-			slot( 'desc' ).textContent   = app.description || t.noDesc;
+		slot('name').textContent = app.name;
+		slot('author').textContent = app.author || '';
+		slot('desc').textContent = app.description || t.noDesc;
 
-			var action         = slot( 'action' );
-			action.textContent = '';
-			var primary        = card.querySelector( '[data-wps-primary]' );
-			if (primary) {
-				var clone = primary.closest( 'form' ) ? primary.closest( 'form' ).cloneNode( true ) : primary.cloneNode( true );
-				action.appendChild( clone );
-			}
+		var action = slot('action');
+		action.textContent = '';
+		var primary = card.querySelector('[data-wps-primary]');
+		if (primary) {
+			var clone = primary.closest('form') ? primary.closest('form').cloneNode(true) : primary.cloneNode(true);
+			action.appendChild(clone);
+		}
 
-			var facts         = slot( 'facts' );
-			facts.textContent = '';
-			fact( facts, t.version, app.version ? 'v' + String( app.version ).replace( /^[vV]/, '' ) : '' );
-			fact( facts, t.source, app.source );
-			fact( facts, t.priority, app.priority === 9999 ? 'WordPress.org' : String( app.priority ) );
-			fact( facts, t.installs, app.installs ? app.installs.toLocaleString() + '+' : '' );
-			fact( facts, t.rating, app.rating ? (app.rating / 20).toFixed( 1 ) + ' / 5' : '' );
-			fact( facts, t.tested, app.tested );
-			fact( facts, t.requires, app.requires );
-			fact( facts, t.updatedOn, app.updated );
-			if (app.private) {
-				fact( facts, t.source, t.privateRepo ); }
+		var facts = slot('facts');
+		facts.textContent = '';
+		fact(facts, t.version, app.version ? 'v' + String(app.version).replace(/^[vV]/, '') : '');
+		fact(facts, t.source, app.source);
+		fact(facts, t.priority, app.priority === 9999 ? 'WordPress.org' : String(app.priority));
+		fact(facts, t.installs, app.installs ? app.installs.toLocaleString() + '+' : '');
+		fact(facts, t.rating, app.rating ? (app.rating / 20).toFixed(1) + ' / 5' : '');
+		fact(facts, t.tested, app.tested);
+		fact(facts, t.requires, app.requires);
+		fact(facts, t.updatedOn, app.updated);
+		if (app.private) { fact(facts, t.source, t.privateRepo); }
 
-			var tags         = slot( 'tags' );
-			tags.textContent = '';
-			(app.tags || []).forEach(
-				function (tag) {
-					var s         = document.createElement( 'span' );
-					s.textContent = tag;
-					tags.appendChild( s );
-				}
-			);
+		var tags = slot('tags');
+		tags.textContent = '';
+		(app.tags || []).forEach(function (tag) {
+			var s = document.createElement('span');
+			s.textContent = tag;
+			tags.appendChild(s);
+		});
 
-		var links         = slot( 'links' );
+		var links = slot('links');
 		links.textContent = '';
-		if (app.url && /^https?:\/\//i.test( app.url )) {
-			var a         = document.createElement( 'a' );
-			a.href        = app.url;
-			a.target      = '_blank';
-			a.rel         = 'noopener noreferrer';
+		if (app.url && /^https?:\/\//i.test(app.url)) {
+			var a = document.createElement('a');
+			a.href = app.url;
+			a.target = '_blank';
+			a.rel = 'noopener noreferrer';
 			a.textContent = t.openRepo;
-			links.appendChild( a );
+			links.appendChild(a);
 		}
 		sheet.showModal();
 	}
 
 	if (sheet) {
-		sheet.addEventListener(
-			'click',
-			function (e) {
-				if (e.target === sheet || e.target.closest( '[data-wps-close]' )) {
-					sheet.close(); }
-			}
-		);
+		sheet.addEventListener('click', function (e) {
+			if (e.target === sheet || e.target.closest('[data-wps-close]')) { sheet.close(); }
+		});
 	}
 
-	root.addEventListener(
-		'click',
-		function (e) {
-			var tb = e.target.closest( '#wps-sheet a.thickbox' );
-			if (tb && typeof window.tb_show === 'function') {
-				e.preventDefault();
-				window.tb_show( '', tb.href );
-				return;
-			}
-			var card = e.target.closest( '[data-wps-app]' );
-			if (card && ! e.target.closest( 'a,button,form,input,select,label' )) {
-				openSheet( card );
-			}
-			var close = e.target.closest( '.wps-banner-close' );
-			if (close) {
-				close.closest( '.wps-banner' ).remove(); }
+	root.addEventListener('click', function (e) {
+		var tb = e.target.closest('#wps-sheet a.thickbox');
+		if (tb && typeof window.tb_show === 'function') {
+			e.preventDefault();
+			window.tb_show('', tb.href);
+			return;
 		}
-	);
-	root.addEventListener(
-		'keydown',
-		function (e) {
-			var card = e.target.closest && e.target.closest( '[data-wps-app]' );
-			if (card && card === e.target && (e.key === 'Enter' || e.key === ' ')) {
-				e.preventDefault();
-				openSheet( card );
-			}
+		var card = e.target.closest('[data-wps-app]');
+		if (card && !e.target.closest('a,button,form,input,select,label')) {
+			openSheet(card);
 		}
-	);
+		var close = e.target.closest('.wps-banner-close');
+		if (close) { close.closest('.wps-banner').remove(); }
+	});
+	root.addEventListener('keydown', function (e) {
+		var card = e.target.closest && e.target.closest('[data-wps-app]');
+		if (card && card === e.target && (e.key === 'Enter' || e.key === ' ')) {
+			e.preventDefault();
+			openSheet(card);
+		}
+	});
 
 	/* Install ------------------------------------------------------------ */
-	root.addEventListener(
-		'submit',
-		function (e) {
-			var form = e.target;
-			if (form.getAttribute( 'data-confirm' ) && ! window.confirm( form.getAttribute( 'data-confirm' ) )) {
-				e.preventDefault();
+	root.addEventListener('submit', function (e) {
+		var form = e.target;
+		if (form.getAttribute('data-confirm') && !window.confirm(form.getAttribute('data-confirm'))) {
+			e.preventDefault();
+			return;
+		}
+		if (!form.classList.contains('wps-install-form')) { return; }
+		e.preventDefault();
+		var btn = form.querySelector('button[type=submit]');
+		var err = form.querySelector('.wps-form-error');
+		if (err) { err.hidden = true; }
+		busy(btn, true);
+		var body = new FormData(form);
+		body.set('action', 'wp_store_install');
+		send(body).then(function (res) {
+			if (res.success) {
+				toast(t.installed);
+				setTimeout(function () { window.location.reload(); }, 700);
 				return;
 			}
-			if ( ! form.classList.contains( 'wps-install-form' )) {
-				return; }
-			e.preventDefault();
-			var btn = form.querySelector( 'button[type=submit]' );
-			var err = form.querySelector( '.wps-form-error' );
-			if (err) {
-				err.hidden = true; }
-			busy( btn, true );
-			var body = new FormData( form );
-			body.set( 'action', 'wp_store_install' );
-			send( body ).then(
-				function (res) {
-					if (res.success) {
-						toast( t.installed );
-						setTimeout(
-							function () {
-								window.location.reload(); },
-							700
-						);
-						return;
-					}
-					busy( btn, false );
-					if (err) {
-						err.textContent = message( res ); err.hidden = false; }
-					toast( message( res ), true );
-				}
-			);
-		}
-	);
+			busy(btn, false);
+			if (err) { err.textContent = message(res); err.hidden = false; }
+			toast(message(res), true);
+		});
+	});
 
 	/* Update / activate / toggle ---------------------------------------- */
 	function runUpdate(btn) {
-		busy( btn, true );
-		return post( 'wp_store_update', { type: btn.dataset.type, file: btn.dataset.file } ).then(
-			function (res) {
-				if (res.success) {
-					btn.classList.remove( 'is-busy', 'wps-btn--update' );
-					btn.disabled    = true;
-					btn.textContent = t.updated;
-					btn.classList.add( 'wps-btn--soft' );
-					return true;
+		busy(btn, true);
+		return post('wp_store_update', { type: btn.dataset.type, file: btn.dataset.file }).then(function (res) {
+			if (res.success) {
+				btn.classList.remove('is-busy', 'wps-btn--update');
+				btn.disabled = true;
+				btn.textContent = t.updated;
+				btn.classList.add('wps-btn--soft');
+				return true;
+			}
+			busy(btn, false);
+			toast(message(res), true);
+			return false;
+		});
+	}
+
+	root.addEventListener('click', function (e) {
+		var btn = e.target.closest('[data-wps-action]');
+		if (!btn || btn.tagName === 'INPUT') { return; }
+		var kind = btn.getAttribute('data-wps-action');
+		if (kind === 'update') {
+			runUpdate(btn).then(function (ok) { if (ok) { toast(t.updated); } });
+		} else if (kind === 'activate') {
+			busy(btn, true);
+			post('wp_store_activate', { type: btn.dataset.type, file: btn.dataset.file, state: '1' }).then(function (res) {
+				if (res.success) { window.location.reload(); return; }
+				busy(btn, false);
+				toast(message(res), true);
+			});
+		} else if (kind === 'verify-token') {
+			var out = btn.parentNode.querySelector('.wps-verify-result');
+			busy(btn, true);
+			post('wp_store_verify_token', { source_id: btn.dataset.source }).then(function (res) {
+				busy(btn, false);
+				out.className = 'wps-verify-result ' + (res.success ? 'is-ok' : 'is-error');
+				out.textContent = res.success ? fmt(t.tokenOk, [res.data.login]) : message(res);
+			});
+		}
+	});
+
+	root.addEventListener('change', function (e) {
+		var input = e.target;
+		if (input.matches('input[data-wps-action="toggle"]')) {
+			input.disabled = true;
+			post('wp_store_activate', { type: input.dataset.type, file: input.dataset.file, state: input.checked ? '1' : '0' }).then(function (res) {
+				input.disabled = false;
+				if (!res.success) {
+					input.checked = !input.checked;
+					toast(message(res), true);
 				}
-				busy( btn, false );
-				toast( message( res ), true );
-				return false;
-			}
-		);
-	}
-
-	root.addEventListener(
-		'click',
-		function (e) {
-			var btn = e.target.closest( '[data-wps-action]' );
-			if ( ! btn || btn.tagName === 'INPUT') {
-				return; }
-			var kind = btn.getAttribute( 'data-wps-action' );
-			if (kind === 'update') {
-				runUpdate( btn ).then(
-					function (ok) {
-						if (ok) {
-								toast( t.updated ); } }
-				);
-			} else if (kind === 'activate') {
-				busy( btn, true );
-				post( 'wp_store_activate', { type: btn.dataset.type, file: btn.dataset.file, state: '1' } ).then(
-					function (res) {
-						if (res.success) {
-							window.location.reload(); return; }
-						busy( btn, false );
-						toast( message( res ), true );
-					}
-				);
-			} else if (kind === 'verify-token') {
-				var out = btn.parentNode.querySelector( '.wps-verify-result' );
-				busy( btn, true );
-				post( 'wp_store_verify_token', { source_id: btn.dataset.source } ).then(
-					function (res) {
-						busy( btn, false );
-						out.className   = 'wps-verify-result ' + (res.success ? 'is-ok' : 'is-error');
-						out.textContent = res.success ? fmt( t.tokenOk, [res.data.login] ) : message( res );
-					}
-				);
-			}
+			});
+		} else if (input.hasAttribute('data-autosubmit') && input.form) {
+			input.form.submit();
 		}
-	);
+	});
 
-	root.addEventListener(
-		'change',
-		function (e) {
-			var input = e.target;
-			if (input.matches( 'input[data-wps-action="toggle"]' )) {
-				input.disabled = true;
-				post( 'wp_store_activate', { type: input.dataset.type, file: input.dataset.file, state: input.checked ? '1' : '0' } ).then(
-					function (res) {
-						input.disabled = false;
-						if ( ! res.success) {
-							input.checked = ! input.checked;
-							toast( message( res ), true );
-						}
-					}
-				);
-			} else if (input.hasAttribute( 'data-autosubmit' ) && input.form) {
-				input.form.submit();
-			}
-		}
-	);
-
-	var all = $( '.wps-update-all' );
+	var all = $('.wps-update-all');
 	if (all) {
-		all.addEventListener(
-			'click',
-			function () {
-				var buttons = $$( '.wps-update-row [data-wps-action="update"]' ).filter(
-					function (b) {
-						return ! b.disabled; }
-				);
-				busy( all, true );
-				buttons.reduce(
-					function (chain, b) {
-						return chain.then(
-							function () {
-								return runUpdate( b ); }
-						);
-					},
-					Promise.resolve()
-				).then(
-					function () {
-						all.remove();
-						toast( t.updated );
-						setTimeout(
-							function () {
-								window.location.reload(); },
-							900
-						);
-					}
-				);
-			}
-		);
+		all.addEventListener('click', function () {
+			var buttons = $$('.wps-update-row [data-wps-action="update"]').filter(function (b) { return !b.disabled; });
+			busy(all, true);
+			buttons.reduce(function (chain, b) {
+				return chain.then(function () { return runUpdate(b); });
+			}, Promise.resolve()).then(function () {
+				all.remove();
+				toast(t.updated);
+				setTimeout(function () { window.location.reload(); }, 900);
+			});
+		});
 	}
 
-	var check = $( '.wps-check-updates' );
+	var check = $('.wps-check-updates');
 	if (check) {
-		check.addEventListener(
-			'click',
-			function () {
-				busy( check, true );
-				post( 'wp_store_check_updates', {} ).then(
-					function (res) {
-						busy( check, false );
-						if (res.success) {
-							toast( t.checked );
-							setTimeout(
-								function () {
-									window.location.reload(); },
-								600
-							);
-						} else {
-							toast( message( res ), true );
-						}
-					}
-				);
-			}
-		);
+		check.addEventListener('click', function () {
+			busy(check, true);
+			post('wp_store_check_updates', {}).then(function (res) {
+				busy(check, false);
+				if (res.success) {
+					toast(t.checked);
+					setTimeout(function () { window.location.reload(); }, 600);
+				} else {
+					toast(message(res), true);
+				}
+			});
+		});
 	}
 
 	/* Catalog synchronisation ------------------------------------------- */
-	var sync = $( '.wps-sync' );
+	var sync = $('.wps-sync');
 	if (sync) {
-		var bar             = $( '.wps-progress span', sync );
-		var count           = $( '.wps-sync-count', sync );
-		var errBox          = $( '.wps-sync-error', sync );
-		var retry           = $( '.wps-sync-retry', sync );
-		var step            = 0;
-		var dismiss         = document.createElement( 'button' );
-		dismiss.type        = 'button';
-		dismiss.className   = 'wps-btn wps-btn--soft';
+		var bar = $('.wps-progress span', sync);
+		var count = $('.wps-sync-count', sync);
+		var errBox = $('.wps-sync-error', sync);
+		var retry = $('.wps-sync-retry', sync);
+		var step = 0;
+		var dismiss = document.createElement('button');
+		dismiss.type = 'button';
+		dismiss.className = 'wps-btn wps-btn--soft';
 		dismiss.textContent = '×';
-		dismiss.hidden      = true;
-		dismiss.setAttribute( 'aria-label', t.close || 'Close' );
-		retry.parentNode.appendChild( dismiss );
-		dismiss.addEventListener(
-			'click',
-			function () {
-				sync.remove(); }
-		);
+		dismiss.hidden = true;
+		dismiss.setAttribute('aria-label', t.close || 'Close');
+		retry.parentNode.appendChild(dismiss);
+		dismiss.addEventListener('click', function () { sync.remove(); });
+		var failures = 0;
+		var timer = null;
+		var stop = function () {
+			if (timer) { window.clearInterval(timer); timer = null; }
+		};
+		/* Wait 3 s, then 6, 12, 24 ... never more than 3 minutes. */
+		var scheduleRetry = function (text) {
+			var wait = Math.min(180, 3 * Math.pow(2, failures));
+			failures += 1;
+			stop();
+			var tick = function () {
+				errBox.textContent = text + ' ' + fmt(t.retryIn, [wait]);
+				if (wait <= 0) { stop(); run(); return; }
+				wait -= 1;
+			};
+			errBox.hidden = false;
+			retry.hidden = false;
+			dismiss.hidden = false;
+			tick();
+			timer = window.setInterval(tick, 1000);
+		};
 		var run = function () {
-			if (step > 80) {
+			stop();
+			if (step > 200) {
 				errBox.textContent = t.syncFailed;
-				errBox.hidden      = false;
-				retry.hidden       = false;
-				dismiss.hidden     = false;
+				errBox.hidden = false;
+				retry.hidden = false;
+				dismiss.hidden = false;
 				return;
 			}
 			errBox.hidden = true;
-			retry.hidden  = true;
-			post( 'wp_store_sync_catalog', { step: step } ).then(
-				function (res) {
-					if ( ! res.success) {
-						errBox.textContent = message( res ) || t.syncFailed;
-						errBox.hidden      = false;
-						retry.hidden       = false;
-						dismiss.hidden     = false;
-						return;
-					}
-					var d = res.data;
-					if (d.total > 0) {
-						bar.style.width   = Math.min( 100, Math.round( 100 * d.processed / d.total ) ) + '%';
-						count.textContent = fmt( t.syncing, [d.processed, d.total] );
-					}
-					if (d.done) {
-						window.location.reload(); return; }
-					step += 1;
-					run();
+			retry.hidden = true;
+			post('wp_store_sync_catalog', { step: step }).then(function (res) {
+				if (!res.success) {
+					scheduleRetry(message(res) || t.syncFailed);
+					return;
 				}
-			);
+				failures = 0;
+				var d = res.data;
+				if (d.total > 0) {
+					bar.style.width = Math.min(100, Math.round(100 * d.processed / d.total)) + '%';
+					count.textContent = fmt(t.syncing, [d.processed, d.total]);
+				}
+				if (d.done) { window.location.reload(); return; }
+				step += 1;
+				run();
+			});
 		};
-		retry.addEventListener(
-			'click',
-			function () {
-				step = 0; run(); }
-		);
+		retry.addEventListener('click', function () { run(); });
 		run();
 	}
 
 	/* Source priorities: drag and drop with autosave -------------------- */
-	var list = $( '[data-wps-reorder]' );
+	var list = $('[data-wps-reorder]');
 	if (list) {
 		var dragged = null;
 
 		var renumber = function () {
-			$$( '.wps-source', list ).forEach(
-				function (li, i) {
-					var rank  = $( '.wps-rank', li );
-					var input = $( '.wps-priority-field input', li );
-					if (rank) {
-						rank.textContent = String( i + 1 ); }
-					if (input) {
-						input.value = String( (i + 1) * 10 ); }
-				}
-			);
+			$$('.wps-source', list).forEach(function (li, i) {
+				var rank = $('.wps-rank', li);
+				var input = $('.wps-priority-field input', li);
+				if (rank) { rank.textContent = String(i + 1); }
+				if (input) { input.value = String((i + 1) * 10); }
+			});
 		};
-		var save     = function () {
+		var save = function () {
 			renumber();
-			var form = document.getElementById( 'wps-priority-form' );
-			var body = new FormData( form );
-			$$( '.wps-source', list ).forEach(
-				function (li) {
-					body.append( 'priorities[' + li.dataset.id + ']', $( '.wps-priority-field input', li ).value );
-				}
-			);
-			body.set( 'action', 'wp_store_priorities' );
-			send( body ).then(
-				function (res) {
-					toast( res.success ? t.saved : message( res ), ! res.success ); }
-			);
+			var form = document.getElementById('wps-priority-form');
+			var body = new FormData(form);
+			$$('.wps-source', list).forEach(function (li) {
+				body.append('priorities[' + li.dataset.id + ']', $('.wps-priority-field input', li).value);
+			});
+			body.set('action', 'wp_store_priorities');
+			send(body).then(function (res) { toast(res.success ? t.saved : message(res), !res.success); });
 		};
 
-		$$( '.wps-source', list ).forEach(
-			function (li) {
-				var grip = $( '[data-wps-grip]', li );
-				grip.addEventListener(
-					'mousedown',
-					function () {
-						li.draggable = true; }
-				);
-				grip.addEventListener(
-					'touchstart',
-					function () {
-						li.draggable = true; },
-					{ passive: true }
-				);
-				li.addEventListener(
-					'dragstart',
-					function (e) {
-						dragged = li;
-						li.classList.add( 'is-dragging' );
-						e.dataTransfer.effectAllowed = 'move';
-						e.dataTransfer.setData( 'text/plain', li.dataset.id );
-					}
-				);
-				li.addEventListener(
-					'dragend',
-					function () {
-						li.draggable = false;
-						li.classList.remove( 'is-dragging' );
-						$$( '.is-over', list ).forEach(
-							function (n) {
-								n.classList.remove( 'is-over' ); }
-						);
-						dragged = null;
-					}
-				);
-				li.addEventListener(
-					'dragover',
-					function (e) {
-						if ( ! dragged || dragged === li) {
-							return; }
-						e.preventDefault();
-						li.classList.add( 'is-over' );
-					}
-				);
-				li.addEventListener(
-					'dragleave',
-					function () {
-						li.classList.remove( 'is-over' ); }
-				);
-				li.addEventListener(
-					'drop',
-					function (e) {
-						e.preventDefault();
-						li.classList.remove( 'is-over' );
-						if ( ! dragged || dragged === li) {
-							return; }
-						var after = dragged.compareDocumentPosition( li ) & Node.DOCUMENT_POSITION_FOLLOWING;
-						list.insertBefore( dragged, after ? li.nextSibling : li );
-						save();
-					}
-				);
-				$$( '[data-wps-move]', li ).forEach(
-					function (b) {
-						b.addEventListener(
-							'click',
-							function () {
-								var dir = parseInt( b.dataset.wpsMove, 10 );
-								var sib = dir < 0 ? li.previousElementSibling : li.nextElementSibling;
-								if ( ! sib) {
-									return; }
-								list.insertBefore( li, dir < 0 ? sib : sib.nextSibling );
-								save();
-								b.focus();
-							}
-						);
-					}
-				);
-			}
-		);
+		$$('.wps-source', list).forEach(function (li) {
+			var grip = $('[data-wps-grip]', li);
+			grip.addEventListener('mousedown', function () { li.draggable = true; });
+			grip.addEventListener('touchstart', function () { li.draggable = true; }, { passive: true });
+			li.addEventListener('dragstart', function (e) {
+				dragged = li;
+				li.classList.add('is-dragging');
+				e.dataTransfer.effectAllowed = 'move';
+				e.dataTransfer.setData('text/plain', li.dataset.id);
+			});
+			li.addEventListener('dragend', function () {
+				li.draggable = false;
+				li.classList.remove('is-dragging');
+				$$('.is-over', list).forEach(function (n) { n.classList.remove('is-over'); });
+				dragged = null;
+			});
+			li.addEventListener('dragover', function (e) {
+				if (!dragged || dragged === li) { return; }
+				e.preventDefault();
+				li.classList.add('is-over');
+			});
+			li.addEventListener('dragleave', function () { li.classList.remove('is-over'); });
+			li.addEventListener('drop', function (e) {
+				e.preventDefault();
+				li.classList.remove('is-over');
+				if (!dragged || dragged === li) { return; }
+				var after = dragged.compareDocumentPosition(li) & Node.DOCUMENT_POSITION_FOLLOWING;
+				list.insertBefore(dragged, after ? li.nextSibling : li);
+				save();
+			});
+			$$('[data-wps-move]', li).forEach(function (b) {
+				b.addEventListener('click', function () {
+					var dir = parseInt(b.dataset.wpsMove, 10);
+					var sib = dir < 0 ? li.previousElementSibling : li.nextElementSibling;
+					if (!sib) { return; }
+					list.insertBefore(li, dir < 0 ? sib : sib.nextSibling);
+					save();
+					b.focus();
+				});
+			});
+		});
 	}
 
 	/* Close overflow menus on outside click ------------------------------ */
-	document.addEventListener(
-		'click',
-		function (e) {
-			$$( '.wps-menu[open]' ).forEach(
-				function (m) {
-					if ( ! m.contains( e.target )) {
-									m.removeAttribute( 'open' ); } }
-			);
-		}
-	);
+	document.addEventListener('click', function (e) {
+		$$('.wps-menu[open]').forEach(function (m) { if (!m.contains(e.target)) { m.removeAttribute('open'); } });
+	});
 })();
