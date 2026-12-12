@@ -17,7 +17,8 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function init() {
-		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 99 );
+		// Late priority so submenu pages other plugins add under Plugins are already registered.
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 9999 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 
 		$ajax = array(
@@ -62,6 +63,7 @@ final class WP_Store_Admin {
 	 * @return void
 	 */
 	public static function menu() {
+		$foreign = self::foreign_plugin_submenus();
 		remove_menu_page( 'plugins.php' );
 		add_menu_page(
 			__( 'Wtyczki', 'wp-store' ),
@@ -72,6 +74,47 @@ final class WP_Store_Admin {
 			'dashicons-admin-plugins',
 			65
 		);
+		// Keep pages other plugins registered under Plugins reachable from the sidebar.
+		// add_submenu_page() re-checks each capability, so only permitted users see them.
+		foreach ( $foreign as $item ) {
+			add_submenu_page( 'wp-store', $item['page_title'], $item['menu_title'], $item['capability'], $item['slug'], '' );
+		}
+	}
+
+	/**
+	 * Submenu entries other plugins registered under the native Plugins menu.
+	 *
+	 * WordPress keeps $submenu['plugins.php'] after the top-level entry is removed,
+	 * so the entries can be read and their pages keep working at plugins.php?page=slug.
+	 * WordPress' own entries are skipped; labels, capabilities and order are preserved.
+	 *
+	 * @return array[] Items with page_title, menu_title, capability and slug.
+	 */
+	private static function foreign_plugin_submenus() {
+		global $submenu;
+		if ( ! is_array( $submenu ) || empty( $submenu['plugins.php'] ) || ! is_array( $submenu['plugins.php'] ) ) {
+			return array();
+		}
+		$native = array( 'plugins.php', 'plugin-install.php', 'plugin-editor.php', 'wp-store' );
+		$items  = array();
+		foreach ( $submenu['plugins.php'] as $entry ) {
+			if ( ! is_array( $entry ) || empty( $entry[0] ) || empty( $entry[1] ) || empty( $entry[2] ) ) {
+				continue;
+			}
+			$slug = (string) $entry[2];
+			if ( in_array( $slug, $native, true ) ) {
+				continue;
+			}
+			// A registered page is addressed by its slug; a file or URL is used as it is.
+			$is_page = false === strpos( $slug, '.php' ) && false === strpos( $slug, '://' ) && false === strpos( $slug, '?' );
+			$items[] = array(
+				'page_title' => isset( $entry[3] ) ? (string) $entry[3] : (string) $entry[0],
+				'menu_title' => (string) $entry[0],
+				'capability' => (string) $entry[1],
+				'slug'       => $is_page ? 'plugins.php?page=' . $slug : $slug,
+			);
+		}
+		return $items;
 	}
 
 	/**
@@ -126,6 +169,8 @@ final class WP_Store_Admin {
 					'privateRepo' => __( 'Prywatne repozytorium', 'wp-store' ),
 					'openRepo'    => __( 'Otwórz stronę projektu', 'wp-store' ),
 					'noDesc'      => __( 'Brak opisu.', 'wp-store' ),
+					/* translators: 1: number of updated items, 2: number of failed items. */
+					'bulkResult'  => __( 'Zaktualizowano: %1$s, nie powiodło się: %2$s', 'wp-store' ),
 				),
 			)
 		);
@@ -462,11 +507,60 @@ final class WP_Store_Admin {
 		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || ! current_user_can( 'plugin' === $type ? 'update_plugins' : 'update_themes' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do aktualizacji.', 'wp-store' ) ), 403 );
 		}
+		// The upgrader may print notices or skin output. Anything echoed before the JSON
+		// reply makes it unparseable, which the browser can only report generically.
+		ob_start();
 		$result = WP_Store_Installer::update( $type, $file );
+		ob_end_clean();
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+			wp_send_json_error(
+				array(
+					'message' => self::error_summary( $result ),
+					'code'    => sanitize_key( (string) $result->get_error_code() ),
+					'file'    => $file,
+				),
+				400
+			);
 		}
-		wp_send_json_success( array( 'message' => __( 'Zaktualizowano.', 'wp-store' ) ) );
+		wp_send_json_success(
+			array(
+				'message' => __( 'Zaktualizowano.', 'wp-store' ),
+				'file'    => $file,
+			)
+		);
+	}
+
+	/**
+	 * Describe a WP_Error for the administrator without leaking credentials.
+	 *
+	 * Upgraders often report several messages (download, unpack, copy); all of
+	 * them are kept so the failing step is visible.
+	 *
+	 * @param WP_Error $error Error to describe.
+	 * @return string
+	 */
+	public static function error_summary( $error ) {
+		$messages = array();
+		foreach ( (array) $error->get_error_messages() as $message ) {
+			$message = trim( wp_strip_all_tags( (string) $message ) );
+			if ( '' !== $message && ! in_array( $message, $messages, true ) ) {
+				$messages[] = $message;
+			}
+		}
+		$text = empty( $messages ) ? __( 'Operacja nie powiodła się.', 'wp-store' ) : implode( ' — ', $messages );
+		return self::redact( $text );
+	}
+
+	/**
+	 * Remove GitHub tokens and authorization headers from diagnostic text.
+	 *
+	 * @param string $text Text that may contain secrets.
+	 * @return string
+	 */
+	public static function redact( $text ) {
+		$text = preg_replace( '/(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+/', '[token]', (string) $text );
+		$text = preg_replace( '/(Bearer|token)\s+[A-Za-z0-9._\-]{8,}/i', '$1 [token]', (string) $text );
+		return (string) $text;
 	}
 
 	/**

@@ -30,7 +30,6 @@ final class WP_Store_Updater {
 		add_filter( 'allow_minor_auto_core_updates', array( __CLASS__, 'allow_minor_core' ), 99 );
 		add_filter( 'allow_major_auto_core_updates', array( __CLASS__, 'allow_major_core' ), 99 );
 		add_filter( 'allow_dev_auto_core_updates', array( __CLASS__, 'allow_dev_core' ), 99 );
-		add_action( 'admin_notices', array( __CLASS__, 'update_notice' ) );
 		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- The interval is an administrator setting (minimum 10 minutes).
 		add_action( 'wp_store_check_releases', array( __CLASS__, 'watch' ) );
 		self::schedule();
@@ -578,20 +577,5 @@ final class WP_Store_Updater {
 	public static function allow_dev_core( $allow ) {
 		$settings = get_option( 'wp_store_settings', array() );
 		return isset( $settings['core_dev_auto_updates'] ) ? (bool) $settings['core_dev_auto_updates'] : $allow;
-	}
-
-	/**
-	 * Explain the Core update channel and current policy.
-	 *
-	 * @return void
-	 */
-	public static function update_notice() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin page routing; this notice does not change state.
-		if ( ! current_user_can( 'update_core' ) || ! isset( $_GET['page'] ) || 'wp-store' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
-			return;
-		}
-		echo '<div class="notice notice-info"><p>';
-		esc_html_e( 'Aktualizacje WordPress Core są sprawdzane i instalowane przez natywny mechanizm WordPress. WP-Store zarządza zasadami automatycznych aktualizacji Core, a źródła GitHub obsługują wyłącznie przypisane wtyczki i motywy.', 'wp-store' );
-		echo '</p></div>';
 	}
 }

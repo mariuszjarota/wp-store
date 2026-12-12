@@ -24,6 +24,13 @@ class WP_Error {
 	private $code;
 
 	/**
+	 * Stored error messages.
+	 *
+	 * @var string[]
+	 */
+	private $messages = array();
+
+	/**
 	 * Construct the test error.
 	 *
 	 * @param string $code Error code.
@@ -31,8 +38,31 @@ class WP_Error {
 	 * @return void
 	 */
 	public function __construct( $code = '', $message = '' ) {
-		unset( $message );
 		$this->code = $code;
+		if ( '' !== $message ) {
+			$this->messages[] = $message;
+		}
+	}
+
+	/**
+	 * Add a further message, as WordPress upgraders do for each failed step.
+	 *
+	 * @param string $code Error code.
+	 * @param string $message Error message.
+	 * @return void
+	 */
+	public function add( $code, $message ) {
+		$this->code       = '' === $this->code ? $code : $this->code;
+		$this->messages[] = $message;
+	}
+
+	/**
+	 * Return every stored message.
+	 *
+	 * @return string[]
+	 */
+	public function get_error_messages() {
+		return $this->messages;
 	}
 
 	/**
