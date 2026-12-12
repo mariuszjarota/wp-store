@@ -68,7 +68,12 @@ final class WP_Store_Publisher_Name_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_profile_full_name_is_used(): void {
-		$source = $this->source_with_profile( array( 'login' => 'ExampleOrg', 'name' => '  Jan Kowalski ' ) );
+		$source = $this->source_with_profile(
+			array(
+				'login' => 'ExampleOrg',
+				'name'  => '  Jan Kowalski ',
+			)
+		);
 
 		$this->assertSame( 'Jan Kowalski', WP_Store_Sources::publisher_name( $source ) );
 	}
@@ -79,7 +84,12 @@ final class WP_Store_Publisher_Name_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_login_is_the_fallback_without_a_profile_name(): void {
-		$source = $this->source_with_profile( array( 'login' => 'ExampleOrg', 'name' => null ) );
+		$source = $this->source_with_profile(
+			array(
+				'login' => 'ExampleOrg',
+				'name'  => null,
+			)
+		);
 
 		$this->assertSame( 'ExampleOrg', WP_Store_Sources::publisher_name( $source ) );
 		$this->assertSame( 7 * DAY_IN_SECONDS, $GLOBALS['wp_store_test_transient_ttl'][ 'wps_publisher_' . md5( $source['id'] ) ] );
@@ -105,14 +115,24 @@ final class WP_Store_Publisher_Name_Test extends TestCase {
 	 */
 	public function test_cached_name_is_not_requested_again(): void {
 		$source = $this->source_with_profile( array( 'name' => 'Jan Kowalski' ) );
-		$calls  = count( array_filter( $GLOBALS['wp_store_test_github_requests'], static function ( $url ) {
-			return false !== strpos( $url, '/users/ExampleOrg' );
-		} ) );
+		$calls  = count(
+			array_filter(
+				$GLOBALS['wp_store_test_github_requests'],
+				static function ( $url ) {
+					return false !== strpos( $url, '/users/ExampleOrg' );
+				}
+			)
+		);
 
 		WP_Store_Sources::refresh_catalogs( 0.0, true );
-		$after = count( array_filter( $GLOBALS['wp_store_test_github_requests'], static function ( $url ) {
-			return false !== strpos( $url, '/users/ExampleOrg' );
-		} ) );
+		$after = count(
+			array_filter(
+				$GLOBALS['wp_store_test_github_requests'],
+				static function ( $url ) {
+					return false !== strpos( $url, '/users/ExampleOrg' );
+				}
+			)
+		);
 
 		$this->assertSame( 1, $calls );
 		$this->assertSame( $calls, $after );
