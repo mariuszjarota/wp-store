@@ -301,8 +301,30 @@
 		dismiss.setAttribute('aria-label', t.close || 'Close');
 		retry.parentNode.appendChild(dismiss);
 		dismiss.addEventListener('click', function () { sync.remove(); });
+		var failures = 0;
+		var timer = null;
+		var stop = function () {
+			if (timer) { window.clearInterval(timer); timer = null; }
+		};
+		/* Wait 3 s, then 6, 12, 24 ... never more than 3 minutes. */
+		var scheduleRetry = function (text) {
+			var wait = Math.min(180, 3 * Math.pow(2, failures));
+			failures += 1;
+			stop();
+			var tick = function () {
+				errBox.textContent = text + ' ' + fmt(t.retryIn, [wait]);
+				if (wait <= 0) { stop(); run(); return; }
+				wait -= 1;
+			};
+			errBox.hidden = false;
+			retry.hidden = false;
+			dismiss.hidden = false;
+			tick();
+			timer = window.setInterval(tick, 1000);
+		};
 		var run = function () {
-			if (step > 80) {
+			stop();
+			if (step > 200) {
 				errBox.textContent = t.syncFailed;
 				errBox.hidden = false;
 				retry.hidden = false;
@@ -313,12 +335,10 @@
 			retry.hidden = true;
 			post('wp_store_sync_catalog', { step: step }).then(function (res) {
 				if (!res.success) {
-					errBox.textContent = message(res) || t.syncFailed;
-					errBox.hidden = false;
-					retry.hidden = false;
-					dismiss.hidden = false;
+					scheduleRetry(message(res) || t.syncFailed);
 					return;
 				}
+				failures = 0;
 				var d = res.data;
 				if (d.total > 0) {
 					bar.style.width = Math.min(100, Math.round(100 * d.processed / d.total)) + '%';
@@ -329,7 +349,7 @@
 				run();
 			});
 		};
-		retry.addEventListener('click', function () { step = 0; run(); });
+		retry.addEventListener('click', function () { run(); });
 		run();
 	}
 

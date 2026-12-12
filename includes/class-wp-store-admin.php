@@ -107,6 +107,8 @@ final class WP_Store_Admin {
 					'checkNow'     => __( 'Sprawdź teraz', 'wp-store' ),
 					/* translators: 1: processed repositories, 2: total repositories. */
 					'syncing'      => __( 'Pobrano %1$s z %2$s repozytoriów', 'wp-store' ),
+					/* translators: %s: seconds until the next automatic retry. */
+					'retryIn'      => __( 'Ponowienie za %s s…', 'wp-store' ),
 					'syncFailed'   => __( 'Nie udało się pobrać katalogu GitHub.', 'wp-store' ),
 					'saved'        => __( 'Zapisano kolejność.', 'wp-store' ),
 					/* translators: %s: GitHub login. */
