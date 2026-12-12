@@ -200,7 +200,7 @@ final class WP_Store_Views {
 		}
 		echo '<div class="wrap wp-store wps" id="wps-root"><hr class="wp-header-end">';
 		echo '<div class="wps-shell">';
-		self::sidebar( $tab, $search );
+		self::sidebar( $tab );
 		echo '<main class="wps-main">';
 		echo '<div class="wps-toasts" role="status" aria-live="polite"></div>';
 		self::flash();
@@ -242,21 +242,16 @@ final class WP_Store_Views {
 	}
 
 	/**
-	 * Left navigation with search.
+	 * Left navigation.
 	 *
-	 * @param string $tab    Active tab.
-	 * @param string $search Search phrase.
+	 * @param string $tab Active tab.
 	 * @return void
 	 */
-	private static function sidebar( $tab, $search ) {
-		$counts     = self::update_counts();
-		$badge      = $counts['plugins'] + $counts['themes'] + $counts['core'];
-		$search_tab = 'themes' === $tab ? 'themes' : 'plugins';
+	private static function sidebar( $tab ) {
+		$counts = self::update_counts();
+		$badge  = $counts['plugins'] + $counts['themes'] + $counts['core'];
 
 		echo '<aside class="wps-sidebar"><div class="wps-brand"><img class="wps-brand-logo" src="' . esc_url( WP_STORE_URL . 'assets/logo.svg' ) . '" alt=""><span class="wps-brand-name">WP Store</span></div>';
-		echo '<form class="wps-search" method="get" role="search"><input type="hidden" name="page" value="wp-store"><input type="hidden" name="tab" value="' . esc_attr( $search_tab ) . '">';
-		self::icon( 'search' );
-		echo '<input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Szukaj', 'wp-store' ) . '" aria-label="' . esc_attr__( 'Szukaj wtyczek i motywów', 'wp-store' ) . '"></form>';
 		echo '<nav class="wps-nav" aria-label="WP Store">';
 		$group = 1;
 		foreach ( self::tabs() as $key => $item ) {
@@ -275,7 +270,6 @@ final class WP_Store_Views {
 		}
 		echo '</nav></aside>';
 	}
-
 	/**
 	 * First-sync overlay with progress.
 	 *
@@ -370,6 +364,15 @@ final class WP_Store_Views {
 				? sprintf( __( 'Wyniki dla „%s”', 'wp-store' ), $search )
 				: __( 'Odkrywaj, instaluj i aktualizuj dodatki z wybranych źródeł.', 'wp-store' )
 		);
+
+		// Search belongs to the catalog it filters, not global navigation.
+		echo '<form class="wps-search wps-catalog-search" method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" role="search"><input type="hidden" name="page" value="wp-store"><input type="hidden" name="tab" value="' . esc_attr( $tab ) . '">';
+		self::icon( 'search' );
+		echo '<input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr( 'theme' === $type ? __( 'Szukaj motywów', 'wp-store' ) : __( 'Szukaj wtyczek', 'wp-store' ) ) . '" aria-label="' . esc_attr( 'theme' === $type ? __( 'Szukaj motywów do instalacji', 'wp-store' ) : __( 'Szukaj wtyczek do instalacji', 'wp-store' ) ) . '" autocomplete="off">';
+		if ( '' !== $search ) {
+			echo '<a class="wps-search-clear" href="' . esc_url( self::url( array( 'tab' => $tab ) ) ) . '" aria-label="' . esc_attr__( 'Wyczyść wyszukiwanie', 'wp-store' ) . '">' . esc_html__( 'Wyczyść', 'wp-store' ) . '</a>';
+		}
+		echo '<button type="submit" class="wps-btn wps-btn--update">' . esc_html__( 'Szukaj', 'wp-store' ) . '</button></form>';
 
 		// Source chips.
 		echo '<div class="wps-chips" role="group" aria-label="' . esc_attr__( 'Źródło', 'wp-store' ) . '">';
