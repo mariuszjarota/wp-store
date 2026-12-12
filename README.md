@@ -15,7 +15,7 @@
 [![Plugin Check](https://img.shields.io/github/actions/workflow/status/mariuszjarota/wp-store/ci.yml?branch=main&label=Plugin%20Check%20%2F%20CI)](https://github.com/mariuszjarota/wp-store/actions/workflows/ci.yml)
 [![License: GPL v2 or later](https://img.shields.io/badge/License-GPL--2.0--or--later-blue.svg)](LICENSE)
 
-[Releases](https://github.com/mariuszjarota/wp-store/releases) · [Report a bug](https://github.com/mariuszjarota/wp-store/issues) · [AI plugin builder guide](docs/for-ai-plugin-builders.md)
+[Releases](https://github.com/mariuszjarota/wp-store/releases) · [Report a bug](https://github.com/mariuszjarota/wp-store/issues) · [GitHub token setup (PL)](docs/github-token-setup.md) · [AI plugin builder guide](docs/for-ai-plugin-builders.md)
 
 </div>
 
@@ -64,6 +64,8 @@ WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 5. The `mariuszjarota` public owner source is created automatically. Add another GitHub username or organization when needed.
 
 ## Private GitHub repositories
+
+**Step-by-step guide (Polish, with a visual workflow): [How to create and add a GitHub token](docs/github-token-setup.md).**
 
 1. Add the GitHub owner or organization once in **Plugins → Dodaj wtyczkę → Źródła**.
 2. Create a GitHub fine-grained personal access token with repository Metadata read and **Contents: Read-only** permission.
