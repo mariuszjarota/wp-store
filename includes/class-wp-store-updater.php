@@ -190,7 +190,13 @@ final class WP_Store_Updater {
 		if ( empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
 			return false;
 		}
-		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) );
+		// One repository can deliver several resources. Keying the offer by the
+		// repository alone let the second resource of a repository read the
+		// first one's cached package during a bulk update, so it installed the
+		// wrong ZIP and failed. The slug and type identify the resource.
+		$resource  = isset( $mapping['slug'] ) ? strtolower( (string) $mapping['slug'] ) : '';
+		$resource .= '|' . ( isset( $mapping['type'] ) ? (string) $mapping['type'] : '' );
+		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) . '|' . $resource );
 		$cached    = get_transient( $cache_key );
 		$stale     = get_transient( $cache_key . '_stale' );
 		if ( ! $force && is_array( $cached ) && ! empty( $cached['version'] ) && ! empty( $cached['package'] ) ) {
