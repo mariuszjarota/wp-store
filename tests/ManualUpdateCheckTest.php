@@ -113,6 +113,17 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 		$this->assertSame( 'failed', get_option( 'wp_store_last_check_result' ) );
 		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt', 0 ) );
 		$this->assertArrayNotHasKey( 'message', $result['errors'][0] );
+
+		$mapping = WP_Store_Manifest::all()['plugin:sample'];
+		$method  = new ReflectionMethod( WP_Store_Updater::class, 'offer' );
+		$method->setAccessible( true );
+		$error = null;
+		$args  = array( $mapping, true, true, &$error, false );
+		$this->assertIsArray( $method->invokeArgs( null, $args ), 'Normal runtime checks retain the last-known-good offer.' );
+		$error = null;
+		$args  = array( $mapping, true, true, &$error, true );
+		$this->assertFalse( $method->invokeArgs( null, $args ), 'A manual check must not treat the stale offer as verified.' );
+		$this->assertSame( 'wp_store_github_rate_limit', $error['code'] );
 	}
 
 	/**
