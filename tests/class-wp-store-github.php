@@ -76,7 +76,8 @@ class WP_Store_GitHub {
 	 * @return array|WP_Error
 	 */
 	public static function release( $source, $full_name, $force = false, $light = false, $strict = false ) {
-		unset( $source, $full_name, $light );
+		unset( $full_name, $light );
+		$GLOBALS['wp_store_test_release_token'] = isset( $source['token'] ) ? (string) $source['token'] : '';
 		$GLOBALS['wp_store_test_release_calls'] = ( isset( $GLOBALS['wp_store_test_release_calls'] ) ? $GLOBALS['wp_store_test_release_calls'] : 0 ) + 1;
 		$GLOBALS['wp_store_test_release_force'] = (bool) $force;
 		$GLOBALS['wp_store_test_release_strict'] = (bool) $strict;

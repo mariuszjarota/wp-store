@@ -169,6 +169,24 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	}
 
 	/**
+	 * A configured private-source credential reaches the GitHub layer only in encrypted form.
+	 *
+	 * @return void
+	 */
+	public function test_forced_check_keeps_private_source_credentials_out_of_plaintext() {
+		$source = $this->install_mapping();
+		$token  = 'ghp_' . str_repeat( 'x', 36 );
+		$this->assertTrue( WP_Store_Sources::set_token( $source['id'], $token ) );
+
+		$result = WP_Store_Updater::refresh_all( true, 0 );
+
+		$this->assertTrue( $result['complete'] );
+		$this->assertSame( array(), $result['errors'] );
+		$this->assertNotSame( $token, $GLOBALS['wp_store_test_release_token'] );
+		$this->assertNotEmpty( $GLOBALS['wp_store_test_release_token'] );
+	}
+
+	/**
 	 * A source under rate limit is reported as skipped instead of being counted as checked.
 	 *
 	 * @return void
