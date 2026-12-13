@@ -5,7 +5,7 @@
  * @package WP_Store
  */
 
-use PHPUnit\\Framework\\TestCase;
+use PHPUnit\Framework\TestCase;
 
 /**
  * Ensures the catalog recognizes WP Store itself without a manifest mapping.
