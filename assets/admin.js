@@ -62,6 +62,33 @@
 	}
 
 	/**
+	 * Refresh the Updates screen without navigating or reloading the document.
+	 *
+	 * @return {Promise<{ok: boolean, message: string}>}
+	 */
+	function refreshUpdates() {
+		return post( 'wp_store_refresh_updates', {} ).then(
+			function (res) {
+				if ( ! res.success || ! res.data || typeof res.data.html !== 'string') {
+					return { ok: false, message: message( res ) };
+				}
+				var parsed       = new DOMParser().parseFromString( res.data.html, 'text/html' );
+				var freshRoot    = parsed.getElementById( 'wps-root' );
+				var freshMain    = freshRoot ? freshRoot.querySelector( '.wps-main' ) : null;
+				var freshSidebar = freshRoot ? freshRoot.querySelector( '.wps-sidebar' ) : null;
+				var currentMain  = $( '.wps-main' );
+				var currentSide  = $( '.wps-sidebar' );
+				if ( ! freshMain || ! freshSidebar || ! currentMain || ! currentSide) {
+					return { ok: false, message: t.failed };
+				}
+				currentMain.innerHTML = freshMain.innerHTML;
+				currentSide.innerHTML = freshSidebar.innerHTML;
+				return { ok: true, message: '' };
+			}
+		);
+	}
+
+	/**
 	 * Display a status-aware, accessible notification.
 	 *
 	 * @param {string} text    Notification text.
@@ -347,10 +374,10 @@
 					btn.disabled    = true;
 					btn.textContent = t.updated;
 					btn.classList.add( 'wps-btn--soft' );
-					return { ok: true, name: name, message: '' };
+					return { ok: true, name: name, file: btn.dataset.file, type: btn.dataset.type, message: '' };
 				}
 				busy( btn, false );
-				return { ok: false, name: name, message: message( res ) };
+				return { ok: false, name: name, file: btn.dataset.file, type: btn.dataset.type, message: message( res ) };
 			}
 		);
 	}
@@ -417,7 +444,18 @@
 				runUpdate( btn ).then(
 					function (r) {
 						if (r.ok) {
-							toast( r.name + ' — ' + t.updated );
+							refreshUpdates().then(
+								function (refreshed) {
+									if (refreshed.ok) {
+										toast( r.name + ' — ' + t.updated );
+									} else {
+										var row = btn.closest( '.wps-update-row' );
+										if (row) {
+											row.remove(); }
+										toast( r.name + ' — ' + t.updated + '. ' + t.refreshFailed, true );
+									}
+								}
+							);
 						} else {
 							toast( r.name + ' — ' + r.message, true );
 						}
@@ -468,26 +506,26 @@
 		}
 	);
 
-	var all = $( '.wps-update-all' );
-	if (all) {
-		all.addEventListener(
-			'click',
-			function () {
+	root.addEventListener(
+		'click',
+		function (e) {
+			var all = e.target.closest( '.wps-update-all' );
+			if (all) {
 				var buttons = $$( '.wps-update-row [data-wps-action="update"]' ).filter(
-					function (b) {
-						return ! b.disabled; }
+					function (button) {
+						return ! button.disabled; }
 				);
 				var results = [];
 				busy( all, true );
-				// One update at a time: the WordPress upgrader and filesystem are not
-				// safe to drive concurrently, and each result must be tracked on its own.
+				// Run upgrades sequentially because WordPress' upgrader and filesystem
+				// are not safe to drive concurrently.
 				buttons.reduce(
-					function (chain, b) {
+					function (chain, button) {
 						return chain.then(
 							function () {
-								return runUpdate( b ).then(
-									function (r) {
-										results.push( r ); }
+								return runUpdate( button ).then(
+									function (result) {
+										results.push( result ); }
 								);
 							}
 						);
@@ -495,53 +533,66 @@
 					Promise.resolve()
 				).then(
 					function () {
-						bulkSummary( results );
 						var failures = results.filter(
-							function (r) {
-								return ! r.ok; }
+							function (result) {
+								return ! result.ok; }
 						).length;
 						busy( all, false );
-						if (failures > 0) {
-							toast( fmt( t.bulkResult, [results.length - failures, failures] ), true );
-							return;
-						}
-						all.remove();
-						toast( t.updated );
-						setTimeout(
-							function () {
-								window.location.reload(); },
-							1500
+						refreshUpdates().then(
+							function (refreshed) {
+								if ( ! refreshed.ok) {
+									results.filter(
+										function (result) {
+										return result.ok; }
+									).forEach(
+									function (result) {
+										$$( '.wps-update-row' ).forEach(
+											function (row) {
+											var button = $( '[data-wps-action="update"]', row );
+											if (button && button.dataset.file === result.file && button.dataset.type === result.type) {
+												row.remove(); }
+										}
+										);
+									}
+									);
+								}
+								bulkSummary( results );
+								if (failures > 0) {
+									toast( fmt( t.bulkResult, [results.length - failures, failures] ), true );
+								} else {
+									toast( t.updated );
+								}
+								if ( ! refreshed.ok) {
+									toast( t.refreshFailed, true );
+								}
+							}
 						);
 					}
 				);
+				return;
 			}
-		);
-	}
 
-	var check = $( '.wps-check-updates' );
-	if (check) {
-		check.addEventListener(
-			'click',
-			function () {
-				busy( check, true );
-				post( 'wp_store_check_updates', {} ).then(
-					function (res) {
-						busy( check, false );
-						if (res.success) {
-							toast( t.checked );
-							setTimeout(
-								function () {
-									window.location.reload(); },
-								600
-							);
-						} else {
-							toast( message( res ), true );
-						}
+			var check = e.target.closest( '.wps-check-updates' );
+			if ( ! check) {
+				return; }
+			busy( check, true );
+			post( 'wp_store_check_updates', {} ).then(
+				function (res) {
+					busy( check, false );
+					if (res.success) {
+						toast( t.checked );
+						window.setTimeout(
+							function () {
+								window.location.reload(); },
+							600
+						);
+					} else {
+						toast( message( res ), true );
 					}
-				);
-			}
-		);
-	}
+				}
+			);
+		}
+	);
 
 	/* Catalog synchronisation ------------------------------------------- */
 	var sync = $( '.wps-sync' );

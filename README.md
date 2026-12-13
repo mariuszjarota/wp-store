@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.9.5 -->
+<!-- WP_STORE_VERSION=1.9.6 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.9.6
+
+- **Live update reconciliation** – after single or bulk upgrades, WordPress.org and GitHub update transients are rebuilt and the Updates list and sidebar count are refreshed without a page reload.
 
 ## What's new in 1.9.5
 

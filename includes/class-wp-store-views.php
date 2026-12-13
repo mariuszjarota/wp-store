@@ -288,8 +288,9 @@ final class WP_Store_Views {
 			echo '<a class="wps-nav-item' . ( $active ? ' is-active' : '' ) . '" href="' . esc_url( self::url( array( 'tab' => $key ) ) ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
 			self::icon( $item[1] );
 			echo '<span>' . esc_html( $item[0] ) . '</span>';
-			if ( 'updates' === $key && $badge > 0 ) {
-				echo '<b class="wps-badge">' . esc_html( (string) $badge ) . '</b>';
+			if ( 'updates' === $key ) {
+				/* translators: %d: Number of available updates. */
+				echo '<b class="wps-badge" aria-label="' . esc_attr( sprintf( __( 'Dostępne aktualizacje: %d', 'wp-store' ), $badge ) ) . '">' . esc_html( (string) $badge ) . '</b>';
 			}
 			echo '</a>';
 		}

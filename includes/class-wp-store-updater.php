@@ -36,6 +36,25 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Rebuild WordPress update transients after a completed WP-Store update.
+	 *
+	 * Clearing both caches forces WordPress to compare the newly installed
+	 * plugin/theme versions with current WordPress.org and WP-Store offers.
+	 *
+	 * @return void
+	 */
+	public static function refresh_after_update() {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/theme.php';
+		require_once ABSPATH . 'wp-admin/includes/update.php';
+
+		wp_clean_plugins_cache( true );
+		wp_clean_themes_cache( true );
+		wp_update_plugins();
+		wp_update_themes();
+	}
+
+	/**
 	 * Best icon URL of a plugin update offer, or an empty string.
 	 *
 	 * Only HTTPS images are used; the caller falls back to a letter glyph.
