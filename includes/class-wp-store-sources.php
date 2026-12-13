@@ -964,7 +964,7 @@ final class WP_Store_Sources {
 				}
 			}
 			foreach ( $result['files'] as $path => $kind ) {
-				if ( 'file' !== $kind || false !== strpos( $path, '/' ) || '.php' !== substr( $path, -4 ) || in_array( $path, array( $main, 'index.php', 'uninstall.php' ), true ) ) {
+				if ( 'file' !== $kind || false !== strpos( $path, '/' ) || '.php' !== substr( $path, -4 ) || in_array( $path, array( $main, 'uninstall.php' ), true ) ) {
 					continue;
 				}
 				$content = self::read_file( $source, $repository, $path );
