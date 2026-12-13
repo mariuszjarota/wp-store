@@ -743,7 +743,7 @@ final class WP_Store_Admin {
 				return $args;
 			}
 			$timeout         = isset( $args['timeout'] ) ? (float) $args['timeout'] : 5.0;
-			$args['timeout'] = max( 3.0, min( 5.0, $timeout ) );
+			$args['timeout'] = max( 0.1, min( 5.0, $timeout ) );
 			return $args;
 		};
 		add_filter( 'http_request_args', $http_timeout_filter, 999, 2 );
@@ -820,7 +820,8 @@ final class WP_Store_Admin {
 		);
 
 		$response = array(
-			'plugins'   => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
+			'correlation_id' => $correlation_id,
+			'plugins'        => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
 			'themes'    => isset( $counts['counts']['themes'] ) ? absint( $counts['counts']['themes'] ) : 0,
 			'checked'   => isset( $result['checked'] ) ? absint( $result['checked'] ) : 0,
 			'total'     => isset( $result['total'] ) ? absint( $result['total'] ) : 0,
@@ -850,8 +851,9 @@ final class WP_Store_Admin {
 			}
 			$response['message'] = sprintf(
 				/* translators: %s: sanitized reason why GitHub update verification failed. */
-				__( 'Kontrola aktualizacji nie została zakończona pomyślnie: %s. Lista aktualizacji została odświeżona, ale nie można potwierdzić, że wszystkie źródła są aktualne.', 'wp-store' ),
-				$reason
+				__( 'Kontrola aktualizacji nie została zakończona pomyślnie: %s. Lista aktualizacji została odświeżona, ale nie można potwierdzić, że wszystkie źródła są aktualne. Identyfikator diagnostyczny: %s.', 'wp-store' ),
+				$reason,
+				$correlation_id
 			);
 			wp_send_json_error( $response, 502 );
 		}
