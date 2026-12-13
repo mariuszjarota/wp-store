@@ -1113,7 +1113,10 @@ final class WP_Store_Sources {
 						break;
 					}
 					if ( false !== $image_revision ) {
-						$image = add_query_arg( 'v', $image_revision, 'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) ) );
+						$image = add_query_arg(
+							array( 'v' => $image_revision ),
+							'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) )
+						);
 						break;
 					}
 				}
@@ -1278,6 +1281,51 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Resolve an image for one explicitly mapped GitHub repository.
+	 *
+	 * The lookup is scoped to the saved source and full repository name. This avoids
+	 * accidentally assigning an icon from another source that happens to use the
+	 * same plugin or theme slug.
+	 *
+	 * @param string $source_id Source identifier.
+	 * @param string $full_name Owner/repository.
+	 * @param string $type      Optional resource type.
+	 * @return string
+	 */
+	public static function repository_image( $source_id, $full_name, $type = '' ) {
+		$source = self::get( $source_id );
+		$parts  = explode( '/', trim( (string) $full_name, '/' ) );
+		if ( ! $source || 2 !== count( $parts ) || 0 !== strcasecmp( $parts[0], $source['owner'] ) || ! in_array( $type, array( '', 'plugin', 'theme' ), true ) ) {
+			return '';
+		}
+
+		$cache_key = 'wps_catalog_' . md5( $source_id );
+		$catalog   = get_transient( $cache_key );
+		if ( ! is_array( $catalog ) ) {
+			$catalog = get_transient( $cache_key . '_stale' );
+		}
+		if ( ! is_array( $catalog ) ) {
+			return '';
+		}
+
+		foreach ( $catalog as $repository ) {
+			if ( empty( $repository['full'] ) || 0 !== strcasecmp( (string) $repository['full'], $full_name ) || ( '' !== $type && $type !== $repository['type'] ) ) {
+				continue;
+			}
+			if ( ! empty( $repository['image_asset'] ) && ! empty( $repository['repo'] ) ) {
+				return self::asset_url(
+					$source_id,
+					$repository['repo'],
+					$repository['image_asset'],
+					isset( $repository['image_revision'] ) ? $repository['image_revision'] : ''
+				);
+			}
+			return ! empty( $repository['image'] ) && is_string( $repository['image'] ) ? $repository['image'] : '';
+		}
+		return '';
+	}
+
+	/**
 	 * Build the normalized catalog for one GitHub source.
 	 *
 	 * @param array $source GitHub source.
@@ -1315,8 +1363,9 @@ final class WP_Store_Sources {
 				'url'         => $repository['html_url'],
 				'type'        => $metadata['type'],
 				'version'     => WP_Store_GitHub::latest_version( $source, $source['owner'] . '/' . $repository['name'] ),
-				'image'       => $metadata['image'],
-				'image_asset' => isset( $metadata['image_asset'] ) ? $metadata['image_asset'] : '',
+				'image'          => $metadata['image'],
+				'image_asset'    => isset( $metadata['image_asset'] ) ? $metadata['image_asset'] : '',
+				'image_revision' => isset( $metadata['image_revision'] ) ? $metadata['image_revision'] : '',
 				'label'       => isset( $metadata['name'] ) ? $metadata['name'] : '',
 				'author'      => isset( $metadata['author'] ) ? $metadata['author'] : '',
 				'requires'    => isset( $metadata['requires'] ) ? $metadata['requires'] : '',

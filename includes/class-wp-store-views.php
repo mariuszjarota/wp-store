@@ -885,10 +885,6 @@ final class WP_Store_Views {
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 		self::head( __( 'Zainstalowane', 'wp-store' ), __( 'Zarządzaj wtyczkami i motywami oraz źródłem ich aktualizacji.', 'wp-store' ) );
 
-		$catalog_images = array();
-		foreach ( WP_Store_Sources::all_repos() as $repository ) {
-			$catalog_images[ sanitize_title( $repository['repo'] ) ] = isset( $repository['image'] ) ? $repository['image'] : '';
-		}
 		$self_file = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
 
 		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Wtyczki', 'wp-store' ) . '</h2><ul class="wps-list">';
@@ -905,13 +901,18 @@ final class WP_Store_Views {
 					$source = $preferred['full'];
 				}
 			}
+			$image = is_array( $mapping ) ? WP_Store_Updater::mapped_icon( $mapping ) : '';
+			if ( ! is_array( $mapping ) ) {
+				$preferred = WP_Store_Sources::preferred_repo( $slug, 'plugin' );
+				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : '';
+			}
 			$state = self::installed_index( 'plugin' );
 			$info  = isset( $state[ $slug ] ) ? $state[ $slug ] : array(
 				'update' => false,
 				'active' => false,
 			);
 			echo '<li class="wps-list-row">';
-			self::app_icon( $plugin['Name'], isset( $catalog_images[ $slug ] ) ? $catalog_images[ $slug ] : '', 'wps-icon--sm' );
+			self::app_icon( $plugin['Name'], $image, 'wps-icon--sm' );
 			echo '<div class="wps-list-body"><strong>' . esc_html( $plugin['Name'] ) . '</strong><span>' . esc_html( 'v' . $plugin['Version'] . ' · ' . $source . ( in_array( $file, WP_Store_Updater::blocked(), true ) ? ' · ' . __( 'bez WordPress.org', 'wp-store' ) : '' ) ) . '</span></div><div class="wps-list-controls">';
 			if ( ! empty( $info['update'] ) && current_user_can( 'update_plugins' ) ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-action="update" data-type="plugin" data-file="' . esc_attr( $file ) . '">' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>';
@@ -947,8 +948,13 @@ final class WP_Store_Views {
 				'active' => false,
 			);
 			$active = get_stylesheet() === $stylesheet;
+			$image  = is_array( $mapping ) ? WP_Store_Updater::mapped_icon( $mapping, (string) $theme->get_screenshot() ) : '';
+			if ( ! is_array( $mapping ) ) {
+				$preferred = WP_Store_Sources::preferred_repo( $stylesheet, 'theme' );
+				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : (string) $theme->get_screenshot();
+			}
 			echo '<li class="wps-list-row">';
-			self::app_icon( (string) $theme->get( 'Name' ), isset( $catalog_images[ $key ] ) ? $catalog_images[ $key ] : '', 'wps-icon--sm' );
+			self::app_icon( (string) $theme->get( 'Name' ), $image, 'wps-icon--sm' );
 			echo '<div class="wps-list-body"><strong>' . esc_html( (string) $theme->get( 'Name' ) ) . '</strong><span>' . esc_html( 'v' . $theme->get( 'Version' ) . ' · ' . $source ) . '</span></div><div class="wps-list-controls">';
 			if ( ! empty( $info['update'] ) && current_user_can( 'update_themes' ) ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-action="update" data-type="theme" data-file="' . esc_attr( $stylesheet ) . '">' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>';
@@ -1138,7 +1144,7 @@ final class WP_Store_Views {
 					'source'  => is_array( $mapping ) ? $mapping['repo_full_name'] : ( ! empty( $offer->_wp_store_source ) || 'wp-store/wp-store.php' === $file ? 'GitHub' : 'WordPress.org' ),
 					'url'     => isset( $offer->url ) ? (string) $offer->url : '',
 					'notes'   => is_array( $cached ) && ! empty( $cached['notes'] ) ? $cached['notes'] : '',
-					'icon'    => WP_Store_Updater::offer_icon( $offer ),
+					'icon'    => WP_Store_Updater::mapped_icon( $mapping, WP_Store_Updater::offer_icon( $offer ) ),
 					'compat'  => self::compat( $offer ),
 					'preview' => '',
 				);
@@ -1152,6 +1158,13 @@ final class WP_Store_Views {
 					continue;
 				}
 				$offer  = (array) $offer;
+				$mapping = null;
+				foreach ( WP_Store_Manifest::all() as $candidate ) {
+					if ( 'theme' === $candidate['type'] && isset( $candidate['stylesheet'] ) && $stylesheet === $candidate['stylesheet'] ) {
+						$mapping = $candidate;
+						break;
+					}
+				}
 				$rows[] = array(
 					'type'    => 'theme',
 					'file'    => $stylesheet,
@@ -1161,7 +1174,7 @@ final class WP_Store_Views {
 					'source'  => ! empty( $offer['_wp_store_source'] ) ? 'GitHub' : 'WordPress.org',
 					'url'     => isset( $offer['url'] ) ? (string) $offer['url'] : '',
 					'notes'   => '',
-					'icon'    => (string) $theme->get_screenshot(),
+					'icon'    => WP_Store_Updater::mapped_icon( $mapping, (string) $theme->get_screenshot() ),
 					'compat'  => self::compat( $offer ),
 					'preview' => '',
 				);
@@ -1183,15 +1196,9 @@ final class WP_Store_Views {
 				echo '<button type="button" class="wps-btn wps-btn--update wps-update-all">' . esc_html__( 'Aktualizuj wszystko', 'wp-store' ) . '</button>';
 			}
 			echo '</div><ul class="wps-list">';
-			$images = array();
-			foreach ( WP_Store_Sources::all_repos() as $repository ) {
-				$images[ sanitize_title( $repository['repo'] ) ] = isset( $repository['image'] ) ? $repository['image'] : '';
-			}
 			foreach ( $rows as $row ) {
-				$slug = 'plugin' === $row['type'] ? ( '.' === dirname( $row['file'] ) ? sanitize_title( basename( $row['file'], '.php' ) ) : sanitize_title( dirname( $row['file'] ) ) ) : sanitize_title( $row['file'] );
 				echo '<li class="wps-list-row wps-update-row">';
-				$image = ! empty( $images[ $slug ] ) ? $images[ $slug ] : $row['icon'];
-				self::app_icon( $row['name'], $image, 'wps-icon--sm' );
+				self::app_icon( $row['name'], $row['icon'], 'wps-icon--sm' );
 				echo '<div class="wps-list-body"><strong>' . esc_html( $row['name'] ) . '</strong><span>' . esc_html( $row['from'] . ' → ' . $row['to'] . ' · ' . $row['source'] . ( '' !== $row['compat'] ? ' · ' . $row['compat'] : '' ) ) . '</span>';
 				if ( '' !== $row['notes'] ) {
 					echo '<details class="wps-notes"><summary>' . esc_html__( 'Co nowego', 'wp-store' ) . '</summary><p>' . esc_html( $row['notes'] ) . '</p></details>';

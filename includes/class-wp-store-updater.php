@@ -74,6 +74,27 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Resolve the icon for a mapped update row, preserving its exact source.
+	 *
+	 * @param array|null $mapping  Installed resource ownership mapping.
+	 * @param string     $fallback Existing WordPress update-offer icon.
+	 * @return string
+	 */
+	public static function mapped_icon( $mapping, $fallback = '' ) {
+		if ( is_array( $mapping ) && ! empty( $mapping['source_id'] ) && 'wordpress.org' !== $mapping['source_id'] && ! empty( $mapping['repo_full_name'] ) ) {
+			$image = WP_Store_Sources::repository_image(
+				$mapping['source_id'],
+				$mapping['repo_full_name'],
+				isset( $mapping['type'] ) ? $mapping['type'] : ''
+			);
+			if ( '' !== $image ) {
+				return $image;
+			}
+		}
+		return is_string( $fallback ) ? $fallback : '';
+	}
+
+	/**
 	 * Background check interval chosen in the settings, in seconds.
 	 *
 	 * @return int
