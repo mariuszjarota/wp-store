@@ -32,12 +32,7 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	}
 
 	/**
-	 * Register one installed GitHub plugin mapping.
-	 *
-	 * @return array Source.
-	 */
-	/**
-	 * Do not leak the rate-limit fixture into other test classes.
+	 * Do not leak test fixtures into other test classes.
 	 *
 	 * @return void
 	 */
@@ -47,6 +42,11 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 		$GLOBALS['wp_store_test_release_token'] = '';
 	}
 
+	/**
+	 * Register one installed GitHub plugin mapping.
+	 *
+	 * @return array Source.
+	 */
 	private function install_mapping() {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		WP_Store_Manifest::put(
