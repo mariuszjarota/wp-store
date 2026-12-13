@@ -116,6 +116,25 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Report refresh failures even when a last-known catalog can still be displayed.
+	 *
+	 * @return void
+	 */
+	public function test_catalog_refresh_reports_api_failure_when_stale_cache_exists() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$key    = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key . '_stale' ] = array(
+			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+		);
+		$GLOBALS['wp_store_test_github_response'] = new WP_Error( 'wp_store_github_rate_limit', 'rate limited' );
+
+		$result = WP_Store_Sources::refresh_catalogs();
+
+		$this->assertFalse( $result['done'] );
+		$this->assertSame( 'rate limited', $result['error'] );
+	}
+
+	/**
 	 * Revalidate a repository version and update both current and stale catalog caches.
 	 *
 	 * @return void
