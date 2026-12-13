@@ -196,6 +196,23 @@ function wp_schedule_event() {
 }
 
 /**
+ * Schedule a single test cron event.
+ *
+ * @param int    $timestamp Event timestamp.
+ * @param string $hook      Event hook.
+ * @param array  $args      Event arguments.
+ * @return bool
+ */
+function wp_schedule_single_event( $timestamp, $hook, $args = array() ) {
+	$GLOBALS['wp_store_test_single_events'][] = array(
+		'timestamp' => $timestamp,
+		'hook'      => $hook,
+		'args'      => $args,
+	);
+	return true;
+}
+
+/**
  * Clear scheduled events in tests.
  *
  * @return int
