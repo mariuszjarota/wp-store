@@ -148,16 +148,53 @@ final class WP_Store_Updater {
 	 *
 	 * @return array
 	 */
-	private static function watched() {
-		$mappings = array(
-			array(
-				'source_id'      => '__self',
-				'repo_full_name' => 'mariuszjarota/wp-store',
-				'type'           => 'plugin',
-				'slug'           => 'wp-store',
-				'plugin_file'    => plugin_basename( dirname( __DIR__ ) . '/wp-store.php' ),
-			),
+	/**
+	 * Canonical mapping for WP Store's built-in GitHub update source.
+	 *
+	 * @return array
+	 */
+	public static function self_mapping() {
+		return array(
+			'source_id'      => '__self',
+			'repo_full_name' => 'mariuszjarota/wp-store',
+			'type'           => 'plugin',
+			'slug'           => 'wp-store',
+			'plugin_file'    => plugin_basename( dirname( __DIR__ ) . '/wp-store.php' ),
 		);
+	}
+
+	/**
+	 * Resolve WP Store's catalog version through the same release resolver as self-updates.
+	 *
+	 * A short cooldown bounds forced GitHub revalidation when the catalog renders the
+	 * featured card, list row and product sheet during the same browsing session.
+	 *
+	 * @param bool $force Ignore the catalog revalidation cooldown.
+	 * @return string Latest verified version, or an empty string when unavailable.
+	 */
+	public static function self_release_version( $force = false ) {
+		$mapping = self::self_mapping();
+		$source  = self::source_for( $mapping );
+		if ( ! $source ) {
+			return '';
+		}
+
+		$cooldown_key = 'wps_self_catalog_version_check';
+		if ( ! $force && false !== get_transient( $cooldown_key ) ) {
+			return WP_Store_GitHub::latest_version( $source, $mapping['repo_full_name'] );
+		}
+
+		set_transient( $cooldown_key, time(), 10 * MINUTE_IN_SECONDS );
+		return WP_Store_GitHub::latest_version( $source, $mapping['repo_full_name'], true );
+	}
+
+	/**
+	 * Resources whose updates come from GitHub, including WP Store itself.
+	 *
+	 * @return array
+	 */
+	private static function watched() {
+		$mappings = array( self::self_mapping() );
 		foreach ( WP_Store_Manifest::all() as $mapping ) {
 			if ( ! empty( $mapping['source_id'] ) && 'wordpress.org' !== $mapping['source_id'] && ! empty( $mapping['repo_full_name'] ) ) {
 				$mappings[] = $mapping;

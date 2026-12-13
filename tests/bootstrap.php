@@ -443,6 +443,17 @@ function __( $text, $domain = 'default' ) {
 }
 
 /**
+ * Escape and return a translated test string.
+ *
+ * @param string $text Source text.
+ * @param string $domain Text domain.
+ * @return string
+ */
+function esc_html__( $text, $domain = 'default' ) {
+	return esc_html( __( $text, $domain ) );
+}
+
+/**
  * Strip markup from a test string.
  *
  * @param string $value Input.
@@ -450,6 +461,35 @@ function __( $text, $domain = 'default' ) {
  */
 function wp_strip_all_tags( $value ) {
 	return strip_tags( (string) $value );
+}
+
+/**
+ * JSON encoder test double.
+ *
+ * @param mixed $value Value.
+ * @param int   $flags Encoding flags.
+ * @param int   $depth Maximum depth.
+ * @return string|false
+ */
+function wp_json_encode( $value, $flags = 0, $depth = 512 ) {
+	return json_encode( $value, $flags, $depth );
+}
+
+/**
+ * Word trimming test double.
+ *
+ * @param string $text Text.
+ * @param int    $num_words Maximum number of words.
+ * @param string $more Suffix.
+ * @return string
+ */
+function wp_trim_words( $text, $num_words = 55, $more = null ) {
+	$words = preg_split( '/\\s+/', trim( wp_strip_all_tags( (string) $text ) ) );
+	if ( count( $words ) <= $num_words ) {
+		return implode( ' ', $words );
+	}
+	$suffix = null === $more ? ' [&hellip;]' : $more;
+	return implode( ' ', array_slice( $words, 0, $num_words ) ) . $suffix;
 }
 
 /**
