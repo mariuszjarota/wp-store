@@ -811,7 +811,7 @@ final class WP_Store_Admin {
 
 		try {
 			if ( 'github' === $stage ) {
-				$result              = WP_Store_Updater::refresh_all( true, 6.0, absint( $job['offset'] ), 1 );
+				$result              = WP_Store_Updater::refresh_all( true, 0.0, absint( $job['offset'] ), 1 );
 				$job['checked']     += absint( $result['checked'] );
 				$job['available']   += absint( $result['available'] );
 				$job['total']        = absint( $result['total'] );
@@ -913,21 +913,30 @@ final class WP_Store_Admin {
 			wp_send_json_success( $response );
 		} catch ( Throwable $exception ) {
 			error_log( '[WP Store] Manual update-check stage ' . sanitize_key( $stage ) . ' failed: ' . get_class( $exception ) );
-			delete_transient( 'wps_manual_check' );
 			$held_step_lock = get_option( $step_lock_key, array() );
-			if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
+			$owns_step_lock = is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] );
+			if ( $owns_step_lock ) {
+				delete_transient( 'wps_manual_check' );
 				delete_option( $step_lock_key );
-			}
-			delete_option( 'wp_store_manual_check_job' );
-			if ( get_option( $lock_key ) === $job_id ) {
-				delete_option( $lock_key );
+				delete_option( 'wp_store_manual_check_job' );
+				$current_lock_owner = get_option( $lock_key );
+				if ( $current_lock_owner === $job_id ) {
+					delete_option( $lock_key );
+				}
+				wp_send_json_error(
+					array(
+						'code'    => 'wp_store_check_stage_failed',
+						'message' => __( 'Nie udało się wykonać etapu kontroli aktualizacji. Uruchom sprawdzanie ponownie.', 'wp-store' ),
+					),
+					500
+				);
 			}
 			wp_send_json_error(
 				array(
-					'code'    => 'wp_store_check_stage_failed',
-					'message' => __( 'Nie udało się wykonać etapu kontroli aktualizacji. Uruchom sprawdzanie ponownie.', 'wp-store' ),
+					'code'    => 'wp_store_check_step_lock_lost',
+					'message' => __( 'Etap kontroli został przejęty przez nowsze żądanie. Kontynuuj sprawdzanie.', 'wp-store' ),
 				),
-				500
+				409
 			);
 		} finally {
 			remove_filter( 'http_request_args', $timer, 999 );
