@@ -1021,11 +1021,14 @@ final class WP_Store_Views {
 		self::icon( 'more' );
 		echo '</summary><div class="wps-menu-pop">';
 		if ( '' !== $options ) {
-			$field = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
-			echo '<form class="wps-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><label>' . esc_html__( empty( $current ) ? 'Przypisz repozytorium aktualizacji' : 'Źródło aktualizacji', 'wp-store' ) . '</label>';
+			$field        = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
+			$assigning    = empty( $current );
+			$form_label   = $assigning ? __( 'Przypisz repozytorium aktualizacji', 'wp-store' ) : __( 'Źródło aktualizacji', 'wp-store' );
+			$button_label = $assigning ? __( 'Przypisz', 'wp-store' ) : __( 'Zapisz źródło', 'wp-store' );
+			echo '<form class="wps-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><label>' . esc_html( $form_label ) . '</label>';
 			echo '<input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $file ) . '">';
 			wp_nonce_field( 'wp_store_pin_source' );
-			echo '<select name="target" required>' . $options . '</select><button type="submit" class="wps-btn wps-btn--soft">' . esc_html__( empty( $current ) ? 'Przypisz' : 'Zapisz źródło', 'wp-store' ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped when built above.
+			echo '<select name="target" required>' . $options . '</select><button type="submit" class="wps-btn wps-btn--soft">' . esc_html( $button_label ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped when built above.
 		} elseif ( 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' ) ) {
 			echo '<p class="wps-menu-item">' . esc_html__( 'Nie znaleziono pasującego repozytorium GitHub.', 'wp-store' ) . '</p>';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_discover_plugin"><input type="hidden" name="plugin_file" value="' . esc_attr( $file ) . '">';
