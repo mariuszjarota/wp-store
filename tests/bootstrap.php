@@ -663,7 +663,6 @@ function wp_get_update_data() {
 
 
 require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
-require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
 
 /**
  * Stub removal of a top-level admin menu.
