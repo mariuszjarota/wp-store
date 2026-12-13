@@ -712,7 +712,7 @@ final class WP_Store_Sources {
 	public static function classify_repository( $repository, $root = array(), $manifest = array(), $style_content = '', $plugin_content = '' ) {
 		unset( $repository );
 		$plugin_valid = self::valid_plugin_header( $plugin_content );
-		$theme_valid  = isset( self::parse_headers( $style_content, 'theme' )['name'] )
+		$theme_valid  = self::valid_theme_header( $style_content )
 			&& ( ( isset( $root['index.php'] ) && 'file' === $root['index.php'] )
 				|| ( isset( $root['templates/index.html'] ) && 'file' === $root['templates/index.html'] ) );
 
@@ -753,6 +753,19 @@ final class WP_Store_Sources {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Validate a non-empty Theme Name header in the root stylesheet.
+	 *
+	 * @param string $content Root style.css contents.
+	 * @return bool
+	 */
+	private static function valid_theme_header( $content ) {
+		$content = substr( (string) $content, 0, 8192 );
+		return isset( self::parse_headers( $content, 'theme' )['name'] )
+			&& '' !== trim( self::parse_headers( $content, 'theme' )['name'] )
+			&& 1 === preg_match( '/\/\*[\s\S]{0,8192}?Theme Name\s*:\s*[^ \t\r\n*][\s\S]*?\*\//i', $content );
 	}
 
 	/**
