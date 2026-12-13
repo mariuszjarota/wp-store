@@ -116,7 +116,7 @@ final class WP_Store_Updater_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_matching_github_slug_does_not_claim_wordpress_org_plugin() {
-		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$source                           = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_plugins'] = array(
 			'sample/sample.php' => array( 'Version' => '1.0.0' ),
 		);
@@ -135,7 +135,7 @@ final class WP_Store_Updater_Test extends TestCase {
 			'new_version' => '2.0.0',
 			'package'     => 'https://downloads.wordpress.org/plugin/sample.2.0.0.zip',
 		);
-		$transient = (object) array(
+		$transient       = (object) array(
 			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
 			'response' => array( 'sample/sample.php' => $wordpress_offer ),
 		);
@@ -155,7 +155,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		$GLOBALS['wp_store_test_plugins'] = array(
 			'sample/sample.php' => array( 'Version' => '1.2.3' ),
 		);
-		$upgrader = (object) array(
+		$upgrader                         = (object) array(
 			'skin' => (object) array(
 				'api' => (object) array(
 					'slug'    => 'sample',
@@ -164,7 +164,13 @@ final class WP_Store_Updater_Test extends TestCase {
 			),
 		);
 
-		WP_Store_Manifest::completed( $upgrader, array( 'action' => 'install', 'type' => 'plugin' ) );
+		WP_Store_Manifest::completed(
+			$upgrader,
+			array(
+				'action' => 'install',
+				'type'   => 'plugin',
+			)
+		);
 
 		$mapping = WP_Store_Manifest::by_file( 'sample/sample.php' );
 		$this->assertIsArray( $mapping );
@@ -188,7 +194,7 @@ final class WP_Store_Updater_Test extends TestCase {
 				'plugin_file'    => 'sample/sample.php',
 			)
 		);
-		$offer = (object) array(
+		$offer     = (object) array(
 			'plugin'      => 'sample/sample.php',
 			'new_version' => '2.0.0',
 			'package'     => 'https://downloads.wordpress.org/plugin/sample.2.0.0.zip',
@@ -224,7 +230,7 @@ final class WP_Store_Updater_Test extends TestCase {
 			'new_version' => '9.9.9',
 			'package'     => 'https://downloads.wordpress.org/plugin/sample.9.9.9.zip',
 		);
-		$transient = (object) array(
+		$transient       = (object) array(
 			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
 			'response' => array( 'sample/sample.php' => $wordpress_offer ),
 		);

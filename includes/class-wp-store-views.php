@@ -1180,14 +1180,14 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function source_card( $source ) {
-		$id       = $source['id'];
-		$enabled  = ! empty( $source['enabled'] );
-		$has_key  = ! empty( $source['token'] );
-		$scope    = isset( $source['scope'] ) ? $source['scope'] : 'all';
-		$status   = WP_Store_Sources::status( $id );
-		$quota    = WP_Store_GitHub::quota( $source );
-		$limited  = WP_Store_GitHub::limited_until( $source );
-		$post     = esc_url( admin_url( 'admin-post.php' ) );
+		$id      = $source['id'];
+		$enabled = ! empty( $source['enabled'] );
+		$has_key = ! empty( $source['token'] );
+		$scope   = isset( $source['scope'] ) ? $source['scope'] : 'all';
+		$status  = WP_Store_Sources::status( $id );
+		$quota   = WP_Store_GitHub::quota( $source );
+		$limited = WP_Store_GitHub::limited_until( $source );
+		$post    = esc_url( admin_url( 'admin-post.php' ) );
 
 		echo '<li class="wps-source' . ( $enabled ? '' : ' is-disabled' ) . '" data-id="' . esc_attr( $id ) . '"><div class="wps-source-main">';
 		echo '<span class="wps-source-grip" data-wps-grip title="' . esc_attr__( 'Przeciągnij, aby zmienić kolejność', 'wp-store' ) . '">';

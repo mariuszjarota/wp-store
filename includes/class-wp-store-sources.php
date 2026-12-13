@@ -117,7 +117,7 @@ final class WP_Store_Sources {
 		if ( '' === $id ) {
 			return new WP_Error( 'wp_store_source_invalid', __( 'Invalid source key.', 'wp-store' ) );
 		}
-		$existing = isset( $sources[ $id ] ) ? $sources[ $id ] : array();
+		$existing       = isset( $sources[ $id ] ) ? $sources[ $id ] : array();
 		$sources[ $id ] = array_merge( $existing, $source, array( 'id' => $id ) );
 		update_option( self::OPT, $sources, false );
 		return $sources[ $id ];
@@ -282,8 +282,8 @@ final class WP_Store_Sources {
 	public static function set_enabled( $id, $enabled ) {
 		$enabled = (bool) $enabled;
 		if ( 'wordpressorg' === sanitize_key( $id ) ) {
-			$settings = get_option( 'wp_store_settings', array() );
-			$settings = is_array( $settings ) ? $settings : array();
+			$settings          = get_option( 'wp_store_settings', array() );
+			$settings          = is_array( $settings ) ? $settings : array();
 			$settings['wporg'] = $enabled;
 			update_option( 'wp_store_settings', $settings, false );
 			return array(

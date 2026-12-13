@@ -679,7 +679,7 @@
 	if (list) {
 		var dragged = null;
 
-		var save     = function () {
+		var save = function () {
 			var form = document.getElementById( 'wps-source-order-form' );
 			var body = new FormData( form );
 			$$( '.wps-source:not(.is-fixed)', list ).forEach(
