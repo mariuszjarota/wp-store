@@ -19,6 +19,8 @@ final class WP_Store_Updater_Test extends TestCase {
 	protected function setUp(): void {
 		$GLOBALS['wp_store_test_options']       = array();
 		$GLOBALS['wp_store_test_transients']    = array();
+		$GLOBALS['wp_store_test_site_transients'] = array();
+		$GLOBALS['wp_store_test_update_checks'] = array( 'clean_plugins' => 0, 'clean_themes' => 0, 'plugins' => 0, 'themes' => 0 );
 		$GLOBALS['wp_store_test_filters']       = array();
 		$GLOBALS['wp_store_test_release_calls'] = 0;
 		$GLOBALS['wp_store_test_release']       = array(
@@ -44,6 +46,24 @@ final class WP_Store_Updater_Test extends TestCase {
 
 		$this->assertContains( array( 'site_transient_update_plugins', 'cached_plugins', 100 ), $registered );
 		$this->assertContains( array( 'site_transient_update_themes', 'cached_themes', 100 ), $registered );
+	}
+
+	/**
+	 * A completed update invalidates and rebuilds both WordPress update transients.
+	 *
+	 * @return void
+	 */
+	public function test_refresh_after_update_rechecks_plugin_and_theme_updates() {
+		$GLOBALS['wp_store_test_site_transients'] = array(
+			'update_plugins' => (object) array( 'response' => array( 'old/old.php' => (object) array( 'new_version' => '2.0.0' ) ) ),
+			'update_themes'  => (object) array( 'response' => array( 'old-theme' => array( 'new_version' => '2.0.0' ) ) ),
+		);
+
+		WP_Store_Updater::refresh_after_update();
+
+		$this->assertFalse( get_site_transient( 'update_plugins' ) );
+		$this->assertFalse( get_site_transient( 'update_themes' ) );
+		$this->assertSame( array( 'clean_plugins' => 1, 'clean_themes' => 1, 'plugins' => 1, 'themes' => 1 ), $GLOBALS['wp_store_test_update_checks'] );
 	}
 
 	/**
