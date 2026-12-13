@@ -616,7 +616,7 @@ final class WP_Store_Views {
 			// The synthetic self alias must not make a different GitHub repository
 			// appear installed merely because both repositories use the "wp-store" slug.
 			if ( 'plugin' === $type && 'wp-store' === $slug && isset( $entry['file'] )
-				&& $entry['file'] === WP_Store_Updater::self_mapping()['plugin_file']
+				&& WP_Store_Updater::self_mapping()['plugin_file'] === $entry['file']
 			) {
 				return array(
 					'installed' => false,

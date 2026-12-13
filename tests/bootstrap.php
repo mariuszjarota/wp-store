@@ -450,7 +450,8 @@ function __( $text, $domain = 'default' ) {
  * @return string
  */
 function esc_html__( $text, $domain = 'default' ) {
-	return esc_html( __( $text, $domain ) );
+	unset( $domain );
+	return esc_html( $text );
 }
 
 /**
