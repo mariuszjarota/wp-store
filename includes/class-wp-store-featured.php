@@ -367,9 +367,10 @@ final class WP_Store_Featured {
 
 		$picks = array();
 		$used  = array();
-		while ( count( $picks ) < $limit && ! empty( $groups ) ) {
+		$taken = 0;
+		while ( $taken < $limit && ! empty( $groups ) ) {
 			foreach ( array_keys( $groups ) as $group ) {
-				if ( count( $picks ) >= $limit ) {
+				if ( $taken >= $limit ) {
 					break;
 				}
 				$pick = null;
@@ -384,6 +385,7 @@ final class WP_Store_Featured {
 				}
 				if ( null !== $pick ) {
 					$picks[] = $pick;
+					++$taken;
 				}
 				if ( empty( $groups[ $group ] ) ) {
 					unset( $groups[ $group ] );
