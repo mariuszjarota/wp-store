@@ -167,7 +167,7 @@ final class WP_Store_Installer {
 		$repository = null;
 		foreach ( WP_Store_Sources::all_repos( $type ) as $candidate ) {
 			if ( isset( $candidate['source_id'], $candidate['full'], $candidate['repo'] )
-				&& $source_id === $candidate['source_id']
+				&& $candidate['source_id'] === $source_id
 				&& 0 === strcasecmp( $repo, $candidate['full'] )
 				&& $slug === sanitize_title( $candidate['repo'] )
 			) {
