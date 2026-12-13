@@ -70,12 +70,20 @@ class WP_Store_GitHub {
 	 *
 	 * @param array  $source Source.
 	 * @param string $full_name Repository.
-	 * @param bool   $force Force revalidation.
+	 * @param bool   $force  Force revalidation.
+	 * @param bool   $light  Version-only lookup.
+	 * @param bool   $strict Do not return stale data after a verification error.
 	 * @return array|WP_Error
 	 */
-	public static function release( $source, $full_name, $force = false ) {
-		unset( $source, $full_name, $force );
+	public static function release( $source, $full_name, $force = false, $light = false, $strict = false ) {
+		unset( $full_name, $light );
+		$GLOBALS['wp_store_test_release_token'] = isset( $source['token'] ) ? (string) $source['token'] : '';
 		$GLOBALS['wp_store_test_release_calls'] = ( isset( $GLOBALS['wp_store_test_release_calls'] ) ? $GLOBALS['wp_store_test_release_calls'] : 0 ) + 1;
+		$GLOBALS['wp_store_test_release_force'] = (bool) $force;
+		$GLOBALS['wp_store_test_release_strict'] = (bool) $strict;
+		if ( ! $force && ! empty( $GLOBALS['wp_store_test_no_release_until'] ) && time() < $GLOBALS['wp_store_test_no_release_until'] ) {
+			return new WP_Error( 'wp_store_github_not_found', 'No release is cached yet.' );
+		}
 		return $GLOBALS['wp_store_test_release'];
 	}
 
@@ -100,8 +108,8 @@ class WP_Store_GitHub {
 	 * @return int
 	 */
 	public static function limited_until( $source ) {
-		unset( $source );
-		return 0;
+		$id = isset( $source['id'] ) ? (string) $source['id'] : '';
+		return isset( $GLOBALS['wp_store_test_limited_sources'][ $id ] ) ? (int) $GLOBALS['wp_store_test_limited_sources'][ $id ] : 0;
 	}
 
 	/**

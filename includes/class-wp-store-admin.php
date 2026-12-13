@@ -691,22 +691,96 @@ final class WP_Store_Admin {
 		if ( ! current_user_can( 'update_plugins' ) || ! current_user_can( 'update_themes' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
 		}
-		$throttle = 'wps_manual_check';
-		if ( false === get_transient( $throttle ) ) {
-			set_transient( $throttle, 1, 20 );
-			WP_Store_Updater::refresh_all( true );
+
+		$throttle   = 'wps_manual_check';
+		$last_start = get_transient( $throttle );
+		if ( false !== $last_start ) {
+			$retry_after = max( 1, 60 - ( time() - absint( $last_start ) ) );
+			wp_send_json_error(
+				array(
+					'code'        => 'wp_store_check_throttled',
+					'retry_after' => $retry_after,
+					'message'     => sprintf(
+						/* translators: %s: seconds until another manual check is allowed. */
+						__( 'Kontrola została niedawno uruchomiona. Spróbuj ponownie za %s s.', 'wp-store' ),
+						$retry_after
+					),
+				),
+				429
+			);
 		}
+		$lock_key   = 'wp_store_manual_check_lock';
+		$lock_start = absint( get_option( $lock_key, 0 ) );
+		if ( $lock_start > 0 && time() - $lock_start > 120 ) {
+			delete_option( $lock_key );
+		}
+		if ( ! add_option( $lock_key, time(), '', false ) ) {
+			$lock_start = absint( get_option( $lock_key, time() ) );
+			$retry_after = max( 1, 120 - ( time() - $lock_start ) );
+			wp_send_json_error(
+				array(
+					'code'        => 'wp_store_check_in_progress',
+					'retry_after' => $retry_after,
+					'message'     => __( 'Inna kontrola aktualizacji jest już uruchomiona. Spróbuj ponownie po jej zakończeniu.', 'wp-store' ),
+				),
+				409
+			);
+		}
+		set_transient( $throttle, time(), 60 );
+
+		$result = WP_Store_Updater::refresh_all( true );
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/theme.php';
 		require_once ABSPATH . 'wp-admin/includes/update.php';
+
+		// Rebuild native transients from the freshly verified offers. Failed sources
+		// retain their last-known-good offer but are never presented as verified.
+		wp_clean_plugins_cache( true );
+		wp_clean_themes_cache( true );
 		wp_update_plugins();
 		wp_update_themes();
 		$counts = wp_get_update_data();
-		wp_send_json_success(
-			array(
-				'plugins' => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
-				'themes'  => isset( $counts['counts']['themes'] ) ? absint( $counts['counts']['themes'] ) : 0,
-				'message' => __( 'Sprawdzanie aktualizacji zakończone.', 'wp-store' ),
-			)
+		delete_option( $lock_key );
+
+		$response = array(
+			'plugins'   => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
+			'themes'    => isset( $counts['counts']['themes'] ) ? absint( $counts['counts']['themes'] ) : 0,
+			'checked'   => isset( $result['checked'] ) ? absint( $result['checked'] ) : 0,
+			'total'     => isset( $result['total'] ) ? absint( $result['total'] ) : 0,
+			'available' => isset( $result['available'] ) ? absint( $result['available'] ) : 0,
+			'complete'  => ! empty( $result['complete'] ),
+			'limited'   => ! empty( $result['limited'] ),
+			'errors'    => isset( $result['errors'] ) && is_array( $result['errors'] ) ? $result['errors'] : array(),
 		);
+
+		if ( empty( $response['complete'] ) || ! empty( $response['errors'] ) ) {
+			$error_codes = array();
+			foreach ( $response['errors'] as $error ) {
+				if ( isset( $error['code'] ) ) {
+					$error_codes[] = (string) $error['code'];
+				}
+			}
+			$error_codes = array_unique( $error_codes );
+			$reason       = __( 'błąd weryfikacji źródła GitHub', 'wp-store' );
+			if ( array_intersect( array( 'wp_store_github_rate_limit', 'wp_store_github_web_limited', 'wp_store_github_rate_limited' ), $error_codes ) ) {
+				$reason = __( 'limit zapytań GitHub został osiągnięty', 'wp-store' );
+			} elseif ( array_intersect( array( 'wp_store_github_auth', 'wp_store_github_forbidden', 'wp_store_token_decrypt' ), $error_codes ) ) {
+				$reason = __( 'GitHub odrzucił dostęp — sprawdź uprawnienia tokenu', 'wp-store' );
+			} elseif ( in_array( 'wp_store_check_timeout', $error_codes, true ) ) {
+				$reason = __( 'przekroczono limit czasu; nie wszystkie źródła zostały sprawdzone', 'wp-store' );
+			} elseif ( array_intersect( array( 'wp_store_github_http', 'wp_store_github_probe', 'wp_store_github_json', 'wp_store_github_tags_unverified', 'wp_store_github_release_details' ), $error_codes ) ) {
+				$reason = __( 'wystąpił błąd sieci lub odpowiedzi API GitHub', 'wp-store' );
+			}
+			$response['message'] = sprintf(
+				/* translators: %s: sanitized reason why GitHub update verification failed. */
+				__( 'Kontrola aktualizacji nie została zakończona pomyślnie: %s. Lista aktualizacji została odświeżona, ale nie można potwierdzić, że wszystkie źródła są aktualne.', 'wp-store' ),
+				$reason
+			);
+			wp_send_json_error( $response, 502 );
+		}
+
+		$response['message'] = __( 'Sprawdzanie aktualizacji zakończone.', 'wp-store' );
+		wp_send_json_success( $response );
 	}
 
 	/**
