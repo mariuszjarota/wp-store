@@ -1384,8 +1384,7 @@ final class WP_Store_Sources {
 					),
 					30 * DAY_IN_SECONDS
 				);
-				$has_catalog = is_array( get_transient( 'wps_catalog_' . md5( $id ) ) ) || is_array( get_transient( 'wps_catalog_' . md5( $id ) . '_stale' ) );
-				if ( ! $has_catalog && '' === $summary['error'] ) {
+				if ( '' === $summary['error'] ) {
 					$summary['error'] = $result->get_error_message();
 				}
 				continue;
