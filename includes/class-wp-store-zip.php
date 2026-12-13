@@ -174,6 +174,7 @@ final class WP_Store_Zip {
 				array_shift( $expected_parts );
 			}
 			if ( in_array( '..', $expected_parts, true ) || in_array( '.', $expected_parts, true ) || in_array( '', $expected_parts, true ) ) {
+				$archive->close();
 				return new WP_Error( 'wp_store_zip_plugin_path', __( 'The expected plugin entry file path is invalid.', 'wp-store' ) );
 			}
 			$expected_plugin_file = implode( '/', $expected_parts );
