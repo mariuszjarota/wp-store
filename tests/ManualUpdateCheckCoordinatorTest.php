@@ -1,0 +1,165 @@
+<?php
+/**
+ * AJAX coordinator regression tests for manual update checks (#116).
+ *
+ * @package WP_Store
+ */
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Ensure the resumable manual-check protocol is idempotent and reports partial results.
+ */
+final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
+	/**
+	 * Reset coordinator state between tests.
+	 *
+	 * @return void
+	 */
+	protected function setUp(): void {
+		$GLOBALS['wp_store_test_options']    = array();
+		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_filters']    = array();
+		$GLOBALS['wp_store_test_user_id']    = 1;
+		$GLOBALS['wp_store_test_uuid']       = 0;
+		$_POST = array();
+	}
+
+	/**
+	 * Invoke an AJAX handler and capture its JSON response.
+	 *
+	 * @param callable $callback Handler.
+	 * @return WP_Store_Test_Json_Response
+	 */
+	private function capture_response( $callback ) {
+		try {
+			$callback();
+		} catch ( WP_Store_Test_Json_Response $response ) {
+			return $response;
+		}
+		$this->fail( 'The AJAX handler did not send a JSON response.' );
+	}
+
+	/**
+	 * A retry after an ambiguous response reattaches to the existing job before cooldown.
+	 *
+	 * @return void
+	 */
+	public function test_start_reconnects_to_active_job_before_cooldown(): void {
+		$job = array(
+			'id'      => 'job-123',
+			'user_id' => 1,
+			'created' => time(),
+			'updated' => time(),
+			'stage'   => 'themes',
+			'offset'  => 2,
+		);
+		add_option( 'wp_store_manual_check_job', $job, '', false );
+		set_transient( 'wps_manual_check', time(), 60 );
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_ajax' ) );
+
+		$this->assertTrue( $response->success );
+		$this->assertSame( 'job-123', $response->data['job_id'] );
+		$this->assertSame( 'themes', $response->data['stage'] );
+		$this->assertSame( $job, get_option( 'wp_store_manual_check_job' ) );
+	}
+
+	/**
+	 * Starting a new check reserves the job record atomically and is safe to retry.
+	 *
+	 * @return void
+	 */
+	public function test_start_uses_one_atomic_job_option_and_reuses_it(): void {
+		$first = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_ajax' ) );
+		$this->assertTrue( $first->success );
+		$job_id = $first->data['job_id'];
+		$job    = get_option( 'wp_store_manual_check_job' );
+
+		$this->assertSame( $job_id, $job['id'] );
+		$this->assertSame( 1, $job['user_id'] );
+		$this->assertSame( 'github', $job['stage'] );
+		$this->assertFalse( get_option( 'wp_store_manual_check_lock', false ) );
+
+		$retry = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_ajax' ) );
+		$this->assertTrue( $retry->success );
+		$this->assertSame( $job_id, $retry->data['job_id'] );
+	}
+
+	/**
+	 * Partial source failures are terminal JSON success, not an HTTP gateway error.
+	 *
+	 * @return void
+	 */
+	public function test_partial_final_result_is_json_success_and_preserves_last_success(): void {
+		$job_id = 'job-partial';
+		add_option(
+			'wp_store_manual_check_job',
+			array(
+				'id'        => $job_id,
+				'user_id'   => 1,
+				'created'   => time(),
+				'updated'   => time(),
+				'stage'     => 'finalize',
+				'offset'    => 3,
+				'checked'   => 2,
+				'available' => 1,
+				'total'     => 3,
+				'limited'   => true,
+				'errors'    => array( array( 'repository' => 'ExampleOrg/private', 'code' => 'wp_store_github_rate_limit' ) ),
+			),
+			'',
+			false
+		);
+		add_option(
+			'wp_store_manual_check_step_lock',
+			array(
+				'job_id'  => $job_id,
+				'token'   => 'old-token',
+				'created' => time(),
+			),
+			'',
+			false
+		);
+		update_option( 'wp_store_last_check', 12345 );
+		$_POST['job_id'] = $job_id;
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
+
+		$this->assertTrue( $response->success );
+		$this->assertSame( 200, $response->status );
+		$this->assertTrue( $response->data['done'] );
+		$this->assertSame( 'partial', $response->data['status'] );
+		$this->assertSame( 12345, get_option( 'wp_store_last_check' ) );
+		$this->assertSame( 'partial', get_option( 'wp_store_last_check_result' ) );
+		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt' ) );
+		$this->assertFalse( get_option( 'wp_store_manual_check_job', false ) );
+		$this->assertStringContainsString( 'ExampleOrg/private', $response->data['message'] );
+	}
+
+	/**
+	 * An option record belonging to another user cannot be resumed or changed.
+	 *
+	 * @return void
+	 */
+	public function test_start_does_not_disclose_another_users_job(): void {
+		add_option(
+			'wp_store_manual_check_job',
+			array(
+				'id'      => 'private-job',
+				'user_id' => 99,
+				'created' => time(),
+				'updated' => time(),
+				'stage'   => 'github',
+			),
+			'',
+			false
+		);
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_ajax' ) );
+
+		$this->assertFalse( $response->success );
+		$this->assertSame( 409, $response->status );
+		$this->assertSame( 'private-job', get_option( 'wp_store_manual_check_job' )['id'] );
+	}
+}
