@@ -720,7 +720,7 @@ final class WP_Store_GitHub {
 				/* translators: 1: HTTP status code, 2: number of attempts. */
 				__( 'GitHub package is temporarily unavailable (HTTP %1$d) after %2$d attempts. The release may still be propagating; wait briefly and try the update again.', 'wp-store' ),
 				$last_status,
-				$max_attempts
+			$attempt
 			)
 		);
 	}
