@@ -521,10 +521,14 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		);
 		WP_Store_Sources::repos( $source['id'], true );
 		set_transient(
-			'wps_repo_meta_' . md5( 'exampleorg/de-img' ),
+			'wps_catalog_' . md5( $source['id'] ),
 			array(
-				'image_asset'    => 'assets/icon.png',
-				'image_revision' => $revision,
+				array(
+					'repo'            => 'de-img',
+					'full'            => 'ExampleOrg/de-img',
+					'image_asset'     => 'assets/icon.png',
+					'image_revision'  => $revision,
+				),
 			),
 			DAY_IN_SECONDS
 		);

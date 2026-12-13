@@ -1097,6 +1097,11 @@ final class WP_Store_Sources {
 						$image_asset = $icon_path;
 						break;
 					}
+					if ( is_array( $cached ) ) {
+						return $cached;
+					}
+					$asset_problem = true;
+					break;
 				}
 			}
 		} else {
@@ -1119,6 +1124,11 @@ final class WP_Store_Sources {
 						);
 						break;
 					}
+					if ( is_array( $cached ) ) {
+						return $cached;
+					}
+					$asset_problem = true;
+					break;
 				}
 			}
 		}
@@ -1194,8 +1204,25 @@ final class WP_Store_Sources {
 		$mime = $mimes[ strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ];
 		$revision = is_string( $revision ) && 1 === preg_match( '/^[a-f0-9]{40}$/i', $revision ) ? strtolower( $revision ) : '';
 		if ( '' !== $revision ) {
-			$metadata = get_transient( 'wps_repo_meta_' . md5( strtolower( $source['owner'] . '/' . $repository['name'] ) ) );
-			if ( ! is_array( $metadata ) || empty( $metadata['image_asset'] ) || $metadata['image_asset'] !== $path || empty( $metadata['image_revision'] ) || ! hash_equals( (string) $metadata['image_revision'], $revision ) ) {
+			$catalog = get_transient( 'wps_catalog_' . md5( $source_id ) );
+			if ( ! is_array( $catalog ) ) {
+				$catalog = get_transient( 'wps_catalog_' . md5( $source_id ) . '_stale' );
+			}
+			$revision_is_current = false;
+			if ( is_array( $catalog ) ) {
+				foreach ( $catalog as $catalog_repository ) {
+					if ( isset( $catalog_repository['repo'], $catalog_repository['image_asset'], $catalog_repository['image_revision'] )
+						&& 0 === strcasecmp( (string) $catalog_repository['repo'], $repo_name )
+						&& $catalog_repository['image_asset'] === $path
+						&& is_string( $catalog_repository['image_revision'] )
+						&& hash_equals( $catalog_repository['image_revision'], $revision )
+					) {
+						$revision_is_current = true;
+						break;
+					}
+				}
+			}
+			if ( ! $revision_is_current ) {
 				return new WP_Error( 'wp_store_asset_revision', __( 'The requested image revision is not the current repository icon.', 'wp-store' ) );
 			}
 		}
@@ -1309,7 +1336,7 @@ final class WP_Store_Sources {
 		}
 
 		foreach ( $catalog as $repository ) {
-			if ( empty( $repository['full'] ) || 0 !== strcasecmp( (string) $repository['full'], $full_name ) || ( '' !== $type && $type !== $repository['type'] ) ) {
+			if ( empty( $repository['full'] ) || 0 !== strcasecmp( (string) $repository['full'], $full_name ) || ( '' !== $type && ( ! isset( $repository['type'] ) || $type !== $repository['type'] ) ) ) {
 				continue;
 			}
 			if ( ! empty( $repository['image_asset'] ) && ! empty( $repository['repo'] ) ) {
