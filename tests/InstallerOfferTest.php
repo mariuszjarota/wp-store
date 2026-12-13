@@ -66,7 +66,12 @@ final class WP_Store_Installer_Offer_Test extends TestCase {
 		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
 			'response' => array(
 				'sample/sample.php' => (object) array(
-					'package' => 'https://github.com/ExampleOrg/sample/releases/download/v2.5.0/sample.zip',
+					'package'                 => 'https://github.com/ExampleOrg/sample/releases/download/v2.5.0/sample.zip',
+					'new_version'             => '2.5.0',
+					'_wp_store_source_id'     => 'source-123',
+					'_wp_store_repository'    => 'ExampleOrg/sample',
+					'_wp_store_release_tag'   => 'v2.5.0',
+					'_wp_store_offer_version' => '2.5.0',
 				),
 			),
 		);
