@@ -88,6 +88,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		return array(
 			'content'  => base64_encode( $text ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Test fixture mimics the GitHub API.
 			'encoding' => 'base64',
+			'sha'      => sha1( 'blob ' . strlen( $text ) . "\0" . $text ),
 		);
 	}
 
@@ -253,6 +254,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 							)
 						),
 						'/contents/assets?ref=main'        => $this->listing( array( 'icon.png' => 'file' ) ),
+						'/contents/assets/icon.png?ref=main' => $this->file( 'PNGDATA' ),
 						'/contents/de-cennik.php?ref=main' => $this->file( "<?php\n/* Plugin Name: Cennik */\n" ),
 					),
 				),
@@ -379,12 +381,16 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			)
 		);
 
+		$icon_content = '<svg/>';
+		$icon_sha     = sha1( 'blob ' . strlen( $icon_content ) . "\0" . $icon_content );
+		$GLOBALS['wp_store_test_github_routes'][ self::API . 'pub-plugin/contents/assets/icon.svg?ref=main' ] = $this->file( $icon_content );
 		$item = $this->catalog( $source )['pub-plugin'];
 
 		$this->assertSame( 'plugin', $item['type'] );
 		$this->assertSame( 'Public Plugin', $item['label'] );
 		$this->assertSame( 'Someone', $item['author'] );
-		$this->assertSame( 'https://raw.githubusercontent.com/ExampleOrg/pub-plugin/main/assets/icon.svg', $item['image'] );
+		$this->assertSame( 'https://raw.githubusercontent.com/ExampleOrg/pub-plugin/main/assets/icon.svg?v=' . $icon_sha, $item['image'] );
+		$this->assertSame( $icon_sha, $item['image_revision'] );
 		$this->assertSame( '', $item['image_asset'] );
 		$this->assertSame( array(), WP_Store_Sources::diagnostics( $source['id'] ) );
 	}
