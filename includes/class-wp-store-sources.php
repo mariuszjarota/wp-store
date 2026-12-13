@@ -1300,14 +1300,30 @@ final class WP_Store_Sources {
 		}
 
 		$cache_key = 'wps_catalog_' . md5( $source_id );
+		$catalogs  = array();
 		foreach ( array( $cache_key, $cache_key . '_stale' ) as $key ) {
 			$catalog = get_transient( $key );
 			if ( ! is_array( $catalog ) ) {
 				continue;
 			}
+			foreach ( $catalog as $repository ) {
+				if ( isset( $repository['full'], $repository['version'] ) && 0 === strcasecmp( (string) $repository['full'], $full_name )
+					&& WP_Store_Release_Parser::is_older_stable_tag( $version, (string) $repository['version'] )
+				) {
+					// A forced refresh must not replace a higher version already
+					// verified by an earlier catalog build.
+					$version = (string) $repository['version'];
+				}
+			}
+			$catalogs[ $key ] = $catalog;
+		}
+
+		foreach ( $catalogs as $key => $catalog ) {
 			$changed = false;
 			foreach ( $catalog as &$repository ) {
-				if ( isset( $repository['full'] ) && 0 === strcasecmp( (string) $repository['full'], $full_name ) ) {
+				if ( isset( $repository['full'] ) && 0 === strcasecmp( (string) $repository['full'], $full_name )
+					&& ! WP_Store_Release_Parser::is_older_stable_tag( $version, isset( $repository['version'] ) ? (string) $repository['version'] : '' )
+				) {
 					$repository['version'] = $version;
 					$changed               = true;
 				}
