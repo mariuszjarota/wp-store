@@ -278,4 +278,38 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringNotContainsString( 'wp_store_install', $action );
 		$this->assertStringNotContainsString( 'Pobierz', $action );
 	}
+	/**
+	 * A WordPress.org-owned plugin can be explicitly reassigned to its GitHub candidate.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_mapping_can_be_explicitly_assigned_to_matching_github_repo() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'wordpress.org',
+					'repo_full_name' => 'WordPress/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$state = $this->invoke_view( 'state', array( $this->item(), 'plugin' ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertTrue( $state['source_candidate'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $this->item(), 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'wp_store_pin_source', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+	}
+
+
 }

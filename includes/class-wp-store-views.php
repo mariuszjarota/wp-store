@@ -263,7 +263,14 @@ final class WP_Store_Views {
 						$is_current_mapping = isset( $mapping['source_id'], $mapping['repo_full_name'] )
 							&& $mapping['source_id'] === $candidate['source_id']
 							&& 0 === strcasecmp( $mapping['repo_full_name'], $candidate['full'] );
-						$candidate_entry = array_merge( $entry, array( $is_current_mapping ? 'source_pinned' : 'source_conflict' => true ) );
+						if ( $is_current_mapping ) {
+							$candidate_entry = array_merge( $entry, array( 'source_pinned' => true ) );
+						} elseif ( 'wordpress.org' === $mapping['source_id'] ) {
+							// An administrator may explicitly move a WordPress.org install to GitHub.
+							$candidate_entry = array_merge( $entry, array( 'source_candidate' => true ) );
+						} else {
+							$candidate_entry = array_merge( $entry, array( 'source_conflict' => true ) );
+						}
 					} else {
 						$candidate_entry = array_merge( $entry, array( 'source_candidate' => true ) );
 					}
