@@ -399,6 +399,11 @@ final class WP_Store_GitHub {
 	 * @return array
 	 */
 	private static function record_from_api( $release, $base, $etag ) {
+		if ( ! empty( $release['draft'] ) || ! empty( $release['prerelease'] ) ) {
+			// Draft and pre-release records are not stable catalog candidates.
+			return $base;
+		}
+
 		$new_tag = isset( $release['tag_name'] ) ? (string) $release['tag_name'] : '';
 		$old_tag = isset( $base['tag_name'] ) ? (string) $base['tag_name'] : '';
 		if ( WP_Store_Release_Parser::is_older_stable_tag( $new_tag, $old_tag ) ) {
@@ -488,11 +493,12 @@ final class WP_Store_GitHub {
 						if ( '' !== $latest_tag && ( '' === $tag || WP_Store_Release_Parser::is_older_stable_tag( $tag, $latest_tag ) )
 							&& ( empty( $base['tag_name'] ) || ! WP_Store_Release_Parser::is_older_stable_tag( $latest_tag, $base['tag_name'] ) )
 						) {
-							if ( ! $light ) {
-								$details = self::request( $api_base . '/releases/tags/' . rawurlencode( $latest_tag ), $source );
-								if ( ! is_wp_error( $details ) && 200 === $details['status'] && isset( $details['body']['tag_name'] ) ) {
-									return self::record_from_api( $details['body'], $base, $details['etag'] );
+							$details = self::request( $api_base . '/releases/tags/' . rawurlencode( $latest_tag ), $source );
+							if ( ! is_wp_error( $details ) && 200 === $details['status'] && isset( $details['body']['tag_name'] ) ) {
+								if ( ! empty( $details['body']['draft'] ) || ! empty( $details['body']['prerelease'] ) ) {
+									return $base;
 								}
+								return self::record_from_api( $details['body'], $base, $details['etag'] );
 							}
 							return array_merge(
 								$base,
