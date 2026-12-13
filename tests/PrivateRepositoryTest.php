@@ -223,6 +223,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 							)
 						),
 						'/contents/style.css?ref=main' => $this->file( $style ),
+						'/contents/screenshot.png?ref=main' => $this->file( 'PNGDATA' ),
 					),
 				),
 			)
@@ -269,6 +270,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$this->assertStringContainsString( 'repo=de-cennik', $items[0]['image'] );
 		$this->assertStringNotContainsString( 'raw.githubusercontent.com', $items[0]['image'] );
 		$this->assertStringNotContainsString( 'token', strtolower( $items[0]['image'] ) );
+		$this->assertStringContainsString( 'v=', $items[0]['image'], 'private asset URLs must identify the exact blob revision' );
 	}
 
 	/**
