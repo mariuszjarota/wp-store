@@ -643,6 +643,7 @@ function wp_unslash( $value ) {
  * WordPress native update-count test double.
  *
  * @return array
+ * @throws RuntimeException When the test is configured to simulate an update-count failure.
  */
 function wp_get_update_data() {
 	if ( ! empty( $GLOBALS['wp_store_test_update_data_exception'] ) ) {
