@@ -28,6 +28,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		);
 		$GLOBALS['wp_store_test_filters']         = array();
 		$GLOBALS['wp_store_test_release_calls']   = 0;
+		$GLOBALS['wp_store_test_plugins']         = array();
 		$GLOBALS['wp_store_test_release']         = array(
 			'tag_name' => 'v2.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
@@ -108,33 +109,100 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
-	 * Recover a GitHub update mapping for a plugin installed from a local ZIP.
+	 * Never infer a plugin's installation origin from a matching GitHub slug.
+	 * A WordPress.org update remains intact until an explicit GitHub install/pin
+	 * writes an ownership mapping.
 	 *
 	 * @return void
 	 */
-	public function test_local_plugin_install_is_mapped_to_exact_matching_github_repository() {
-		$source = WP_Store_Sources::add( 'mariuszjarota' );
-		WP_Store_Updater::map_installed_plugins(
+	public function test_matching_github_slug_does_not_claim_wordpress_org_plugin() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'sample/sample.php' => array( 'Version' => '1.0.0' ),
+		);
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
-				'wp-quick-install/wp-quick-install.php' => array( 'Version' => '1.6.0' ),
+				'source_id' => $source['id'],
+				'owner'     => 'ExampleOrg',
+				'repo'      => 'sample',
+				'full'      => 'ExampleOrg/sample',
+				'type'      => 'plugin',
 			),
-			array(
-				array(
-					'source_id' => $source['id'],
-					'full'      => 'mariuszjarota/wp-quick-install',
-					'repo'      => 'wp-quick-install',
-				),
-			)
+		);
+		$wordpress_offer = (object) array(
+			'slug'        => 'sample',
+			'plugin'      => 'sample/sample.php',
+			'new_version' => '2.0.0',
+			'package'     => 'https://downloads.wordpress.org/plugin/sample.2.0.0.zip',
+		);
+		$transient = (object) array(
+			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+			'response' => array( 'sample/sample.php' => $wordpress_offer ),
 		);
 
-		$mapping = WP_Store_Manifest::by_file( 'wp-quick-install/wp-quick-install.php' );
-		$this->assertIsArray( $mapping );
-		$this->assertSame( 'mariuszjarota/wp-quick-install', $mapping['repo_full_name'] );
-		$this->assertSame( '1.6.0', $mapping['version'] );
+		$result = WP_Store_Updater::plugins( $transient );
+
+		$this->assertNull( WP_Store_Manifest::by_file( 'sample/sample.php' ) );
+		$this->assertSame( $wordpress_offer, $result->response['sample/sample.php'] );
 	}
 
 	/**
-	 * Add a mapped GitHub plugin to a transient that WordPress already cached.
+	 * Persist the original WordPress.org provider when the native installer completes.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_install_records_provider_and_repository() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'sample/sample.php' => array( 'Version' => '1.2.3' ),
+		);
+		$upgrader = (object) array(
+			'skin' => (object) array(
+				'api' => (object) array(
+					'slug'    => 'sample',
+					'version' => '1.2.3',
+				),
+			),
+		);
+
+		WP_Store_Manifest::completed( $upgrader, array( 'action' => 'install', 'type' => 'plugin' ) );
+
+		$mapping = WP_Store_Manifest::by_file( 'sample/sample.php' );
+		$this->assertIsArray( $mapping );
+		$this->assertSame( 'wordpress.org', $mapping['source_id'] );
+		$this->assertSame( 'wordpress.org/sample', $mapping['repo_full_name'] );
+		$this->assertSame( '1.2.3', $mapping['version'] );
+	}
+
+	/**
+	 * Do not block the native WordPress.org update offer for a WordPress.org-owned plugin.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_manifest_keeps_wordpress_org_update_offer() {
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$offer = (object) array(
+			'plugin'      => 'sample/sample.php',
+			'new_version' => '2.0.0',
+			'package'     => 'https://downloads.wordpress.org/plugin/sample.2.0.0.zip',
+		);
+		$transient = (object) array( 'response' => array( 'sample/sample.php' => $offer ) );
+
+		$result = WP_Store_Updater::guard_plugins( $transient );
+
+		$this->assertSame( $offer, $result->response['sample/sample.php'] );
+	}
+
+	/**
+	 * A pinned GitHub plugin replaces a conflicting WordPress.org offer and
+	 * remains updateable even when its catalog source is disabled.
 	 *
 	 * @return void
 	 */
@@ -149,9 +217,16 @@ final class WP_Store_Updater_Test extends TestCase {
 				'plugin_file'    => 'sample/sample.php',
 			)
 		);
+		WP_Store_Sources::set_enabled( $source['id'], false );
+		$wordpress_offer = (object) array(
+			'slug'        => 'sample',
+			'plugin'      => 'sample/sample.php',
+			'new_version' => '9.9.9',
+			'package'     => 'https://downloads.wordpress.org/plugin/sample.9.9.9.zip',
+		);
 		$transient = (object) array(
 			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
-			'response' => array(),
+			'response' => array( 'sample/sample.php' => $wordpress_offer ),
 		);
 
 		$result = WP_Store_Updater::plugins( $transient );

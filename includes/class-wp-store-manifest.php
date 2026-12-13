@@ -152,6 +152,64 @@ final class WP_Store_Manifest {
 	}
 
 	/**
+	 * Record a WordPress.org install using the native installer API object.
+	 * Local ZIP installs do not carry that object and are deliberately not guessed.
+	 *
+	 * @param WP_Upgrader $upgrader Upgrader instance.
+	 * @param array       $options Upgrade options.
+	 * @return void
+	 */
+	private static function record_wordpress_org_install( $upgrader, $options ) {
+		$skin      = isset( $upgrader->skin ) && is_object( $upgrader->skin ) ? $upgrader->skin : null;
+		$properties = $skin ? get_object_vars( $skin ) : array();
+		$api        = isset( $properties['api'] ) && is_object( $properties['api'] ) ? $properties['api'] : null;
+		$api_data   = $api ? get_object_vars( $api ) : array();
+		$slug       = isset( $api_data['slug'] ) ? sanitize_title( $api_data['slug'] ) : '';
+		$type = isset( $options['type'] ) ? sanitize_key( $options['type'] ) : '';
+		if ( '' === $slug ) {
+			return;
+		}
+		$version = isset( $api_data['version'] ) ? sanitize_text_field( $api_data['version'] ) : '';
+		if ( 'plugin' === $type ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			$plugins = get_plugins( '/' . $slug );
+			foreach ( (array) $plugins as $plugin_file => $plugin_data ) {
+				unset( $plugin_data );
+				$plugin_file = sanitize_text_field( $plugin_file );
+				$directory   = dirname( $plugin_file );
+				$installed   = '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory );
+				if ( $installed !== $slug ) {
+					continue;
+				}
+				self::put(
+					array(
+						'source_id'      => 'wordpress.org',
+						'repo_full_name' => 'wordpress.org/' . $slug,
+						'type'           => 'plugin',
+						'slug'           => $slug,
+						'plugin_file'    => $plugin_file,
+						'version'        => $version,
+					)
+				);
+			}
+		} elseif ( 'theme' === $type ) {
+			$theme = wp_get_theme( $slug );
+			if ( $theme->exists() ) {
+				self::put(
+					array(
+						'source_id'      => 'wordpress.org',
+						'repo_full_name' => 'wordpress.org/' . $slug,
+						'type'           => 'theme',
+						'slug'           => $slug,
+						'stylesheet'     => $slug,
+						'version'        => $version,
+					)
+				);
+			}
+		}
+	}
+
+	/**
 	 * Persist ownership after install or update.
 	 *
 	 * @param WP_Upgrader $upgrader Upgrader instance.
@@ -159,7 +217,6 @@ final class WP_Store_Manifest {
 	 * @return void
 	 */
 	public static function completed( $upgrader, $options ) {
-		unset( $upgrader );
 		$pending = get_transient( 'wps_pending' );
 		if ( is_array( $pending ) && 'install' === ( $options['action'] ?? '' ) ) {
 			if ( 'plugin' === $pending['type'] ) {
@@ -182,6 +239,10 @@ final class WP_Store_Manifest {
 			return;
 		}
 
+		if ( 'install' === ( $options['action'] ?? '' ) ) {
+			self::record_wordpress_org_install( $upgrader, $options );
+			return;
+		}
 		if ( 'update' !== ( $options['action'] ?? '' ) ) {
 			return;
 		}

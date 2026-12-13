@@ -464,7 +464,6 @@ final class WP_Store_Views {
 					'tags'        => isset( $repository['tags'] ) ? $repository['tags'] : array(),
 					'source'      => $repository['source_id'],
 					'repo'        => $repository['full'],
-					'priority'    => isset( $repository['priority'] ) ? $repository['priority'] : 100,
 					'private'     => ! empty( $repository['private'] ),
 					'url'         => isset( $repository['url'] ) ? $repository['url'] : '',
 				);
@@ -506,7 +505,6 @@ final class WP_Store_Views {
 							'tags'            => $entry->tags,
 							'source'          => 'wordpress.org',
 							'repo'            => '',
-							'priority'        => 9999,
 							'private'         => false,
 							'url'             => $entry->homepage,
 							'active_installs' => $entry->active_installs,
@@ -646,7 +644,6 @@ final class WP_Store_Views {
 			'description'        => wp_strip_all_tags( (string) $item['description'] ),
 			'tags'               => array_slice( array_map( 'strval', (array) $item['tags'] ), 0, 8 ),
 			'source'             => $source_label,
-			'priority'           => (int) $item['priority'],
 			'private'            => ! empty( $item['private'] ),
 			'url'                => isset( $item['url'] ) ? (string) $item['url'] : '',
 			'installs'           => isset( $item['active_installs'] ) ? (int) $item['active_installs'] : 0,
@@ -1121,13 +1118,13 @@ final class WP_Store_Views {
 	}
 
 	/**
-	 * GitHub sources, priorities and tokens.
+	 * Configured sources and provider controls.
 	 *
 	 * @return void
 	 */
 	private static function sources() {
 		$sources = WP_Store_Sources::ordered();
-		self::head( __( 'Źródła', 'wp-store' ), __( 'Przeciągnij źródła, aby ustawić kolejność. Wyższe źródło wygrywa, gdy kilka repozytoriów ma ten sam slug.', 'wp-store' ) );
+		self::head( __( 'Źródła', 'wp-store' ), __( 'Zarządzaj źródłami w jednym miejscu. Przeciągnij źródła GitHub, aby ustawić kolejność rozstrzygania identycznych slugów.', 'wp-store' ) );
 
 		// Encryption key status.
 		$has_key = defined( 'WP_STORE_ENCRYPTION_KEY' ) && WP_STORE_ENCRYPTION_KEY;
@@ -1135,28 +1132,17 @@ final class WP_Store_Views {
 			echo '<div class="wps-callout is-warning"><div><strong>' . esc_html__( 'Ustaw własny klucz szyfrowania tokenów', 'wp-store' ) . '</strong><span>' . esc_html__( 'Dodaj do wp-config.php:', 'wp-store' ) . ' <code>define( \'WP_STORE_ENCRYPTION_KEY\', \'długi-losowy-sekret\' );</code></span></div></div>';
 		}
 
-		echo '<form id="wps-priority-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_priorities">';
+		echo '<form id="wps-source-order-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_priorities">';
 		wp_nonce_field( 'wp_store_priorities' );
 		echo '</form>';
 
 		echo '<ol class="wps-sources" data-wps-reorder>';
-		$position = 0;
 		foreach ( $sources as $source ) {
-			++$position;
-			self::source_card( $source, $position );
+			self::source_card( $source );
 		}
+		self::wordpress_org_source_card();
 		echo '</ol>';
-
-		// WordPress.org is always last.
-		$settings = get_option( 'wp_store_settings', array() );
-		echo '<ul class="wps-sources wps-sources--fixed"><li class="wps-source is-fixed"><div class="wps-source-main"><span class="wps-source-lock">';
-		self::icon( 'lock' );
-		echo '</span><span class="wps-icon wps-icon--sm wps-icon--plain">';
-		self::icon( 'WordPress' );
-		echo '</span><div class="wps-source-title"><strong>WordPress.org</strong><span>' . esc_html__( 'Oficjalny katalog · zawsze ostatni (priorytet 9999)', 'wp-store' ) . '</span></div>';
-		echo '<span class="wps-chip-static">' . esc_html( ! isset( $settings['wporg'] ) || $settings['wporg'] ? __( 'Włączone', 'wp-store' ) : __( 'Wyłączone w ustawieniach', 'wp-store' ) ) . '</span></div></li></ul>';
-
-		echo '<div class="wps-priority-actions"><button type="submit" form="wps-priority-form" class="wps-btn wps-btn--soft">' . esc_html__( 'Zapisz priorytety', 'wp-store' ) . '</button><span class="wps-footnote">' . esc_html__( 'Niższy numer = wyższy priorytet. Przeciągnięcie zapisuje się automatycznie.', 'wp-store' ) . '</span></div>';
+		echo '<p class="wps-footnote">' . esc_html__( 'Kolejność źródeł GitHub jest zapisywana automatycznie. WordPress.org pozostaje na końcu listy, aby nie przejmować identycznych slugów projektów GitHub.', 'wp-store' ) . '</p>';
 
 		// Add source.
 		echo '<section class="wps-panel"><h2>' . esc_html__( 'Dodaj źródło', 'wp-store' ) . '</h2><p>' . esc_html__( 'Wpisz konto lub organizację GitHub (cały katalog) albo konkretne repozytorium, np. owner/repo lub adres URL. Dla prywatnych repozytoriów podaj token.', 'wp-store' ) . '</p>';
@@ -1169,18 +1155,35 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * WordPress.org provider row in the unified source list.
+	 *
+	 * @return void
+	 */
+	private static function wordpress_org_source_card() {
+		$settings = get_option( 'wp_store_settings', array() );
+		$enabled  = ! array_key_exists( 'wporg', (array) $settings ) || ! empty( $settings['wporg'] );
+		$post     = esc_url( admin_url( 'admin-post.php' ) );
+		echo '<li class="wps-source' . ( $enabled ? '' : ' is-disabled' ) . ' is-fixed" data-id="wordpress.org"><div class="wps-source-main"><span class="wps-source-lock">';
+		self::icon( 'lock' );
+		echo '</span><span class="wps-icon wps-icon--sm wps-icon--plain">';
+		self::icon( 'WordPress' );
+		echo '</span><div class="wps-source-title"><strong>WordPress.org</strong><span>' . esc_html__( 'Oficjalny katalog wtyczek i motywów', 'wp-store' ) . '</span></div>';
+		echo '<form class="wps-inline-form" method="post" action="' . $post . '"><input type="hidden" name="action" value="wp_store_toggle_source"><input type="hidden" name="source_id" value="wordpress.org">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $post is an escaped URL.
+		wp_nonce_field( 'wp_store_toggle_source' );
+		echo '<label class="wps-switch" title="' . esc_attr__( 'Włącz katalog WordPress.org', 'wp-store' ) . '"><input type="checkbox" name="enabled" value="1" data-autosubmit ' . checked( $enabled, true, false ) . '><span aria-hidden="true"></span><span class="screen-reader-text">' . esc_html__( 'Katalog WordPress.org', 'wp-store' ) . '</span></label></form></div></li>';
+	}
+
+	/**
 	 * One source in the sortable list.
 	 *
 	 * @param array $source   Source.
-	 * @param int   $position Rank in the list.
 	 * @return void
 	 */
-	private static function source_card( $source, $position ) {
+	private static function source_card( $source ) {
 		$id       = $source['id'];
 		$enabled  = ! empty( $source['enabled'] );
 		$has_key  = ! empty( $source['token'] );
 		$scope    = isset( $source['scope'] ) ? $source['scope'] : 'all';
-		$priority = WP_Store_Sources::priority( $id );
 		$status   = WP_Store_Sources::status( $id );
 		$quota    = WP_Store_GitHub::quota( $source );
 		$limited  = WP_Store_GitHub::limited_until( $source );
@@ -1189,7 +1192,7 @@ final class WP_Store_Views {
 		echo '<li class="wps-source' . ( $enabled ? '' : ' is-disabled' ) . '" data-id="' . esc_attr( $id ) . '"><div class="wps-source-main">';
 		echo '<span class="wps-source-grip" data-wps-grip title="' . esc_attr__( 'Przeciągnij, aby zmienić kolejność', 'wp-store' ) . '">';
 		self::icon( 'grip' );
-		echo '</span><span class="wps-rank">' . esc_html( (string) $position ) . '</span>';
+		echo '</span>';
 		self::app_icon( $source['owner'], '', 'wps-icon--sm' );
 		echo '<div class="wps-source-title"><strong>' . esc_html( $source['owner'] ) . '</strong><span>';
 		echo esc_html( 'selected' === $scope ? sprintf( /* translators: %d: number of selected repositories. */ _n( 'Wybrane repozytorium: %d', 'Wybrane repozytoria: %d', count( (array) $source['include'] ), 'wp-store' ), count( (array) $source['include'] ) ) : __( 'Wszystkie repozytoria', 'wp-store' ) );
@@ -1210,7 +1213,7 @@ final class WP_Store_Views {
 		} elseif ( is_array( $status ) && 'ok' !== $status['state'] ) {
 			echo '<span class="wps-chip-static is-warn" title="' . esc_attr( $status['message'] ) . '">' . esc_html__( 'Błąd', 'wp-store' ) . '</span>';
 		}
-		echo '</div><label class="wps-priority-field"><span>' . esc_html__( 'Priorytet', 'wp-store' ) . '</span><input form="wps-priority-form" type="number" min="1" max="9998" name="priorities[' . esc_attr( $id ) . ']" value="' . esc_attr( (string) $priority ) . '"></label>';
+		echo '</div>';
 		echo '<div class="wps-source-move"><button type="button" data-wps-move="-1" aria-label="' . esc_attr__( 'Wyżej', 'wp-store' ) . '">';
 		self::icon( 'up' );
 		echo '</button><button type="button" data-wps-move="1" aria-label="' . esc_attr__( 'Niżej', 'wp-store' ) . '">';
@@ -1288,14 +1291,13 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function settings() {
-		$settings = get_option( 'wp_store_settings', array( 'wporg' => true ) );
+		$settings = get_option( 'wp_store_settings', array() );
 		self::head( __( 'Ustawienia', 'wp-store' ), __( 'Zarządzaj katalogami i sprawdzaniem aktualizacji.', 'wp-store' ) );
 
 		echo '<form class="wps-settings" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_settings">';
 		wp_nonce_field( 'wp_store_settings' );
 
 		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Katalog', 'wp-store' ) . '</h2><div class="wps-card">';
-		self::toggle_field( 'wporg', __( 'Katalog WordPress.org', 'wp-store' ), __( 'Pokazuj oficjalne wtyczki i motywy w wynikach wyszukiwania.', 'wp-store' ), ! array_key_exists( 'wporg', (array) $settings ) || ! empty( $settings['wporg'] ) );
 		echo '</div></section>';
 
 		$interval = isset( $settings['check_interval'] ) ? absint( $settings['check_interval'] ) : 15;

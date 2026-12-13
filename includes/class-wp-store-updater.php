@@ -329,83 +329,6 @@ final class WP_Store_Updater {
 	}
 
 	/**
-	 * Find configured repositories matching installed plugin directory slugs without loading every repository's metadata.
-	 *
-	 * @param array $plugins Installed plugin headers.
-	 * @return array
-	 */
-	private static function matching_plugin_repositories( $plugins ) {
-		$slugs = array();
-		foreach ( $plugins as $plugin_file => $plugin_data ) {
-			unset( $plugin_data );
-			$directory = dirname( $plugin_file );
-			$slugs[]   = '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory );
-		}
-		$slugs        = array_unique( $slugs );
-		$repositories = array();
-		// Use the normalized local catalog. Update checks must not enumerate GitHub
-		// owners or download repository metadata just to match installed plugins.
-		foreach ( WP_Store_Sources::all_repos( 'plugin' ) as $item ) {
-			if ( ! in_array( sanitize_title( $item['repo'] ), $slugs, true ) ) {
-				continue;
-			}
-			$repositories[] = array(
-				'source_id' => $item['source_id'],
-				'full'      => $item['full'],
-				'repo'      => $item['repo'],
-			);
-		}
-		return $repositories;
-	}
-
-	/**
-	 * Create source mappings for installed plugins whose directory exactly matches a configured GitHub repository.
-	 *
-	 * This recovers plugins installed manually or through a local ZIP, which cannot
-	 * otherwise receive GitHub updates because no WP-Store install manifest exists.
-	 *
-	 * @param array $plugins Installed plugin headers keyed by plugin basename.
-	 * @param array $repositories Configured GitHub repositories.
-	 * @return void
-	 */
-	public static function map_installed_plugins( $plugins, $repositories ) {
-		if ( ! is_array( $plugins ) || ! is_array( $repositories ) ) {
-			return;
-		}
-		$known = array();
-		foreach ( WP_Store_Manifest::all() as $mapping ) {
-			if ( 'plugin' === $mapping['type'] && ! empty( $mapping['plugin_file'] ) ) {
-				$known[ $mapping['plugin_file'] ] = true;
-			}
-		}
-		foreach ( $plugins as $plugin_file => $plugin_data ) {
-			if ( isset( $known[ $plugin_file ] ) || 'wp-store/wp-store.php' === $plugin_file ) {
-				continue;
-			}
-			$directory = dirname( $plugin_file );
-			$slug      = '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory );
-			foreach ( $repositories as $repository ) {
-				if ( empty( $repository['source_id'] ) || empty( $repository['full'] ) || empty( $repository['repo'] ) || sanitize_title( $repository['repo'] ) !== $slug ) {
-					continue;
-				}
-				WP_Store_Manifest::put(
-					array(
-						'source_id'      => $repository['source_id'],
-						'repo_full_name' => $repository['full'],
-						'type'           => 'plugin',
-						'slug'           => $slug,
-						'plugin_file'    => $plugin_file,
-						'version'        => isset( $plugin_data['Version'] ) ? sanitize_text_field( $plugin_data['Version'] ) : '',
-						'source_pinned'  => true,
-					)
-				);
-				$known[ $plugin_file ] = true;
-				break;
-			}
-		}
-	}
-
-	/**
 	 * Inject plugin update offers (WordPress is running its own update check).
 	 *
 	 * @param object $transient Update transient.
@@ -458,12 +381,6 @@ final class WP_Store_Updater {
 		}
 		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
 			$transient->response = array();
-		}
-		if ( $allow_network && function_exists( 'get_plugins' ) ) {
-			$installed_plugins = get_plugins();
-			if ( is_array( $installed_plugins ) ) {
-				self::map_installed_plugins( $installed_plugins, self::matching_plugin_repositories( $installed_plugins ) );
-			}
 		}
 
 		foreach ( self::watched() as $mapping ) {

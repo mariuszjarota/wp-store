@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.9.6 -->
+<!-- WP_STORE_VERSION=1.9.7 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,12 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.9.7
+
+- Manage GitHub and WordPress.org sources in one place without numeric priority fields.
+- Preserve the saved GitHub source order for catalog collisions.
+- Never infer an installed plugin's origin from a matching slug; updates stay bound to explicit installation metadata.
 
 ## What's new in 1.9.6
 
@@ -49,7 +55,7 @@ WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 
 - **App Store style interface** – sidebar navigation, large titles, featured card, app rows with one-tap *Pobierz / Aktywuj / Aktualizuj* buttons and a product sheet with details.
 - **Faster updates that spare the GitHub API limit** – a background watcher (every 10–60 min, default 15) detects new releases without anyone opening wp-admin. Public repositories are checked through `github.com/<owner>/<repo>/releases/latest` (a redirect, no REST quota) and downloaded from public archive/release URLs. Private repositories use conditional requests (`ETag` / `If-None-Match`; a `304` costs nothing), per-source cooldowns and a proactive pause when the remaining quota gets low. Reading the WordPress update transients never blocks on the network.
-- **Sources and priorities** – add an owner, `owner/repo` or a GitHub URL, attach/replace/test/remove an encrypted token per source, choose *all repositories* or *selected repositories*, enable/disable or remove a source and drag sources to set priority (lower number wins slug collisions; WordPress.org is always last).
+- **Sources** – manage GitHub publishers and WordPress.org in one list, add an owner, `owner/repo` or a GitHub URL, manage encrypted tokens, choose *all repositories* or *selected repositories*, enable/disable sources and drag GitHub sources to set their precedence. WordPress.org remains the final catalog fallback.
 - Optional `wp-store.json` fields `icon` and `description` customise how a repository appears.
 
 ## Features
@@ -63,7 +69,7 @@ WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 - Install GitHub packages asynchronously with visible progress feedback and clear success/error states.
 - Keep the native WordPress Plugins menu and third-party plugin submenus intact.
 - Display normalized icons/screenshots, author, version, ratings, install counts and tags for WordPress.org listings and GitHub repositories.
-- Set numeric source priorities; higher-priority GitHub sources win slug collisions before WordPress.org.
+- Resolve duplicate GitHub slugs by the saved source-list order; WordPress.org remains the final fallback.
 - Pin an installed GitHub-managed plugin or theme to a specific matching source to control its update provider.
 - Install GitHub-hosted plugins and themes after ZIP structure and metadata validation.
 - Track the origin of installed resources to prevent unrelated packages taking over updates.

@@ -13,6 +13,6 @@
 8. After merge, verify the GitHub Release and its `wp-store-X.Y.Z.zip` asset. See [Release process](README.md#release-process).
 
 
-## Catalog behavior and source precedence
+## Catalog behavior and source ownership
 
-When changing catalog code, preserve the normalized WordPress.org plugin/theme model and source-priority rules documented in [AGENTS.md](AGENTS.md). Add regression tests for both API response shapes. Lower numeric source priority wins slug collisions; the installed manifest remains the source of truth for updates.
+When changing catalog code, preserve the normalized WordPress.org plugin/theme model and the source-ordering and ownership rules documented in [AGENTS.md](AGENTS.md). Add regression tests for both API response shapes. The saved GitHub source order resolves catalog slug collisions; installed resource ownership must never be inferred from a matching slug. The installed manifest remains authoritative for GitHub updates.
