@@ -303,7 +303,7 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function update_badge( $count ) {
-		$count = absint( $count );
+		$count = max( 0, (int) $count );
 		if ( 0 === $count ) {
 			return;
 		}
