@@ -23,6 +23,7 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$GLOBALS['wp_store_test_user_id']    = 1;
 		$GLOBALS['wp_store_test_uuid']       = 0;
 		$GLOBALS['wp_store_test_option_updates'] = array();
+		$GLOBALS['wp_store_test_update_data_exception'] = false;
 		$_POST = array();
 	}
 
@@ -88,6 +89,46 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 	}
 
 	/**
+	 * A stale job and its matching step/legacy locks are recovered before a new check starts.
+	 *
+	 * @return void
+	 */
+	public function test_start_recovers_stale_job_and_records_incomplete_attempt(): void {
+		$stale_job = array(
+			'id'      => 'job-stale',
+			'user_id' => 1,
+			'created' => time() - 181,
+			'updated' => time() - 181,
+			'stage'   => 'github',
+		);
+		add_option( 'wp_store_manual_check_job', $stale_job, '', false );
+		add_option(
+			'wp_store_manual_check_step_lock',
+			array(
+				'job_id'  => 'job-stale',
+				'token'   => 'stale-token',
+				'created' => time() - 181,
+			),
+			'',
+			false
+		);
+		add_option( 'wp_store_manual_check_lock', 'job-stale', '', false );
+		update_option( 'wp_store_last_check', 12345 );
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_ajax' ) );
+		$new_job  = get_option( 'wp_store_manual_check_job' );
+
+		$this->assertTrue( $response->success );
+		$this->assertNotSame( 'job-stale', $response->data['job_id'] );
+		$this->assertSame( $response->data['job_id'], $new_job['id'] );
+		$this->assertFalse( get_option( 'wp_store_manual_check_step_lock', false ) );
+		$this->assertFalse( get_option( 'wp_store_manual_check_lock', false ) );
+		$this->assertSame( 'incomplete', get_option( 'wp_store_last_check_result' ) );
+		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt' ) );
+		$this->assertSame( 12345, get_option( 'wp_store_last_check' ) );
+	}
+
+	/**
 	 * Partial source failures are terminal JSON success, not an HTTP gateway error.
 	 *
 	 * @return void
@@ -138,6 +179,87 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt' ) );
 		$this->assertFalse( get_option( 'wp_store_manual_check_job', false ) );
 		$this->assertStringContainsString( 'ExampleOrg/private', $response->data['message'] );
+	}
+
+	/**
+	 * A successful final result advances the last-successful-check timestamp and clears the job.
+	 *
+	 * @return void
+	 */
+	public function test_successful_final_result_records_success_and_clears_job(): void {
+		$job_id = 'job-success';
+		add_option(
+			'wp_store_manual_check_job',
+			array(
+				'id'        => $job_id,
+				'user_id'   => 1,
+				'created'   => time(),
+				'updated'   => time(),
+				'stage'     => 'finalize',
+				'offset'    => 1,
+				'checked'   => 1,
+				'available' => 0,
+				'total'     => 1,
+				'limited'   => false,
+				'errors'    => array(),
+			),
+			'',
+			false
+		);
+		update_option( 'wp_store_last_check', 12345 );
+		$_POST['job_id'] = $job_id;
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
+
+		$this->assertTrue( $response->success );
+		$this->assertSame( 200, $response->status );
+		$this->assertTrue( $response->data['done'] );
+		$this->assertSame( 'success', $response->data['status'] );
+		$this->assertSame( 'success', get_option( 'wp_store_last_check_result' ) );
+		$this->assertGreaterThan( 12345, get_option( 'wp_store_last_check' ) );
+		$this->assertFalse( get_option( 'wp_store_manual_check_job', false ) );
+		$this->assertFalse( get_option( 'wp_store_manual_check_step_lock', false ) );
+	}
+
+	/**
+	 * A failed finalization records a failed attempt without changing the last successful timestamp.
+	 *
+	 * @return void
+	 */
+	public function test_failed_finalization_records_failure_and_preserves_last_success(): void {
+		$job_id = 'job-failed';
+		add_option(
+			'wp_store_manual_check_job',
+			array(
+				'id'        => $job_id,
+				'user_id'   => 1,
+				'created'   => time(),
+				'updated'   => time(),
+				'stage'     => 'finalize',
+				'offset'    => 1,
+				'checked'   => 1,
+				'available' => 0,
+				'total'     => 1,
+				'limited'   => false,
+				'errors'    => array(),
+			),
+			'',
+			false
+		);
+		update_option( 'wp_store_last_check', 12345 );
+		$GLOBALS['wp_store_test_update_data_exception'] = true;
+		$_POST['job_id'] = $job_id;
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
+
+		$this->assertFalse( $response->success );
+		$this->assertSame( 500, $response->status );
+		$this->assertSame( 'wp_store_check_stage_failed', $response->data['code'] );
+		$this->assertSame( 'failed', get_option( 'wp_store_last_check_result' ) );
+		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt' ) );
+		$this->assertSame( 12345, get_option( 'wp_store_last_check' ) );
+		$this->assertFalse( get_option( 'wp_store_manual_check_job', false ) );
+		$this->assertFalse( get_option( 'wp_store_manual_check_step_lock', false ) );
 	}
 
 	/**
