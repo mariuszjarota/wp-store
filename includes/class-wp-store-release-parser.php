@@ -36,6 +36,22 @@ final class WP_Store_Release_Parser {
 	}
 
 	/**
+	 * Determine whether a candidate stable tag is older than a known stable tag.
+	 *
+	 * Non-SemVer labels are not ordered here; callers retain their existing
+	 * fallback behavior for branch names and non-versioned tags.
+	 *
+	 * @param string $candidate Candidate tag.
+	 * @param string $current   Previously known tag.
+	 * @return bool
+	 */
+	public static function is_older_stable_tag( $candidate, $current ) {
+		return self::is_semver_tag( $candidate )
+			&& self::is_semver_tag( $current )
+			&& version_compare( self::normalize_version( $candidate ), self::normalize_version( $current ), '<' );
+	}
+
+	/**
 	 * Pick the highest strict SemVer tag.
 	 *
 	 * @param array $names Tag names.
