@@ -439,6 +439,10 @@ final class WP_Store_Updater {
 			}
 			$offer = self::offer( $mapping, $allow_network );
 			if ( ! $offer && ! $allow_network ) {
+				$existing = isset( $transient->response[ $mapping['plugin_file'] ] ) ? (array) $transient->response[ $mapping['plugin_file'] ] : array();
+				if ( ! empty( $existing['_wp_store_source'] ) ) {
+					unset( $transient->response[ $mapping['plugin_file'] ] );
+				}
 				continue;
 			}
 			unset( $transient->response[ $mapping['plugin_file'] ] );
@@ -484,6 +488,10 @@ final class WP_Store_Updater {
 			}
 			$offer = self::offer( $mapping, $allow_network );
 			if ( ! $offer && ! $allow_network ) {
+				$existing = isset( $transient->response[ $mapping['stylesheet'] ] ) ? (array) $transient->response[ $mapping['stylesheet'] ] : array();
+				if ( ! empty( $existing['_wp_store_source'] ) ) {
+					unset( $transient->response[ $mapping['stylesheet'] ] );
+				}
 				continue;
 			}
 			unset( $transient->response[ $mapping['stylesheet'] ] );
