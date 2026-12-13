@@ -5,7 +5,7 @@
  * @package WP_Store
  */
 
-use PHPUnit\\Framework\\TestCase;
+use PHPUnit\Framework\TestCase;
 
 /**
  * Ensure the Updates badge reflects the current pending-update count.
