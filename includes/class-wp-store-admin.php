@@ -22,16 +22,16 @@ final class WP_Store_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 
 		$ajax = array(
-			'install'         => 'install_ajax',
-			'update'          => 'update_ajax',
-			'refresh_updates' => 'refresh_updates_ajax',
-			'activate'        => 'activate_ajax',
-			'verify_token'    => 'verify_token_ajax',
-			'check_updates'   => 'check_updates_ajax',
+			'install'            => 'install_ajax',
+			'update'             => 'update_ajax',
+			'refresh_updates'    => 'refresh_updates_ajax',
+			'activate'           => 'activate_ajax',
+			'verify_token'       => 'verify_token_ajax',
+			'check_updates'      => 'check_updates_ajax',
 			'check_updates_step' => 'check_updates_step_ajax',
-			'sync_catalog'    => 'sync_catalog_ajax',
-			'priorities'      => 'priorities',
-			'asset'           => 'asset_ajax',
+			'sync_catalog'       => 'sync_catalog_ajax',
+			'priorities'         => 'priorities',
+			'asset'              => 'asset_ajax',
 		);
 		foreach ( $ajax as $action => $callback ) {
 			add_action( 'wp_ajax_wp_store_' . $action, array( __CLASS__, $callback ) );
@@ -694,11 +694,16 @@ final class WP_Store_Admin {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
 		}
 
-		$active_job       = get_option( 'wp_store_manual_check_job', array() );
-		$active_user_id   = get_current_user_id();
+		$active_job        = get_option( 'wp_store_manual_check_job', array() );
+		$active_user_id    = get_current_user_id();
 		$active_lock_owner = get_option( 'wp_store_manual_check_lock' );
 		if ( is_array( $active_job ) && ! empty( $active_job['id'] ) && isset( $active_job['user_id'], $active_job['updated'] ) && (int) $active_job['user_id'] === $active_user_id && 180 >= time() - absint( $active_job['updated'] ) && $active_lock_owner === $active_job['id'] ) {
-			wp_send_json_success( array( 'job_id' => $active_job['id'], 'stage' => $active_job['stage'] ) );
+			wp_send_json_success(
+				array(
+					'job_id' => $active_job['id'],
+					'stage'  => $active_job['stage'],
+				)
+			);
 		}
 
 		$throttle   = 'wps_manual_check';
@@ -754,11 +759,22 @@ final class WP_Store_Admin {
 			'errors'    => array(),
 		);
 		if ( ! add_option( $lock_key, $job_id, '', false ) ) {
-			wp_send_json_error( array( 'code' => 'wp_store_check_in_progress', 'message' => __( 'Inna kontrola aktualizacji jest już uruchomiona.', 'wp-store' ) ), 409 );
+			wp_send_json_error(
+				array(
+					'code'    => 'wp_store_check_in_progress',
+					'message' => __( 'Inna kontrola aktualizacji jest już uruchomiona.', 'wp-store' ),
+				),
+				409
+			);
 		}
 		update_option( $job_key, $job, false );
 		set_transient( $throttle, time(), 60 );
-		wp_send_json_success( array( 'job_id' => $job_id, 'stage' => 'github' ) );
+		wp_send_json_success(
+			array(
+				'job_id' => $job_id,
+				'stage'  => 'github',
+			)
+		);
 	}
 
 	/**
@@ -777,17 +793,29 @@ final class WP_Store_Admin {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
 		}
 
-		$job_id         = isset( $_POST['job_id'] ) ? sanitize_text_field( wp_unslash( $_POST['job_id'] ) ) : '';
-		$job            = get_option( 'wp_store_manual_check_job', array() );
+		$job_id          = isset( $_POST['job_id'] ) ? sanitize_text_field( wp_unslash( $_POST['job_id'] ) ) : '';
+		$job             = get_option( 'wp_store_manual_check_job', array() );
 		$current_user_id = get_current_user_id();
 		if ( '' === $job_id || ! is_array( $job ) || empty( $job['id'] ) || ! isset( $job['user_id'] ) || ! hash_equals( (string) $job['id'], $job_id ) || (int) $job['user_id'] !== $current_user_id ) {
-			wp_send_json_error( array( 'code' => 'wp_store_check_job_invalid', 'message' => __( 'Kontrola aktualizacji wygasła lub należy do innego użytkownika. Uruchom ją ponownie.', 'wp-store' ) ), 404 );
+			wp_send_json_error(
+				array(
+					'code'    => 'wp_store_check_job_invalid',
+					'message' => __( 'Kontrola aktualizacji wygasła lub należy do innego użytkownika. Uruchom ją ponownie.', 'wp-store' ),
+				),
+				404
+			);
 		}
 
-		$lock_key       = 'wp_store_manual_check_lock';
+		$lock_key           = 'wp_store_manual_check_lock';
 		$current_lock_owner = get_option( $lock_key );
 		if ( $current_lock_owner !== $job_id ) {
-			wp_send_json_error( array( 'code' => 'wp_store_check_lock_lost', 'message' => __( 'Utracono blokadę kontroli aktualizacji. Uruchom sprawdzanie ponownie.', 'wp-store' ) ), 409 );
+			wp_send_json_error(
+				array(
+					'code'    => 'wp_store_check_lock_lost',
+					'message' => __( 'Utracono blokadę kontroli aktualizacji. Uruchom sprawdzanie ponownie.', 'wp-store' ),
+				),
+				409
+			);
 		}
 
 		$step_lock_key = 'wp_store_manual_check_step_lock';
@@ -796,8 +824,23 @@ final class WP_Store_Admin {
 			delete_option( $step_lock_key );
 		}
 		$step_token = wp_generate_uuid4();
-		if ( ! add_option( $step_lock_key, array( 'job_id' => $job_id, 'token' => $step_token, 'created' => time() ), '', false ) ) {
-			wp_send_json_error( array( 'code' => 'wp_store_check_step_in_progress', 'message' => __( 'Poprzedni etap kontroli nadal trwa. Ponawiam sprawdzanie.', 'wp-store' ) ), 409 );
+		if ( ! add_option(
+			$step_lock_key,
+			array(
+				'job_id'  => $job_id,
+				'token'   => $step_token,
+				'created' => time(),
+			),
+			'',
+			false
+		) ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'wp_store_check_step_in_progress',
+					'message' => __( 'Poprzedni etap kontroli nadal trwa. Ponawiam sprawdzanie.', 'wp-store' ),
+				),
+				409
+			);
 		}
 
 		$stage = isset( $job['stage'] ) ? $job['stage'] : 'github';
@@ -811,14 +854,14 @@ final class WP_Store_Admin {
 
 		try {
 			if ( 'github' === $stage ) {
-				$result              = WP_Store_Updater::refresh_all( true, 0.0, absint( $job['offset'] ), 1 );
-				$job['checked']     += absint( $result['checked'] );
-				$job['available']   += absint( $result['available'] );
-				$job['total']        = absint( $result['total'] );
-				$job['limited']      = ! empty( $job['limited'] ) || ! empty( $result['limited'] );
-				$job['errors']       = array_merge( $job['errors'], isset( $result['errors'] ) ? $result['errors'] : array() );
-				$job['offset']       = isset( $result['next_offset'] ) ? absint( $result['next_offset'] ) : absint( $job['offset'] ) + 1;
-				$job['updated']      = time();
+				$result            = WP_Store_Updater::refresh_all( true, 0.0, absint( $job['offset'] ), 1 );
+				$job['checked']   += absint( $result['checked'] );
+				$job['available'] += absint( $result['available'] );
+				$job['total']      = absint( $result['total'] );
+				$job['limited']    = ! empty( $job['limited'] ) || ! empty( $result['limited'] );
+				$job['errors']     = array_merge( $job['errors'], isset( $result['errors'] ) ? $result['errors'] : array() );
+				$job['offset']     = isset( $result['next_offset'] ) ? absint( $result['next_offset'] ) : absint( $job['offset'] ) + 1;
+				$job['updated']    = time();
 				if ( ! empty( $result['complete'] ) ) {
 					$job['stage'] = 'plugins';
 				}
@@ -840,7 +883,13 @@ final class WP_Store_Admin {
 
 			$held_step_lock = get_option( $step_lock_key, array() );
 			if ( ! is_array( $held_step_lock ) || ! isset( $held_step_lock['token'] ) || ! hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
-				wp_send_json_error( array( 'code' => 'wp_store_check_step_lock_lost', 'message' => __( 'Etap kontroli wygasł. Bezpiecznie ponawiam sprawdzanie.', 'wp-store' ) ), 409 );
+				wp_send_json_error(
+					array(
+						'code'    => 'wp_store_check_step_lock_lost',
+						'message' => __( 'Etap kontroli wygasł. Bezpiecznie ponawiam sprawdzanie.', 'wp-store' ),
+					),
+					409
+				);
 			}
 
 			if ( 'finalize' !== $job['stage'] ) {
@@ -891,8 +940,8 @@ final class WP_Store_Admin {
 			if ( ! empty( $errors ) ) {
 				$failed_sources = array();
 				foreach ( $errors as $source_error ) {
-					$repository = isset( $source_error['repository'] ) ? sanitize_text_field( $source_error['repository'] ) : '';
-					$code       = isset( $source_error['code'] ) ? sanitize_key( $source_error['code'] ) : 'unknown_error';
+					$repository       = isset( $source_error['repository'] ) ? sanitize_text_field( $source_error['repository'] ) : '';
+					$code             = isset( $source_error['code'] ) ? sanitize_key( $source_error['code'] ) : 'unknown_error';
 					$failed_sources[] = '' !== $repository ? $repository . ' (' . $code . ')' : $code;
 				}
 				$response['message'] = sprintf(

@@ -577,49 +577,65 @@
 				return; }
 			busy( check, true );
 			var startCheck = function (attempt) {
-				post( 'wp_store_check_updates', {} ).then( function (started) {
-					if ( ! started.success || ! started.data || ! started.data.job_id) {
-						if (started.transport && attempt < 3) {
-							window.setTimeout( function () { startCheck( attempt + 1 ); }, 1000 * ( attempt + 1 ) );
-							return;
-						}
-						busy( check, false );
-						toast( message( started ), true );
-						return;
-					}
-					var jobId = started.data.job_id;
-					var retries = 0;
-					var advance = function () {
-						post( 'wp_store_check_updates_step', { job_id: jobId } ).then( function (res) {
-							if (res.success && res.data && res.data.done) {
-								busy( check, false );
-								toast( t.checked );
-								window.setTimeout( function () { window.location.reload(); }, 600 );
-								return;
-							}
-							if (res.success && res.data && res.data.job_id === jobId) {
-								retries = 0;
-								check.setAttribute( 'aria-label', fmt( t.checkProgress || t.checking, [res.data.checked || 0, res.data.total || 0] ) );
-								window.setTimeout( advance, 120 );
-								return;
-							}
-							if (res.data && res.data.done) {
-								busy( check, false );
-								toast( message( res ), true );
-								window.setTimeout( function () { window.location.reload(); }, 900 );
-								return;
-							}
-							if ( ( res.transport || ( res.data && ( 'wp_store_check_step_in_progress' === res.data.code || 'wp_store_check_step_lock_lost' === res.data.code ) ) ) && retries < 3) {
-								retries += 1;
-								window.setTimeout( advance, 1000 * retries );
+				post( 'wp_store_check_updates', {} ).then(
+					function (started) {
+						if ( ! started.success || ! started.data || ! started.data.job_id) {
+							if (started.transport && attempt < 3) {
+								window.setTimeout(
+									function () {
+										startCheck( attempt + 1 ); },
+									1000 * ( attempt + 1 )
+								);
 								return;
 							}
 							busy( check, false );
-							toast( message( res ), true );
-						} );
-					};
-					advance();
-				} );
+							toast( message( started ), true );
+							return;
+						}
+						var jobId   = started.data.job_id;
+						var retries = 0;
+						var advance = function () {
+							post( 'wp_store_check_updates_step', { job_id: jobId } ).then(
+								function (res) {
+									if (res.success && res.data && res.data.done) {
+											busy( check, false );
+											toast( t.checked );
+											window.setTimeout(
+												function () {
+													window.location.reload(); },
+												600
+											);
+											return;
+									}
+									if (res.success && res.data && res.data.job_id === jobId) {
+										retries = 0;
+										check.setAttribute( 'aria-label', fmt( t.checkProgress || t.checking, [res.data.checked || 0, res.data.total || 0] ) );
+										window.setTimeout( advance, 120 );
+										return;
+									}
+									if (res.data && res.data.done) {
+										busy( check, false );
+										toast( message( res ), true );
+										window.setTimeout(
+											function () {
+												window.location.reload(); },
+											900
+										);
+										return;
+									}
+									if ( ( res.transport || ( res.data && ( 'wp_store_check_step_in_progress' === res.data.code || 'wp_store_check_step_lock_lost' === res.data.code ) ) ) && retries < 3) {
+										retries += 1;
+										window.setTimeout( advance, 1000 * retries );
+										return;
+									}
+									busy( check, false );
+									toast( message( res ), true );
+								}
+							);
+						};
+						advance();
+					}
+				);
 			};
 			startCheck( 0 );
 		}
