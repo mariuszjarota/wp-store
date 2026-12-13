@@ -117,8 +117,10 @@
 		box.appendChild( el );
 
 		// Avoid covering the interface with a backlog of stale notifications.
-		while (box.children.length > 4) {
+		var toastCount = box.children.length;
+		while (toastCount > 4) {
 			box.removeChild( box.firstElementChild );
+			toastCount -= 1;
 		}
 
 		var remove = function () {
