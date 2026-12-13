@@ -43,6 +43,8 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 */
 	protected function tearDown(): void {
 		$GLOBALS['wp_store_test_limited_sources'] = array();
+		$GLOBALS['wp_store_test_no_release_until'] = 0;
+		$GLOBALS['wp_store_test_release_token'] = '';
 	}
 
 	private function install_mapping() {
