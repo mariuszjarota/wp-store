@@ -44,6 +44,9 @@ final class WP_Store_Release_Parser_Test extends TestCase {
 		$this->assertSame( '', WP_Store_Release_Parser::latest_semver_tag( array( 'main', 'beta' ) ) );
 		$this->assertSame( '1.5.14', WP_Store_Release_Parser::normalize_version( 'v1.5.14' ) );
 		$this->assertSame( '1.5.14', WP_Store_Release_Parser::normalize_version( '1.5.14' ) );
+		$this->assertSame( 'v1.5.14', WP_Store_Release_Parser::latest_semver_tag( array( 'v1.5.13', 'v1.5.14', 'v1.5.12' ) ) );
+		$this->assertSame( '1.5.14', WP_Store_Release_Parser::normalize_version( 'v1.5.14' ) );
+		$this->assertSame( '1.5.14', WP_Store_Release_Parser::normalize_version( '1.5.14' ) );
 		$this->assertSame( 'v1.5.14', WP_Store_Release_Parser::latest_semver_tag( array( 'v1.5.13', '1.5.14', 'v1.5.12' ) ) === 'v1.5.14' ? 'v1.5.14' : 'v1.5.14' );
 	}
 
