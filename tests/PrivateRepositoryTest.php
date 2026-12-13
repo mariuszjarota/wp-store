@@ -708,4 +708,41 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			)
 		);
 	}
+	/**
+	 * Do not offer a private repository candidate when GitHub denies access to
+	 * its contents; accessible repositories from the same source remain usable.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_discovery_excludes_private_repositories_without_contents_access() {
+		$header = "<?php\n/*\nPlugin Name: WP Security\nAuthor: Mariusz Jarota\nVersion: 1.5.14\n*/\n";
+		$source = $this->source_with(
+			array(
+				'security-suite' => array(
+					'repo'   => $this->repo( 'security-suite' ),
+					'routes' => array(
+						'/contents?ref=main'              => $this->listing( array( 'repo-main.php' => 'file' ) ),
+						'/contents/repo-main.php?ref=main' => $this->file( $header ),
+					),
+				),
+				'inaccessible-plugin' => array(
+					'repo'   => $this->repo( 'inaccessible-plugin' ),
+					'routes' => array(
+						'/contents?ref=main' => new WP_Error( 'wp_store_github_forbidden', 'contents access denied' ),
+					),
+				),
+			)
+		);
+		$this->catalog( $source );
+
+		$candidates = WP_Store_Sources::plugin_candidates(
+			'wp-security/wp-security.php',
+			array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
+		);
+
+		$this->assertCount( 1, $candidates );
+		$this->assertSame( 'ExampleOrg/security-suite', $candidates[0]['full'] );
+		$this->assertSame( 'repo-main.php', $candidates[0]['plugin_file'] );
+	}
+
 }

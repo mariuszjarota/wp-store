@@ -116,7 +116,8 @@ final class WP_Store_Installer {
 		if ( ! $source ) {
 			return new WP_Error( 'wp_store_update_source', __( 'The GitHub update source is no longer configured.', 'wp-store' ) );
 		}
-		$file = WP_Store_GitHub::download( $package, $source, $type, $mapping['slug'], 'plugin' === $type ? basename( $hook_extra['plugin'] ) : '' );
+		$repository_plugin_file = 'plugin' === $type && ! empty( $mapping['repository_plugin_file'] ) ? $mapping['repository_plugin_file'] : ( 'plugin' === $type ? basename( $hook_extra['plugin'] ) : '' );
+		$file                   = WP_Store_GitHub::download( $package, $source, $type, $mapping['slug'], $repository_plugin_file );
 		if ( is_wp_error( $file ) ) {
 			$error_code  = $file->get_error_code();
 			$error_data  = $file->get_error_data();

@@ -48,6 +48,7 @@ final class WP_Store_Admin {
 			'settings',
 			'priorities',
 			'pin_source',
+			'discover_plugin',
 			'block_wporg',
 			'activate',
 			'activate_theme',
@@ -910,30 +911,30 @@ final class WP_Store_Admin {
 		self::guard();
 		check_admin_referer( 'wp_store_pin_source' );
 		$type           = sanitize_key( self::post( 'type' ) );
-		$source_id      = sanitize_key( self::post( 'target' ) );
-		$repo           = self::post( 'repo' );
+		$target         = self::post( 'target' );
+		$target_parts   = explode( '|', $target, 2 );
+		$source_id      = sanitize_key( $target_parts[0] );
+		$repo           = isset( $target_parts[1] ) ? sanitize_text_field( $target_parts[1] ) : self::post( 'repo' );
 		$installed_file = '' !== self::post( 'plugin_file' ) ? self::post( 'plugin_file' ) : self::post( 'stylesheet' );
 		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || '' === $installed_file ) {
 			self::go( 'installed', '', __( 'Nieprawidłowy zasób.', 'wp-store' ) );
 		}
 
-		$selected_repository = null;
-		foreach ( WP_Store_Sources::all_repos( $type ) as $candidate ) {
-			if ( $candidate['source_id'] === $source_id && $candidate['full'] === $repo ) {
-				$selected_repository = $candidate;
-				break;
+		if ( 'plugin' === $type ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			if ( 0 !== validate_file( $installed_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $installed_file ) ) {
+				self::go( 'installed', '', __( 'Zainstalowany plik wtyczki nie istnieje.', 'wp-store' ) );
 			}
-		}
-		// The select posts the source id only; resolve the repository of that source by slug.
-		if ( ! $selected_repository ) {
-			$wanted = 'plugin' === $type ? sanitize_title( dirname( $installed_file ) ) : sanitize_title( $installed_file );
-			if ( 'plugin' === $type && '.' === dirname( $installed_file ) ) {
-				$wanted = sanitize_title( basename( $installed_file, '.php' ) );
+			$plugin_data        = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
+			$selected_repository = WP_Store_Sources::find_plugin_candidate( $source_id, $repo, $installed_file, $plugin_data );
+			if ( is_wp_error( $selected_repository ) ) {
+				self::go( 'installed', '', $selected_repository->get_error_message() );
 			}
+		} else {
+			$selected_repository = null;
 			foreach ( WP_Store_Sources::all_repos( $type ) as $candidate ) {
-				if ( $candidate['source_id'] === $source_id && sanitize_title( $candidate['repo'] ) === $wanted ) {
+				if ( $candidate['source_id'] === $source_id && 0 === strcasecmp( $candidate['full'], $repo ) ) {
 					$selected_repository = $candidate;
-					$repo                = $candidate['full'];
 					break;
 				}
 			}
@@ -951,8 +952,8 @@ final class WP_Store_Admin {
 				}
 			}
 		}
-		if ( is_array( $mapping ) && sanitize_title( $selected_repository['repo'] ) !== $mapping['slug'] ) {
-			self::go( 'installed', '', __( 'Wybrane repozytorium ma inny slug niż zainstalowany zasób.', 'wp-store' ) );
+		if ( is_array( $mapping ) && 'wordpress.org' !== $mapping['source_id'] && sanitize_title( $selected_repository['repo'] ) !== $mapping['slug'] ) {
+			self::go( 'installed', '', __( 'Wybrane repozytorium ma inny slug niż przypisany zasób.', 'wp-store' ) );
 		}
 		if ( ! is_array( $mapping ) ) {
 			$mapping = array(
@@ -963,11 +964,6 @@ final class WP_Store_Admin {
 				'version'     => '',
 			);
 			if ( 'plugin' === $type ) {
-				require_once ABSPATH . 'wp-admin/includes/plugin.php';
-				if ( 0 !== validate_file( $installed_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $installed_file ) ) {
-					self::go( 'installed', '', __( 'Zainstalowany plik wtyczki nie istnieje.', 'wp-store' ) );
-				}
-				$plugin_data            = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
 				$mapping['plugin_file'] = $installed_file;
 				$mapping['version']     = isset( $plugin_data['Version'] ) ? $plugin_data['Version'] : '';
 			} else {
@@ -979,14 +975,38 @@ final class WP_Store_Admin {
 				$mapping['version']    = $theme->get( 'Version' );
 			}
 		}
-		$mapping['source_id']      = $source_id;
-		$mapping['repo_full_name'] = $repo;
+		$mapping['slug']                   = sanitize_title( $selected_repository['repo'] );
+		$mapping['repository_plugin_file'] = isset( $selected_repository['plugin_file'] ) ? sanitize_text_field( $selected_repository['plugin_file'] ) : '';
+		$mapping['source_id']              = $selected_repository['source_id'];
+		$mapping['repo_full_name']         = $selected_repository['full'];
 		$mapping['source_pinned']  = true;
 		$result                    = WP_Store_Manifest::put( $mapping );
 		if ( is_wp_error( $result ) ) {
 			self::go( 'installed', '', $result->get_error_message() );
 		}
+		WP_Store_Updater::invalidate_offer( $mapping );
 		self::go( 'installed', __( 'Źródło aktualizacji zostało przypięte.', 'wp-store' ) );
+	}
+
+	/**
+	 * Refresh configured GitHub catalogs so an administrator can retry plugin discovery.
+	 *
+	 * @return void
+	 */
+	public static function discover_plugin() {
+		self::guard();
+		check_admin_referer( 'wp_store_discover_plugin' );
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		$plugin_file = self::post( 'plugin_file' );
+		if ( '' === $plugin_file || 0 !== validate_file( $plugin_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $plugin_file ) ) {
+			self::go( 'installed', '', __( 'Nieprawidłowy plik zainstalowanej wtyczki.', 'wp-store' ) );
+		}
+		$result = WP_Store_Sources::refresh_catalogs( 15, true );
+		if ( ! $result['done'] ) {
+			$error = '' !== $result['error'] ? $result['error'] : __( 'Nie udało się odświeżyć wszystkich źródeł. Spróbuj ponownie.', 'wp-store' );
+			self::go( 'installed', '', $error );
+		}
+		self::go( 'installed', __( 'Katalogi GitHub zostały odświeżone. Ponownie otwórz menu wtyczki, aby sprawdzić kandydatów.', 'wp-store' ) );
 	}
 
 	/**

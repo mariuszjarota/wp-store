@@ -109,4 +109,26 @@ final class WP_Store_Zip_Test extends TestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
 		unlink( $file );
 	}
+	/**
+	 * Validate a repository entry file whose filename differs from the installed plugin.
+	 *
+	 * The extraction normalizer restores the installed filename after this validation.
+	 *
+	 * @return void
+	 */
+	public function test_accepts_repository_entry_filename_different_from_installed_plugin_file() {
+		$file = tempnam( sys_get_temp_dir(), 'wpstore' );
+		$zip  = new ZipArchive();
+		$zip->open( $file, ZipArchive::OVERWRITE );
+		$zip->addFromString( 'security-suite/repo-main.php', "<?php\n/*\nPlugin Name: WP Security\nVersion: 1.5.14\n*/\n" );
+		$zip->close();
+
+		$this->assertSame(
+			'security-suite',
+			WP_Store_Zip::validate( $file, 'plugin', 'security-suite', 'repo-main.php' )
+		);
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
+		unlink( $file );
+	}
+
 }

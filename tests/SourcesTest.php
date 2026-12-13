@@ -501,4 +501,237 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertArrayNotHasKey( 'owner', $repos[0] );
 		$this->assertSame( array( 'wordpress-plugin' ), $repos[0]['topics'] );
 	}
+	/**
+	 * Discover repositories by exact main-file identity, including repositories
+	 * whose repository slug differs from the installed plugin slug.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_candidates_match_exact_discovered_main_file() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'   => $source['id'],
+				'owner'       => 'ExampleOrg',
+				'repo'        => 'security-suite',
+				'full'        => 'ExampleOrg/security-suite',
+				'type'        => 'plugin',
+				'label'       => 'WP Security',
+				'author'      => 'Mariusz Jarota',
+				'plugin_file' => 'wp-security.php',
+			),
+		);
+		$candidates = WP_Store_Sources::plugin_candidates(
+			'wp-security.php',
+			array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
+		);
+		$this->assertCount( 1, $candidates );
+		$this->assertSame( 'ExampleOrg/security-suite', $candidates[0]['full'] );
+	}
+
+	/**
+	 * Return every valid candidate and do not infer ownership from a slug alone.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_candidates_keep_ambiguous_matches_and_reject_slug_only() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'wp-security',
+				'full'      => 'ExampleOrg/wp-security',
+				'type'      => 'plugin',
+				'label'       => 'WP Security',
+				'author'      => 'Mariusz Jarota',
+				'plugin_file' => 'wp-security.php',
+			),
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'security-backup',
+				'full'      => 'ExampleOrg/security-backup',
+				'type'      => 'plugin',
+				'label'       => 'WP Security',
+				'author'      => 'Mariusz Jarota',
+				'plugin_file' => 'repo-main.php',
+			),
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'wp-security',
+				'full'      => 'ExampleOrg/wp-security',
+				'type'      => 'plugin',
+				'label'     => 'Completely Different Plugin',
+				'author'    => 'Someone Else',
+			),
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'wp-security',
+				'full'      => 'ExampleOrg/wp-security-old-cache',
+				'type'      => 'plugin',
+				'label'     => 'WP Security',
+				'author'    => 'Mariusz Jarota',
+			),
+		);
+		$candidates = WP_Store_Sources::plugin_candidates(
+			'wp-security/wp-security.php',
+			array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
+		);
+		$this->assertCount( 2, $candidates );
+		$this->assertSame(
+			array( 'ExampleOrg/wp-security', 'ExampleOrg/security-backup' ),
+			array_column( $candidates, 'full' )
+		);
+	}
+
+	/**
+	 * A repository with no exact file/header identity is not suggested.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_candidates_return_empty_when_no_reliable_identity_matches() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'   => $source['id'],
+				'repo'        => 'wp-security',
+				'full'        => 'ExampleOrg/wp-security',
+				'type'        => 'plugin',
+				'label'       => 'Security Toolkit',
+				'author'      => 'Another Author',
+				'plugin_file' => 'different/different.php',
+			),
+		);
+		$this->assertSame(
+			array(),
+			WP_Store_Sources::plugin_candidates(
+				'wp-security/wp-security.php',
+				array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
+			)
+		);
+	}
+
+	/**
+	 * Never overwrite a manifest entry belonging to another installed plugin.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_rejects_repository_slug_collision_between_plugins() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'github-exampleorg',
+					'repo_full_name' => 'ExampleOrg/security',
+					'type'           => 'plugin',
+					'slug'           => 'security',
+					'plugin_file'    => 'security/security.php',
+				)
+			)
+		);
+		$result = WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/security',
+				'type'           => 'plugin',
+				'slug'           => 'security',
+				'plugin_file'    => 'another-security/another-security.php',
+			)
+		);
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'security/security.php', WP_Store_Manifest::all()['plugin:security']['plugin_file'] );
+	}
+
+	/**
+	 * Exact Plugin Name and author metadata can identify a repository when its
+	 * main PHP filename differs from the installed plugin entry filename.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_candidates_match_exact_header_when_entry_filenames_differ() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'   => $source['id'],
+				'repo'        => 'security-suite',
+				'full'        => 'ExampleOrg/security-suite',
+				'type'        => 'plugin',
+				'label'       => 'WP Security',
+				'author'      => 'Mariusz Jarota',
+				'plugin_file' => 'repo-main.php',
+			),
+		);
+		$candidates = WP_Store_Sources::plugin_candidates(
+			'wp-security/wp-security.php',
+			array( 'Name' => 'WP Security', 'Author' => '<a href="https://example.test">Mariusz Jarota</a>' )
+		);
+		$this->assertCount( 1, $candidates );
+		$this->assertSame( 'repo-main.php', $candidates[0]['plugin_file'] );
+	}
+
+	/**
+	 * Explicitly assigning a WordPress.org-installed plugin to GitHub rekeys its
+	 * manifest without leaving a stale provider entry behind.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_rekeys_existing_plugin_mapping_when_slug_changes() {
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'wp-security/wp-security.php',
+			)
+		);
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+				'source_id'              => 'github-exampleorg',
+				'repo_full_name'         => 'ExampleOrg/security-suite',
+				'type'                   => 'plugin',
+				'slug'                   => 'security-suite',
+				'plugin_file'            => 'wp-security/wp-security.php',
+				'repository_plugin_file' => 'repo-main.php',
+			)
+			)
+		);
+		$manifest = WP_Store_Manifest::all();
+		$this->assertArrayNotHasKey( 'plugin:wp-security', $manifest );
+		$this->assertSame( 'github-exampleorg', $manifest['plugin:security-suite']['source_id'] );
+		$this->assertSame( 'repo-main.php', $manifest['plugin:security-suite']['repository_plugin_file'] );
+	}
+
+	/**
+	 * Reject tampered source IDs and repository names at the server-side selection boundary.
+	 *
+	 * @return void
+	 */
+	public function test_find_plugin_candidate_rejects_tampered_source_and_repository() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'   => $source['id'],
+				'repo'        => 'security-suite',
+				'full'        => 'ExampleOrg/security-suite',
+				'type'        => 'plugin',
+				'label'       => 'WP Security',
+				'author'      => 'Mariusz Jarota',
+				'plugin_file' => 'repo-main.php',
+			),
+		);
+		$plugin_data = array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' );
+
+		$this->assertIsArray(
+			WP_Store_Sources::find_plugin_candidate( $source['id'], 'ExampleOrg/security-suite', 'wp-security/wp-security.php', $plugin_data )
+		);
+		$this->assertInstanceOf(
+			WP_Error::class,
+			WP_Store_Sources::find_plugin_candidate( $source['id'], 'ExampleOrg/other-repository', 'wp-security/wp-security.php', $plugin_data )
+		);
+		$this->assertInstanceOf(
+			WP_Error::class,
+			WP_Store_Sources::find_plugin_candidate( 'github-someone-else', 'ExampleOrg/security-suite', 'wp-security/wp-security.php', $plugin_data )
+		);
+	}
+
 }

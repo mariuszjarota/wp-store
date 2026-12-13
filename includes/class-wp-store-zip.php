@@ -285,10 +285,8 @@ final class WP_Store_Zip {
 				if ( ! preg_match( '/^[A-Za-z0-9._-]{1,120}$/', $installed_dir ) ) {
 					return new WP_Error( 'wp_store_extract_slug', __( 'The target slug is invalid.', 'wp-store' ) );
 				}
-				$pending = array(
-					'slug'     => $installed_dir,
-					'verbatim' => true,
-				);
+				$pending['slug']     = $installed_dir;
+				$pending['verbatim'] = true;
 			}
 		}
 		if ( ! is_array( $pending ) || empty( $pending['slug'] ) ) {
@@ -298,6 +296,39 @@ final class WP_Store_Zip {
 		$remote_real = realpath( $remote );
 		if ( ! $source_real || ! $remote_real || 0 !== strpos( wp_normalize_path( $source_real ), trailingslashit( wp_normalize_path( $remote_real ) ) ) ) {
 			return new WP_Error( 'wp_store_extract_path', __( 'The extracted package path is outside the expected temporary directory.', 'wp-store' ) );
+		}
+
+		// A repository may publish the same plugin under a different PHP entry filename.
+		// Validate the repository's discovered entry file, then restore the installed
+		// basename before WordPress replaces the existing plugin directory.
+		if ( isset( $pending['type'], $pending['repository_plugin_file'], $pending['plugin_file'] ) && 'plugin' === $pending['type'] && '' !== $pending['repository_plugin_file'] && '' !== $pending['plugin_file'] ) {
+			$repository_entry = trim( (string) $pending['repository_plugin_file'], '/' );
+			if ( 0 !== validate_file( $repository_entry ) ) {
+				return new WP_Error( 'wp_store_extract_plugin_path', __( 'Ścieżka głównego pliku wtyczki w repozytorium jest nieprawidłowa.', 'wp-store' ) );
+			}
+			$repository_path = realpath( trailingslashit( $source_real ) . $repository_entry );
+			$source_prefix   = trailingslashit( wp_normalize_path( $source_real ) );
+			if ( ! $repository_path || 0 !== strpos( wp_normalize_path( $repository_path ), $source_prefix ) || ! is_file( $repository_path ) ) {
+				return new WP_Error( 'wp_store_extract_plugin_file', __( 'W pobranej paczce brakuje wykrytego głównego pliku wtyczki z repozytorium.', 'wp-store' ) );
+			}
+			$installed_name = basename( (string) $pending['plugin_file'] );
+			if ( ! preg_match( '/^[A-Za-z0-9._-]+[.]php$/i', $installed_name ) ) {
+				return new WP_Error( 'wp_store_extract_plugin_name', __( 'Nazwa głównego pliku zainstalowanej wtyczki jest nieprawidłowa.', 'wp-store' ) );
+			}
+			$installed_path = trailingslashit( $source_real ) . $installed_name;
+			if ( wp_normalize_path( $repository_path ) !== wp_normalize_path( $installed_path ) ) {
+				if ( file_exists( $installed_path ) ) {
+					return new WP_Error( 'wp_store_extract_plugin_collision', __( 'Pobrana paczka zawiera już plik o nazwie głównego pliku zainstalowanej wtyczki.', 'wp-store' ) );
+				}
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+				if ( ! WP_Filesystem() ) {
+					return new WP_Error( 'wp_store_extract_filesystem', __( 'Nie udało się uruchomić systemu plików WordPressa.', 'wp-store' ) );
+				}
+				global $wp_filesystem;
+				if ( ! $wp_filesystem || ! $wp_filesystem->move( $repository_path, $installed_path, false ) ) {
+					return new WP_Error( 'wp_store_extract_plugin_rename', __( 'Nie udało się przywrócić nazwy głównego pliku zainstalowanej wtyczki.', 'wp-store' ) );
+				}
+			}
 		}
 		$slug   = ! empty( $pending['verbatim'] ) ? (string) $pending['slug'] : sanitize_title( $pending['slug'] );
 		$target = trailingslashit( dirname( $source_real ) ) . $slug;

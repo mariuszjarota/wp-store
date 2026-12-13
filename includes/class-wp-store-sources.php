@@ -23,7 +23,7 @@ final class WP_Store_Sources {
 	 *
 	 * @var int
 	 */
-	const META_SCHEMA = 3;
+	const META_SCHEMA = 4;
 
 	/**
 	 * Register default source and background catalog refresh.
@@ -1395,6 +1395,7 @@ final class WP_Store_Sources {
 				'image_revision' => isset( $metadata['image_revision'] ) ? $metadata['image_revision'] : '',
 				'label'          => isset( $metadata['name'] ) ? $metadata['name'] : '',
 				'author'         => isset( $metadata['author'] ) ? $metadata['author'] : '',
+				'plugin_file'    => isset( $metadata['plugin_file'] ) ? $metadata['plugin_file'] : '',
 				'requires'       => isset( $metadata['requires'] ) ? $metadata['requires'] : '',
 				'tags'           => $metadata['tags'],
 				'updated_at'     => $repository['pushed_at'],
@@ -1653,5 +1654,65 @@ final class WP_Store_Sources {
 			}
 		}
 		return $output;
+	}
+
+	/**
+	 * Find configured repositories that identify an installed plugin reliably.
+	 *
+	 * A repository's discovered main-file path is the strongest identifier. When
+	 * paths differ, an exact Plugin Name match must be corroborated by the author
+	 * or by the installed/repository slug. Display-name similarity is never used.
+	 *
+	 * @param string $plugin_file Installed plugin basename.
+	 * @param array  $plugin_data Installed plugin header data.
+	 * @return array Matching normalized repository rows.
+	 */
+	public static function plugin_candidates( $plugin_file, $plugin_data ) {
+		$plugin_file       = ltrim( (string) $plugin_file, '/' );
+		$installed_name   = isset( $plugin_data['Name'] ) ? trim( sanitize_text_field( (string) $plugin_data['Name'] ) ) : '';
+		$installed_author = isset( $plugin_data['Author'] ) ? trim( wp_strip_all_tags( (string) $plugin_data['Author'] ) ) : '';
+		$installed_slug   = '.' === dirname( $plugin_file )
+			? sanitize_title( basename( $plugin_file, '.php' ) )
+			: sanitize_title( dirname( $plugin_file ) );
+		$candidates       = array();
+
+		foreach ( self::all_repos( 'plugin' ) as $repository ) {
+			$repository_file   = isset( $repository['plugin_file'] ) ? ltrim( (string) $repository['plugin_file'], '/' ) : '';
+			if ( '' === $repository_file || 0 !== validate_file( $repository_file ) ) {
+				continue;
+			}
+			$file_match = 0 === strcasecmp( $repository_file, $plugin_file );
+			$repository_name   = isset( $repository['label'] ) ? trim( sanitize_text_field( (string) $repository['label'] ) ) : '';
+			$name_match        = '' !== $installed_name && '' !== $repository_name && 0 === strcasecmp( $repository_name, $installed_name );
+			$repository_author = isset( $repository['author'] ) ? trim( wp_strip_all_tags( (string) $repository['author'] ) ) : '';
+			$author_match      = '' !== $installed_author && '' !== $repository_author && 0 === strcasecmp( $repository_author, $installed_author );
+			$slug_match        = isset( $repository['repo'] ) && sanitize_title( $repository['repo'] ) === $installed_slug;
+
+			if ( ! $file_match && ! ( $name_match && ( $author_match || $slug_match ) ) ) {
+				continue;
+			}
+			$candidates[] = $repository;
+		}
+		return $candidates;
+	}
+
+	/**
+	 * Resolve an administrator's selected repository against current plugin identity.
+	 *
+	 * @param string $source_id Source key submitted by the form.
+	 * @param string $repo_full_name Exact owner/repository submitted by the form.
+	 * @param string $plugin_file Installed plugin basename.
+	 * @param array  $plugin_data Installed plugin header data.
+	 * @return array|WP_Error
+	 */
+	public static function find_plugin_candidate( $source_id, $repo_full_name, $plugin_file, $plugin_data ) {
+		$source_id      = sanitize_key( $source_id );
+		$repo_full_name = trim( sanitize_text_field( $repo_full_name ) );
+		foreach ( self::plugin_candidates( $plugin_file, $plugin_data ) as $candidate ) {
+			if ( $candidate['source_id'] === $source_id && 0 === strcasecmp( $candidate['full'], $repo_full_name ) ) {
+				return $candidate;
+			}
+		}
+		return new WP_Error( 'wp_store_plugin_candidate_invalid', __( 'Wybrane repozytorium nie jest już prawidłowym kandydatem dla tej wtyczki.', 'wp-store' ) );
 	}
 }
