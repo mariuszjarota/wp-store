@@ -19,7 +19,6 @@ final class WP_Store_Sources_Test extends TestCase {
 	protected function setUp(): void {
 		$GLOBALS['wp_store_test_options']         = array();
 		$GLOBALS['wp_store_test_transients']      = array();
-		$GLOBALS['wp_store_test_single_events']  = array();
 		$GLOBALS['wp_store_test_github_response'] = null;
 	}
 	/**
@@ -69,71 +68,51 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( array(), WP_Store_Sources::all_repos( 'theme' ) );
 	}
 
-	/**
-	 * Queue a background refresh when a cached catalog has no successful refresh marker.
+ 	/**
+	 * Cached catalogs without a successful refresh marker must be synchronized.
 	 *
 	 * @return void
 	 */
-	public function test_cached_catalog_without_refresh_marker_queues_background_refresh() {
+	public function test_catalog_without_refresh_marker_needs_sync() {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key ] = array(
-			array(
-				'source_id' => $source['id'],
-				'repo'      => 'sample-plugin',
-				'type'      => 'plugin',
-			),
+			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
 		);
 
-		WP_Store_Sources::all_repos( 'plugin' );
-
-		$this->assertCount( 1, $GLOBALS['wp_store_test_single_events'] );
-		$this->assertSame( 'wp_store_refresh_catalogs', $GLOBALS['wp_store_test_single_events'][0]['hook'] );
-		$this->assertArrayHasKey( 'wps_catalog_refresh_queued_' . md5( $source['id'] ), $GLOBALS['wp_store_test_transients'] );
+		$this->assertTrue( WP_Store_Sources::needs_catalog_sync() );
 	}
 
 	/**
-	 * A catalog refreshed within the twice-daily interval must not queue another event.
+	 * Catalogs refreshed within twelve hours do not need another synchronization.
 	 *
 	 * @return void
 	 */
-	public function test_recently_refreshed_catalog_does_not_queue_background_refresh() {
+	public function test_recent_catalog_does_not_need_sync() {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key ] = array(
-			array(
-				'source_id' => $source['id'],
-				'repo'      => 'sample-plugin',
-				'type'      => 'plugin',
-			),
+			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time();
 
-		WP_Store_Sources::all_repos( 'plugin' );
-
-		$this->assertSame( array(), $GLOBALS['wp_store_test_single_events'] );
+		$this->assertFalse( WP_Store_Sources::needs_catalog_sync() );
 	}
 
 	/**
-	 * A catalog older than twelve hours must queue a refresh even while its data is cached.
+	 * Catalogs older than twelve hours need synchronization even when their cache exists.
 	 *
 	 * @return void
 	 */
-	public function test_expired_catalog_refresh_marker_queues_background_refresh() {
+	public function test_expired_catalog_needs_sync() {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key ] = array(
-			array(
-				'source_id' => $source['id'],
-				'repo'      => 'sample-plugin',
-				'type'      => 'plugin',
-			),
+			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time() - 12 * HOUR_IN_SECONDS - 1;
 
-		WP_Store_Sources::all_repos( 'plugin' );
-
-		$this->assertCount( 1, $GLOBALS['wp_store_test_single_events'] );
+		$this->assertTrue( WP_Store_Sources::needs_catalog_sync() );
 	}
 
 	/**
