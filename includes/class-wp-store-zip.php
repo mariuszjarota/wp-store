@@ -42,8 +42,15 @@ final class WP_Store_Zip {
 	 * @return string|WP_Error Root directory name or error.
 	 */
 	public static function validate( $file, $type = 'plugin', $expected_slug = '', $expected_plugin_file = '' ) {
-		if ( ! class_exists( 'ZipArchive' ) || ! is_file( $file ) || ! is_readable( $file ) || filesize( $file ) > self::MAX_ARCHIVE_SIZE ) {
+		if ( ! class_exists( 'ZipArchive' ) || ! is_file( $file ) || ! is_readable( $file ) ) {
 			return new WP_Error( 'wp_store_zip_unavailable', __( 'A readable ZIP archive and ZipArchive are required.', 'wp-store' ) );
+		}
+		$archive_size = filesize( $file );
+		if ( false === $archive_size ) {
+			return new WP_Error( 'wp_store_zip_unavailable', __( 'The downloaded ZIP archive could not be read.', 'wp-store' ) );
+		}
+		if ( $archive_size > self::MAX_ARCHIVE_SIZE ) {
+			return new WP_Error( 'wp_store_zip_size', __( 'The compressed ZIP archive exceeds 100 MB.', 'wp-store' ) );
 		}
 		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
 			return new WP_Error( 'wp_store_zip_type', __( 'Unsupported package type.', 'wp-store' ) );
