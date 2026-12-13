@@ -44,7 +44,17 @@
 		return fetch( cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body } )
 			.then(
 				function (r) {
-					return r.json().catch(
+					return r.json().then(
+						function (payload) {
+							if ( r.status >= 500 ) {
+								payload = payload && 'object' === typeof payload ? payload : {};
+								payload.transport = true;
+								payload.data = payload.data || {};
+								payload.data.message = payload.data.message || t.failed + ' (HTTP ' + r.status + ')';
+							}
+							return payload;
+						}
+					).catch(
 						function () {
 							// Not JSON: a PHP fatal, a proxy timeout or a login redirect. Say which.
 							return { success: false, transport: true, data: { message: t.failed + ' (HTTP ' + r.status + ')' } }; }
@@ -576,68 +586,85 @@
 			if ( ! check) {
 				return; }
 			busy( check, true );
-			var startCheck = function (attempt) {
-				post( 'wp_store_check_updates', {} ).then(
-					function (started) {
-						if ( ! started.success || ! started.data || ! started.data.job_id) {
-							if (started.transport && attempt < 3) {
-								window.setTimeout(
-									function () {
-										startCheck( attempt + 1 ); },
-									1000 * ( attempt + 1 )
-								);
-								return;
-							}
-							busy( check, false );
-							toast( message( started ), true );
+
+			var startAttempts = 0;
+			var recoveries = 0;
+
+			var finishCheck = function (res) {
+				busy( check, false );
+				var data = res && res.data ? res.data : {};
+				if ( data.status === 'partial' || ( data.done && data.errors && data.errors.length ) ) {
+					toast( message( res ), true );
+				} else if ( res && res.success ) {
+					toast( t.checked );
+				} else {
+					toast( message( res ), true );
+				}
+				window.setTimeout( function () { window.location.reload(); }, data.status === 'partial' ? 1000 : 600 );
+			};
+
+			var runSteps = function (jobId) {
+				var retries       = 0;
+				var retryDeadline = Date.now() + 180000;
+				var advance = function () {
+					post( 'wp_store_check_updates_step', { job_id: jobId } ).then( function (res) {
+						var data = res && res.data ? res.data : {};
+						if ( data.done ) {
+							finishCheck( res );
 							return;
 						}
-						var jobId   = started.data.job_id;
-						var retries = 0;
-						var advance = function () {
-							post( 'wp_store_check_updates_step', { job_id: jobId } ).then(
-								function (res) {
-									if (res.success && res.data && res.data.done) {
-											busy( check, false );
-											toast( t.checked );
-											window.setTimeout(
-												function () {
-													window.location.reload(); },
-												600
-											);
-											return;
-									}
-									if (res.success && res.data && res.data.job_id === jobId) {
-										retries = 0;
-										check.setAttribute( 'aria-label', fmt( t.checkProgress || t.checking, [res.data.checked || 0, res.data.total || 0] ) );
-										window.setTimeout( advance, 120 );
-										return;
-									}
-									if (res.data && res.data.done) {
-										busy( check, false );
-										toast( message( res ), true );
-										window.setTimeout(
-											function () {
-												window.location.reload(); },
-											900
-										);
-										return;
-									}
-									if ( ( res.transport || ( res.data && ( 'wp_store_check_step_in_progress' === res.data.code || 'wp_store_check_step_lock_lost' === res.data.code ) ) ) && retries < 3) {
-										retries += 1;
-										window.setTimeout( advance, 1000 * retries );
-										return;
-									}
-									busy( check, false );
-									toast( message( res ), true );
-								}
-							);
-						};
-						advance();
-					}
-				);
+						if ( res.success && data.job_id === jobId ) {
+							retries = 0;
+							check.setAttribute( 'aria-label', fmt( t.checkProgress || t.checking, [data.checked || 0, data.total || 0] ) );
+							window.setTimeout( advance, 250 );
+							return;
+						}
+
+						var code = data.code || '';
+						var retryable = res.transport || code === 'wp_store_check_step_in_progress' || code === 'wp_store_check_step_lock_lost';
+						if ( retryable && Date.now() < retryDeadline ) {
+							retries += 1;
+							var wait      = Math.max( 1, parseInt( data.retry_after, 10 ) || Math.min( 15, Math.pow( 2, Math.min( 4, retries - 1 ) ) ) );
+							var jitter    = Math.floor( Math.random() * 250 );
+							var remaining = Math.max( 250, retryDeadline - Date.now() );
+							window.setTimeout( advance, Math.min( 15000, wait * 1000 + jitter, remaining ) );
+							return;
+						}
+						if ( retryable || code === 'wp_store_check_job_invalid' || code === 'wp_store_check_job_expired' || code === 'wp_store_check_lock_lost' ) {
+							if ( recoveries < 2 ) {
+								recoveries += 1;
+								startAttempts = 0;
+								startCheck();
+								return;
+							}
+						}
+						busy( check, false );
+						toast( message( res ), true );
+					} );
+				};
+				advance();
 			};
-			startCheck( 0 );
+
+			var startCheck = function () {
+				post( 'wp_store_check_updates', {} ).then( function (started) {
+					if ( started.success && started.data && started.data.job_id ) {
+						runSteps( started.data.job_id );
+						return;
+					}
+					var code = started.data && started.data.code;
+					var retryAfter = Math.max( 1, parseInt( started.data && started.data.retry_after, 10 ) || 0 );
+					var retryable = started.transport || code === 'wp_store_check_throttled' || code === 'wp_store_check_in_progress';
+					if ( retryable && startAttempts < 8 ) {
+						startAttempts += 1;
+						window.setTimeout( startCheck, Math.min( 15000, retryAfter * 1000, 1000 * Math.pow( 2, startAttempts - 1 ) ) );
+						return;
+					}
+					busy( check, false );
+					toast( message( started ), true );
+				} );
+			};
+
+			startCheck();
 		}
 	);
 

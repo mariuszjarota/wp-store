@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.11.3
+Stable tag: 1.11.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,11 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.11.4 =
+* Recover and reattach to active manual update checks before applying the new-check cooldown.
+* Use a longer owner-checked step lease and bounded exponential retry/recovery in the admin UI.
+* Return partial source failures as a terminal JSON result rather than HTTP 502, preserving successful source updates. Save an explicit partial outcome without advancing the last-successful-check timestamp.
 
 = 1.11.3 =
 * Make manual update checks resumable across bounded AJAX requests, with ownership-safe job locks and stale-job recovery.

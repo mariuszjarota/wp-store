@@ -1196,11 +1196,11 @@ final class WP_Store_Views {
 			/* translators: %s: time since the last successful check, e.g. "5 minutes". */
 			? sprintf( __( 'GitHub pomyślnie sprawdzono %s temu.', 'wp-store' ), human_time_diff( $last ) )
 			: __( 'Źródła GitHub są sprawdzane w tle.', 'wp-store' );
-		if ( in_array( $check_result, array( 'failed', 'incomplete' ), true ) && $last_attempt > 0 ) {
+		if ( in_array( $check_result, array( 'failed', 'incomplete', 'partial' ), true ) && $last_attempt > 0 ) {
 			$subtitle .= ' ' . sprintf(
 				/* translators: 1: check result, 2: time since the attempt. */
 				__( 'Ostatnia próba zakończyła się: %1$s (%2$s temu).', 'wp-store' ),
-				'incomplete' === $check_result ? __( 'niekompletna', 'wp-store' ) : __( 'błędem weryfikacji', 'wp-store' ),
+				'partial' === $check_result ? __( 'częściowym wynikiem', 'wp-store' ) : ( 'incomplete' === $check_result ? __( 'niekompletna', 'wp-store' ) : __( 'błędem weryfikacji', 'wp-store' ) ),
 				human_time_diff( $last_attempt )
 			);
 		}
@@ -1208,6 +1208,7 @@ final class WP_Store_Views {
 		$button = '<button type="button" class="wps-btn wps-btn--soft wps-check-updates">' . esc_html__( 'Sprawdź teraz', 'wp-store' ) . '</button>';
 		self::head( __( 'Aktualizacje', 'wp-store' ), $subtitle, $button );
 
+		
 		$rows    = array();
 		$plugins = get_site_transient( 'update_plugins' );
 		if ( is_object( $plugins ) && ! empty( $plugins->response ) ) {
