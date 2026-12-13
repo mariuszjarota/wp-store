@@ -70,7 +70,9 @@ class WP_Store_GitHub {
 	 *
 	 * @param array  $source Source.
 	 * @param string $full_name Repository.
-	 * @param bool   $force Force revalidation.
+	 * @param bool   $force  Force revalidation.
+	 * @param bool   $light  Version-only lookup.
+	 * @param bool   $strict Do not return stale data after a verification error.
 	 * @return array|WP_Error
 	 */
 	public static function release( $source, $full_name, $force = false, $light = false, $strict = false ) {
