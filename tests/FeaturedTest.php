@@ -74,7 +74,16 @@ final class WP_Store_Featured_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_popular_wordpress_org_plugin_is_featured_with_install_count() {
-		$result = WP_Store_Featured::assess( $this->item( array( 'popular' => true, 'active_installs' => 200000 ) ), 'plugin', self::NOW );
+		$result = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'popular'         => true,
+					'active_installs' => 200000,
+				)
+			),
+			'plugin',
+			self::NOW
+		);
 
 		$this->assertSame( 'Popularna wtyczka', $result['label'] );
 		$this->assertSame( '200,000+ aktywnych instalacji', $result['detail'] );
@@ -110,8 +119,26 @@ final class WP_Store_Featured_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_github_project_needs_enough_stars_to_be_popular() {
-		$popular = WP_Store_Featured::assess( $this->item( array( 'source' => 'src_a', 'stars' => 100 ) ), 'plugin', self::NOW );
-		$below   = WP_Store_Featured::assess( $this->item( array( 'source' => 'src_a', 'stars' => 99 ) ), 'plugin', self::NOW );
+		$popular = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'source' => 'src_a',
+					'stars'  => 100,
+				)
+			),
+			'plugin',
+			self::NOW
+		);
+		$below   = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'source' => 'src_a',
+					'stars'  => 99,
+				)
+			),
+			'plugin',
+			self::NOW
+		);
 
 		$this->assertSame( 'Popularny projekt GitHub', $popular['label'] );
 		$this->assertSame( 'gwiazdki na GitHubie: 100', $popular['detail'] );
@@ -133,9 +160,36 @@ final class WP_Store_Featured_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_high_rating_requires_enough_ratings() {
-		$rated   = WP_Store_Featured::assess( $this->item( array( 'rating' => 96, 'num_ratings' => 30 ) ), 'plugin', self::NOW );
-		$few     = WP_Store_Featured::assess( $this->item( array( 'rating' => 100, 'num_ratings' => 24 ) ), 'plugin', self::NOW );
-		$average = WP_Store_Featured::assess( $this->item( array( 'rating' => 89, 'num_ratings' => 500 ) ), 'plugin', self::NOW );
+		$rated   = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'rating'      => 96,
+					'num_ratings' => 30,
+				)
+			),
+			'plugin',
+			self::NOW
+		);
+		$few     = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'rating'      => 100,
+					'num_ratings' => 24,
+				)
+			),
+			'plugin',
+			self::NOW
+		);
+		$average = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'rating'      => 89,
+					'num_ratings' => 500,
+				)
+			),
+			'plugin',
+			self::NOW
+		);
 
 		$this->assertSame( 'Wysoko oceniana wtyczka', $rated['label'] );
 		$this->assertSame( 'ocena 4.8/5, liczba opinii: 30', $rated['detail'] );
@@ -250,8 +304,26 @@ final class WP_Store_Featured_Test extends TestCase {
 	 */
 	public function test_site_need_sharpens_label_and_rank() {
 		$plain    = WP_Store_Featured::assess( $this->item( array( 'popular' => true ) ), 'plugin', self::NOW );
-		$security = WP_Store_Featured::assess( $this->item( array( 'popular' => true, 'tags' => array( 'login', 'security' ) ) ), 'plugin', self::NOW );
-		$backup   = WP_Store_Featured::assess( $this->item( array( 'popular' => true, 'tags' => array( 'backups' ) ) ), 'plugin', self::NOW );
+		$security = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'popular' => true,
+					'tags'    => array( 'login', 'security' ),
+				)
+			),
+			'plugin',
+			self::NOW
+		);
+		$backup   = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'popular' => true,
+					'tags'    => array( 'backups' ),
+				)
+			),
+			'plugin',
+			self::NOW
+		);
 
 		$this->assertSame( 'Polecana do bezpieczeństwa', $security['label'] );
 		$this->assertSame( array( 'need:security', 'popular' ), $security['signals'] );
@@ -265,7 +337,16 @@ final class WP_Store_Featured_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_themes_do_not_get_site_need_labels() {
-		$result = WP_Store_Featured::assess( $this->item( array( 'popular' => true, 'tags' => array( 'security' ) ) ), 'theme', self::NOW );
+		$result = WP_Store_Featured::assess(
+			$this->item(
+				array(
+					'popular' => true,
+					'tags'    => array( 'security' ),
+				)
+			),
+			'theme',
+			self::NOW
+		);
 
 		$this->assertSame( 'Popularny motyw', $result['label'] );
 		$this->assertSame( array( 'popular' ), $result['signals'] );
@@ -289,8 +370,30 @@ final class WP_Store_Featured_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_entries_without_name_or_slug_are_skipped() {
-		$this->assertNull( WP_Store_Featured::assess( $this->item( array( 'popular' => true, 'name' => '  ' ) ), 'plugin', self::NOW ) );
-		$this->assertNull( WP_Store_Featured::assess( $this->item( array( 'popular' => true, 'slug' => '' ) ), 'plugin', self::NOW ) );
+		$this->assertNull(
+			WP_Store_Featured::assess(
+				$this->item(
+					array(
+						'popular' => true,
+						'name'    => '  ',
+					)
+				),
+				'plugin',
+				self::NOW
+			)
+		);
+		$this->assertNull(
+			WP_Store_Featured::assess(
+				$this->item(
+					array(
+						'popular' => true,
+						'slug'    => '',
+					)
+				),
+				'plugin',
+				self::NOW
+			)
+		);
 	}
 
 	/**
@@ -302,12 +405,12 @@ final class WP_Store_Featured_Test extends TestCase {
 		$result = WP_Store_Featured::assess(
 			$this->item(
 				array(
-					'source'          => 'src_a',
-					'stars'           => 500,
-					'rating'          => 98,
-					'num_ratings'     => 40,
-					'updated_at'      => $this->days_ago( 3 ),
-					'version'         => '2.0.0',
+					'source'      => 'src_a',
+					'stars'       => 500,
+					'rating'      => 98,
+					'num_ratings' => 40,
+					'updated_at'  => $this->days_ago( 3 ),
+					'version'     => '2.0.0',
 				)
 			),
 			'plugin',
@@ -326,7 +429,13 @@ final class WP_Store_Featured_Test extends TestCase {
 	public function test_nothing_is_featured_without_a_reason() {
 		$candidates = array(
 			$this->item( array( 'slug' => 'one' ) ),
-			$this->item( array( 'slug' => 'two', 'source' => 'src_a', 'stars' => 3 ) ),
+			$this->item(
+				array(
+					'slug'   => 'two',
+					'source' => 'src_a',
+					'stars'  => 3,
+				)
+			),
 		);
 
 		$this->assertSame( array(), WP_Store_Featured::select( $candidates, 'plugin', 3, self::NOW ) );
@@ -419,9 +528,30 @@ final class WP_Store_Featured_Test extends TestCase {
 	 */
 	public function test_picks_are_spread_across_publishers() {
 		$candidates = array(
-			$this->item( array( 'slug' => 'a-one', 'name' => 'A One', 'source' => 'src_a', 'stars' => 900 ) ),
-			$this->item( array( 'slug' => 'a-two', 'name' => 'A Two', 'source' => 'src_a', 'stars' => 800 ) ),
-			$this->item( array( 'slug' => 'b-one', 'name' => 'B One', 'source' => 'src_b', 'stars' => 200 ) ),
+			$this->item(
+				array(
+					'slug'   => 'a-one',
+					'name'   => 'A One',
+					'source' => 'src_a',
+					'stars'  => 900,
+				)
+			),
+			$this->item(
+				array(
+					'slug'   => 'a-two',
+					'name'   => 'A Two',
+					'source' => 'src_a',
+					'stars'  => 800,
+				)
+			),
+			$this->item(
+				array(
+					'slug'   => 'b-one',
+					'name'   => 'B One',
+					'source' => 'src_b',
+					'stars'  => 200,
+				)
+			),
 		);
 
 		$this->assertSame( array( 'a-one', 'b-one', 'a-two' ), $this->slugs( WP_Store_Featured::select( $candidates, 'plugin', 3, self::NOW ) ) );
@@ -456,9 +586,27 @@ final class WP_Store_Featured_Test extends TestCase {
 	 */
 	public function test_duplicate_slug_is_featured_once() {
 		$candidates = array(
-			$this->item( array( 'slug' => 'twin', 'source' => 'src_a', 'stars' => 500 ) ),
-			$this->item( array( 'slug' => 'twin', 'popular' => true, 'active_installs' => 10 ) ),
-			$this->item( array( 'slug' => 'other', 'popular' => true, 'active_installs' => 5 ) ),
+			$this->item(
+				array(
+					'slug'   => 'twin',
+					'source' => 'src_a',
+					'stars'  => 500,
+				)
+			),
+			$this->item(
+				array(
+					'slug'            => 'twin',
+					'popular'         => true,
+					'active_installs' => 10,
+				)
+			),
+			$this->item(
+				array(
+					'slug'            => 'other',
+					'popular'         => true,
+					'active_installs' => 5,
+				)
+			),
 		);
 
 		$slugs = $this->slugs( WP_Store_Featured::select( $candidates, 'plugin', 3, self::NOW ) );
@@ -474,8 +622,21 @@ final class WP_Store_Featured_Test extends TestCase {
 	 */
 	public function test_not_installed_entries_rank_before_installed_ones() {
 		$candidates = array(
-			$this->item( array( 'slug' => 'installed-hit', 'popular' => true, 'active_installs' => 9000000, 'installed' => true ) ),
-			$this->item( array( 'slug' => 'new-one', 'popular' => true, 'active_installs' => 1000 ) ),
+			$this->item(
+				array(
+					'slug'            => 'installed-hit',
+					'popular'         => true,
+					'active_installs' => 9000000,
+					'installed'       => true,
+				)
+			),
+			$this->item(
+				array(
+					'slug'            => 'new-one',
+					'popular'         => true,
+					'active_installs' => 1000,
+				)
+			),
 		);
 
 		$this->assertSame( array( 'new-one', 'installed-hit' ), $this->slugs( WP_Store_Featured::select( $candidates, 'plugin', 3, self::NOW ) ) );
@@ -488,8 +649,19 @@ final class WP_Store_Featured_Test extends TestCase {
 	 */
 	public function test_editorial_pick_outranks_popularity() {
 		$candidates = array(
-			$this->item( array( 'slug' => 'giant', 'popular' => true, 'active_installs' => 5000000 ) ),
-			$this->item( array( 'slug' => 'chosen', 'name' => 'Chosen' ) ),
+			$this->item(
+				array(
+					'slug'            => 'giant',
+					'popular'         => true,
+					'active_installs' => 5000000,
+				)
+			),
+			$this->item(
+				array(
+					'slug' => 'chosen',
+					'name' => 'Chosen',
+				)
+			),
 		);
 
 		$picks = WP_Store_Featured::select( $candidates, 'plugin', 3, self::NOW, array( 'chosen' => '' ) );
@@ -504,9 +676,27 @@ final class WP_Store_Featured_Test extends TestCase {
 	 */
 	public function test_selection_is_deterministic_for_equal_candidates() {
 		$candidates = array(
-			$this->item( array( 'slug' => 'beta', 'name' => 'Beta', 'popular' => true ) ),
-			$this->item( array( 'slug' => 'alpha', 'name' => 'Alpha', 'popular' => true ) ),
-			$this->item( array( 'slug' => 'gamma', 'name' => 'Gamma', 'popular' => true ) ),
+			$this->item(
+				array(
+					'slug'    => 'beta',
+					'name'    => 'Beta',
+					'popular' => true,
+				)
+			),
+			$this->item(
+				array(
+					'slug'    => 'alpha',
+					'name'    => 'Alpha',
+					'popular' => true,
+				)
+			),
+			$this->item(
+				array(
+					'slug'    => 'gamma',
+					'name'    => 'Gamma',
+					'popular' => true,
+				)
+			),
 		);
 
 		$expected = array( 'alpha', 'beta', 'gamma' );
@@ -522,8 +712,24 @@ final class WP_Store_Featured_Test extends TestCase {
 	 */
 	public function test_configured_source_order_breaks_ties() {
 		$candidates = array(
-			$this->item( array( 'slug' => 'from-b', 'name' => 'Aaa', 'source' => 'src_b', 'source_order' => 1, 'stars' => 300 ) ),
-			$this->item( array( 'slug' => 'from-a', 'name' => 'Zzz', 'source' => 'src_a', 'source_order' => 0, 'stars' => 300 ) ),
+			$this->item(
+				array(
+					'slug'         => 'from-b',
+					'name'         => 'Aaa',
+					'source'       => 'src_b',
+					'source_order' => 1,
+					'stars'        => 300,
+				)
+			),
+			$this->item(
+				array(
+					'slug'         => 'from-a',
+					'name'         => 'Zzz',
+					'source'       => 'src_a',
+					'source_order' => 0,
+					'stars'        => 300,
+				)
+			),
 		);
 
 		$this->assertSame( array( 'from-a', 'from-b' ), $this->slugs( WP_Store_Featured::select( $candidates, 'plugin', 3, self::NOW ) ) );

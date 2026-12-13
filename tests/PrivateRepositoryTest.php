@@ -133,13 +133,13 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_star_count_flows_into_the_catalog_item() {
-		$header = "<?php\n/**\n * Plugin Name: Starred App\n * Version: 1.0.0\n */\n";
-		$repo   = $this->repo( 'starred' );
+		$header                   = "<?php\n/**\n * Plugin Name: Starred App\n * Version: 1.0.0\n */\n";
+		$repo                     = $this->repo( 'starred' );
 		$repo['stargazers_count'] = 245;
 		$plain                    = $this->repo( 'plain' );
 		$routes                   = array(
-			'/contents?ref=main'          => $this->listing( array( 'app.php' => 'file' ) ),
-			'/contents/app.php?ref=main'  => $this->file( $header ),
+			'/contents?ref=main'         => $this->listing( array( 'app.php' => 'file' ) ),
+			'/contents/app.php?ref=main' => $this->file( $header ),
 		);
 		$source                   = $this->source_with(
 			array(

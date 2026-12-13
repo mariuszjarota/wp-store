@@ -93,7 +93,7 @@ final class WP_Store_Popular_Catalog_Test extends TestCase {
 				'results' => 1,
 			),
 		);
-		$items = WP_Store_Catalog::wporg_popular( 'theme' );
+		$items                                 = WP_Store_Catalog::wporg_popular( 'theme' );
 
 		$this->assertSame( 'popular', $GLOBALS['wp_store_test_api_args']['browse'] );
 		$this->assertSame( 'popular-theme', $items[0]->slug );
