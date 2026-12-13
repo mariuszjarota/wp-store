@@ -198,7 +198,9 @@ final class WP_Store_Updater {
 					'repository' => '',
 				);
 				update_option( 'wp_store_watch_cursor', ( $cursor + $i ) % $count, false );
-				self::record_check_attempt( $result );
+				if ( $force ) {
+					self::record_check_attempt( $result );
+				}
 				return $result;
 			}
 
@@ -241,9 +243,11 @@ final class WP_Store_Updater {
 		}
 
 		update_option( 'wp_store_watch_cursor', 0, false );
-		self::record_check_attempt( $result );
-		if ( empty( $result['errors'] ) ) {
-			update_option( 'wp_store_last_check', time(), false );
+		if ( $force ) {
+			self::record_check_attempt( $result );
+			if ( empty( $result['errors'] ) ) {
+				update_option( 'wp_store_last_check', time(), false );
+			}
 		}
 		return $result;
 	}

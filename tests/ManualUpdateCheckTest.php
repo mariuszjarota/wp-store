@@ -144,6 +144,22 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	}
 
 	/**
+	 * Background cache refreshes must not overwrite the last manual-check result.
+	 *
+	 * @return void
+	 */
+	public function test_background_refresh_does_not_change_manual_check_timestamp_or_result() {
+		$this->install_mapping();
+		update_option( 'wp_store_last_check', 789, false );
+		update_option( 'wp_store_last_check_result', 'failed', false );
+
+		WP_Store_Updater::refresh_all( false, 0 );
+
+		$this->assertSame( 789, get_option( 'wp_store_last_check' ) );
+		$this->assertSame( 'failed', get_option( 'wp_store_last_check_result' ) );
+	}
+
+	/**
 	 * A source under rate limit is reported as skipped instead of being counted as checked.
 	 *
 	 * @return void
