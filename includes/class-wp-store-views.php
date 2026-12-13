@@ -1118,7 +1118,7 @@ final class WP_Store_Views {
 	}
 
 	/**
-	 * GitHub sources, priorities and tokens.
+	 * Configured sources and provider controls.
 	 *
 	 * @return void
 	 */
@@ -1192,6 +1192,7 @@ final class WP_Store_Views {
 		echo '<li class="wps-source' . ( $enabled ? '' : ' is-disabled' ) . '" data-id="' . esc_attr( $id ) . '"><div class="wps-source-main">';
 		echo '<span class="wps-source-grip" data-wps-grip title="' . esc_attr__( 'Przeciągnij, aby zmienić kolejność', 'wp-store' ) . '">';
 		self::icon( 'grip' );
+		echo '</span>';
 		self::app_icon( $source['owner'], '', 'wps-icon--sm' );
 		echo '<div class="wps-source-title"><strong>' . esc_html( $source['owner'] ) . '</strong><span>';
 		echo esc_html( 'selected' === $scope ? sprintf( /* translators: %d: number of selected repositories. */ _n( 'Wybrane repozytorium: %d', 'Wybrane repozytoria: %d', count( (array) $source['include'] ), 'wp-store' ), count( (array) $source['include'] ) ) : __( 'Wszystkie repozytoria', 'wp-store' ) );
