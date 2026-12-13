@@ -613,6 +613,7 @@ final class WP_Store_GitHub {
 			return new WP_Error( 'wp_store_github_repo', __( 'Invalid GitHub repository.', 'wp-store' ) );
 		}
 		$record = get_transient( self::release_key( $full_name ) );
+		$record = is_array( $record ) ? $record : array();
 		if ( '' === $tag ) {
 			$release = self::release( $source, $full_name );
 			if ( is_wp_error( $release ) ) {
@@ -623,6 +624,7 @@ final class WP_Store_GitHub {
 			}
 			$tag = (string) $release['tag_name'];
 			$record = get_transient( self::release_key( $full_name ) );
+			$record = is_array( $record ) ? $record : array();
 		}
 		// The update path must never resolve a different cached release than the one it offered.
 		if ( $require_release_record && ! WP_Store_Release_Parser::release_reference_is_ready( $record, $tag ) ) {
