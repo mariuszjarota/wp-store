@@ -682,6 +682,48 @@ final class WP_Store_Admin {
 	}
 
 	/**
+	 * Delete an option only while its persisted value still matches the expected lease.
+	 *
+	 * WordPress has no compare-and-delete option API. A conditional wpdb delete
+	 * prevents an expired worker from deleting a newer job or step lease.
+	 *
+	 * @param string $option_name    Option name.
+	 * @param mixed  $expected_value Value previously read from the option.
+	 * @return bool Whether the exact option value was deleted.
+	 */
+	private static function delete_option_if_unchanged( $option_name, $expected_value ) {
+		global $wpdb;
+
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || ! isset( $wpdb->options ) || ! method_exists( $wpdb, 'delete' ) ) {
+			return false;
+		}
+
+		$option_value = function_exists( 'maybe_serialize' )
+			? maybe_serialize( $expected_value )
+			: ( is_array( $expected_value ) || is_object( $expected_value ) ? serialize( $expected_value ) : $expected_value );
+		$deleted      = $wpdb->delete(
+			$wpdb->options,
+			array(
+				'option_name'  => $option_name,
+				'option_value' => $option_value,
+			),
+			array( '%s', '%s' )
+		);
+
+		if ( 1 !== $deleted ) {
+			return false;
+		}
+
+		if ( function_exists( 'wp_cache_delete' ) ) {
+			wp_cache_delete( $option_name, 'options' );
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+		}
+
+		return true;
+	}
+
+	/**
 	 * Revalidate GitHub releases now and refresh the native update transients.
 	 *
 	 * Throttled so repeated clicks cannot hammer GitHub.
@@ -714,13 +756,13 @@ final class WP_Store_Admin {
 				// Re-read before expiry cleanup; a newer job must never be deleted.
 				$latest_job = get_option( $job_key, false );
 				if ( is_array( $latest_job ) && $latest_job === $job && 180 < $now - absint( $latest_job['updated'] ) ) {
-					if ( delete_option( $job_key ) ) {
+					if ( self::delete_option_if_unchanged( $job_key, $job ) ) {
 						update_option( 'wp_store_last_check_attempt', $now, false );
 						update_option( 'wp_store_last_check_result', 'incomplete', false );
 					}
 					$stale_step = get_option( 'wp_store_manual_check_step_lock', false );
 					if ( is_array( $stale_step ) && isset( $stale_step['job_id'] ) && $stale_step['job_id'] === $job['id'] ) {
-						delete_option( 'wp_store_manual_check_step_lock' );
+						self::delete_option_if_unchanged( 'wp_store_manual_check_step_lock', $stale_step );
 					}
 				}
 			}
@@ -731,7 +773,7 @@ final class WP_Store_Admin {
 		if ( false !== $legacy_lock ) {
 			$legacy_job = get_option( $job_key, false );
 			if ( ! is_array( $legacy_job ) || empty( $legacy_job['id'] ) || $legacy_lock !== $legacy_job['id'] ) {
-				delete_option( 'wp_store_manual_check_lock' );
+				self::delete_option_if_unchanged( 'wp_store_manual_check_lock', $legacy_lock );
 			}
 		}
 
@@ -851,7 +893,7 @@ final class WP_Store_Admin {
 		if ( is_array( $step_lock ) && isset( $step_lock['created'] ) && 180 < time() - absint( $step_lock['created'] ) ) {
 			$latest_step_lock = get_option( $step_lock_key, false );
 			if ( $latest_step_lock === $step_lock ) {
-				delete_option( $step_lock_key );
+				self::delete_option_if_unchanged( $step_lock_key, $step_lock );
 			}
 		}
 		$step_token = wp_generate_uuid4();
@@ -932,7 +974,7 @@ final class WP_Store_Admin {
 				update_option( $job_key, $job, false );
 				$held_step_lock = get_option( $step_lock_key, array() );
 				if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
-					delete_option( $step_lock_key );
+					self::delete_option_if_unchanged( $step_lock_key, $held_step_lock );
 				}
 				wp_send_json_success(
 					array(
@@ -959,9 +1001,12 @@ final class WP_Store_Admin {
 			}
 			$current_job = get_option( $job_key, false );
 			if ( is_array( $current_job ) && isset( $current_job['id'] ) && $current_job['id'] === $job_id ) {
-				delete_option( $job_key );
+				self::delete_option_if_unchanged( $job_key, $current_job );
 			}
-			delete_option( 'wp_store_manual_check_lock' );
+			$legacy_lock = get_option( 'wp_store_manual_check_lock', false );
+			if ( $legacy_lock === $job_id ) {
+				self::delete_option_if_unchanged( 'wp_store_manual_check_lock', $legacy_lock );
+			}
 
 			$response = array(
 				'done'      => true,
@@ -1007,7 +1052,7 @@ final class WP_Store_Admin {
 				delete_option( $step_lock_key );
 				$latest_job = get_option( $job_key, false );
 				if ( is_array( $latest_job ) && isset( $latest_job['id'] ) && $latest_job['id'] === $job_id ) {
-					delete_option( $job_key );
+					self::delete_option_if_unchanged( $job_key, $latest_job );
 				}
 				delete_option( 'wp_store_manual_check_lock' );
 				wp_send_json_error(
