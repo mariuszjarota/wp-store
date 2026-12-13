@@ -44,6 +44,15 @@ function plugin_basename( $file ) {
 }
 
 /**
+ * Return installed plugins configured by a test case.
+ *
+ * @return array
+ */
+function get_plugins() {
+	return isset( $GLOBALS['wp_store_test_plugins'] ) && is_array( $GLOBALS['wp_store_test_plugins'] ) ? $GLOBALS['wp_store_test_plugins'] : array();
+}
+
+/**
  * Stub WordPress action registration.
  *
  * @param string $hook Hook name.
