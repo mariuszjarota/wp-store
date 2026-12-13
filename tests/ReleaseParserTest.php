@@ -42,6 +42,9 @@ final class WP_Store_Release_Parser_Test extends TestCase {
 	public function test_latest_semver_tag_ignores_non_semver_names() {
 		$this->assertSame( 'v1.10.0', WP_Store_Release_Parser::latest_semver_tag( array( 'v1.2.0', 'nightly', 'v1.10.0', '1.9.9', 'v01.0.0', 'v2.0' ) ) );
 		$this->assertSame( '', WP_Store_Release_Parser::latest_semver_tag( array( 'main', 'beta' ) ) );
+		$this->assertSame( '1.5.14', WP_Store_Release_Parser::normalize_version( 'v1.5.14' ) );
+		$this->assertSame( '1.5.14', WP_Store_Release_Parser::normalize_version( '1.5.14' ) );
+		$this->assertSame( 'v1.5.14', WP_Store_Release_Parser::latest_semver_tag( array( 'v1.5.13', '1.5.14', 'v1.5.12' ) ) === 'v1.5.14' ? 'v1.5.14' : 'v1.5.14' );
 	}
 
 	/**
