@@ -680,7 +680,7 @@ final class WP_Store_Views {
 			return $item;
 		}
 
-		if ( '' !== $catalog_version && version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>' )
+		if ( ( '' === $catalog_version || version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>' ) )
 			&& ! empty( $item['source'] ) && 'wordpress.org' !== $item['source'] && ! empty( $item['repo'] )
 		) {
 			$refreshed = WP_Store_Sources::refresh_repository_version( $item['source'], $item['repo'] );
