@@ -1168,7 +1168,7 @@ final class WP_Store_Views {
 		echo '</span><span class="wps-icon wps-icon--sm wps-icon--plain">';
 		self::icon( 'WordPress' );
 		echo '</span><div class="wps-source-title"><strong>WordPress.org</strong><span>' . esc_html__( 'Oficjalny katalog wtyczek i motywów', 'wp-store' ) . '</span></div>';
-		echo '<form class="wps-inline-form" method="post" action="' . $post . '"><input type="hidden" name="action" value="wp_store_toggle_source"><input type="hidden" name="source_id" value="wordpress.org">';
+		echo '<form class="wps-inline-form" method="post" action="' . $post . '"><input type="hidden" name="action" value="wp_store_toggle_source"><input type="hidden" name="source_id" value="wordpress.org">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $post is an escaped URL.
 		wp_nonce_field( 'wp_store_toggle_source' );
 		echo '<label class="wps-switch" title="' . esc_attr__( 'Włącz katalog WordPress.org', 'wp-store' ) . '"><input type="checkbox" name="enabled" value="1" data-autosubmit ' . checked( $enabled, true, false ) . '><span aria-hidden="true"></span><span class="screen-reader-text">' . esc_html__( 'Katalog WordPress.org', 'wp-store' ) . '</span></label></form></div></li>';
 	}
