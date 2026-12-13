@@ -89,7 +89,7 @@ class WP_Store_GitHub {
 	 */
 	public static function latest_version( $source, $full_name, $force = false ) {
 		$GLOBALS['wp_store_test_latest_version_force'] = (bool) $force;
-		$release = self::release( $source, $full_name );
+		$release                                       = self::release( $source, $full_name );
 		return is_wp_error( $release ) ? '' : ltrim( $release['tag_name'], 'vV' );
 	}
 

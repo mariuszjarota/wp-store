@@ -75,17 +75,17 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_repository_version_revalidation_updates_catalog_cache() {
-		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$source  = WP_Store_Sources::add( 'ExampleOrg' );
 		$catalog = array(
 			array(
 				'full'    => 'ExampleOrg/sample-plugin',
 				'version' => '1.5.13',
 			),
 		);
-		$key                                              = 'wps_catalog_' . md5( $source['id'] );
-		$GLOBALS['wp_store_test_transients'][ $key ]     = $catalog;
+		$key     = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key ]            = $catalog;
 		$GLOBALS['wp_store_test_transients'][ $key . '_stale' ] = $catalog;
-		$GLOBALS['wp_store_test_release']                 = array( 'tag_name' => 'v1.5.14' );
+		$GLOBALS['wp_store_test_release']                       = array( 'tag_name' => 'v1.5.14' );
 
 		$this->assertSame( '1.5.14', WP_Store_Sources::refresh_repository_version( $source['id'], 'ExampleOrg/sample-plugin', true ) );
 		$this->assertTrue( $GLOBALS['wp_store_test_latest_version_force'] );
@@ -99,22 +99,22 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_repository_version_revalidation_never_regresses_catalog_version() {
-		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$source  = WP_Store_Sources::add( 'ExampleOrg' );
 		$catalog = array(
 			array(
 				'full'    => 'ExampleOrg/sample-plugin',
 				'version' => '1.5.14',
 			),
 		);
-		$key = 'wps_catalog_' . md5( $source['id'] );
-		$GLOBALS['wp_store_test_transients'][ $key ]          = $catalog;
+		$key     = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key ]            = $catalog;
 		$GLOBALS['wp_store_test_transients'][ $key . '_stale' ] = array(
 			array(
 				'full'    => 'ExampleOrg/sample-plugin',
 				'version' => '1.5.13',
 			),
 		);
-		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.5.13' );
+		$GLOBALS['wp_store_test_release']                       = array( 'tag_name' => 'v1.5.13' );
 
 		$this->assertSame( '1.5.14', WP_Store_Sources::refresh_repository_version( $source['id'], 'ExampleOrg/sample-plugin', true ) );
 		$this->assertSame( '1.5.14', $GLOBALS['wp_store_test_transients'][ $key ][0]['version'] );

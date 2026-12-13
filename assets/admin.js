@@ -211,7 +211,7 @@
 
 			var facts         = slot( 'facts' );
 			facts.textContent = '';
-			var versionFact = app.version ? 'v' + String( app.version ).replace( /^[vV]/, '' ) : '';
+			var versionFact   = app.version ? 'v' + String( app.version ).replace( /^[vV]/, '' ) : '';
 			if ( app.versionStatusLabel ) {
 				versionFact += ' · ' + app.versionStatusLabel;
 			}

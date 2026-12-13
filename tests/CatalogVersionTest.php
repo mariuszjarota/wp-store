@@ -56,14 +56,14 @@ final class WP_Store_Catalog_Version_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_catalog_displays_a_newer_revalidated_github_release() {
-		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$source                           = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.5.15' );
-		$item = array(
+		$item                             = array(
 			'source'  => $source['id'],
 			'repo'    => 'ExampleOrg/wp-security',
 			'version' => '1.5.13',
 		);
-		$state = array(
+		$state                            = array(
 			'installed' => true,
 			'version'   => '1.5.14',
 		);
@@ -82,8 +82,15 @@ final class WP_Store_Catalog_Version_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_catalog_marks_an_equal_version_as_installed() {
-		$item  = array( 'source' => 'wordpress.org', 'repo' => '', 'version' => 'v1.5.14' );
-		$state = array( 'installed' => true, 'version' => '1.5.14' );
+		$item  = array(
+			'source'  => 'wordpress.org',
+			'repo'    => '',
+			'version' => 'v1.5.14',
+		);
+		$state = array(
+			'installed' => true,
+			'version'   => '1.5.14',
+		);
 
 		$method = new ReflectionMethod( 'WP_Store_Views', 'reconcile_item_version' );
 		$method->setAccessible( true );

@@ -633,31 +633,31 @@ final class WP_Store_Views {
 	 * @return string
 	 */
 	private static function sheet_data( $item, $type, $state ) {
-		$source_label = 'wordpress.org' === $item['source'] ? 'WordPress.org' : $item['repo'];
+		$source_label   = 'wordpress.org' === $item['source'] ? 'WordPress.org' : $item['repo'];
 		$version_status = isset( $item['version_status'] ) ? (string) $item['version_status'] : '';
 		$payload        = array(
-			'name'                => $item['name'],
-			'author'              => wp_strip_all_tags( (string) $item['author'] ),
-			'version'             => (string) $item['version'],
-			'versionStatus'       => $version_status,
-			'versionStatusLabel'  => 'installed' === $version_status ? __( 'Zainstalowana', 'wp-store' ) : ( 'available' === $version_status ? __( 'W repozytorium', 'wp-store' ) : '' ),
-			'installedVersion'    => ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '',
-			'description'         => wp_strip_all_tags( (string) $item['description'] ),
-			'tags'        => array_slice( array_map( 'strval', (array) $item['tags'] ), 0, 8 ),
-			'source'      => $source_label,
-			'priority'    => (int) $item['priority'],
-			'private'     => ! empty( $item['private'] ),
-			'url'         => isset( $item['url'] ) ? (string) $item['url'] : '',
-			'installs'    => isset( $item['active_installs'] ) ? (int) $item['active_installs'] : 0,
-			'rating'      => isset( $item['rating'] ) ? (int) $item['rating'] : 0,
-			'tested'      => isset( $item['tested'] ) ? (string) $item['tested'] : '',
-			'requires'    => isset( $item['requires'] ) ? (string) $item['requires'] : '',
-			'updated'     => isset( $item['updated'] ) ? (string) $item['updated'] : '',
-			'installed'   => $state['installed'],
-			'kind'        => $type,
-			'image'       => (string) $item['image'],
-			'palette'     => self::palette( $item['name'] ),
-			'initial'     => self::initial( $item['name'] ),
+			'name'               => $item['name'],
+			'author'             => wp_strip_all_tags( (string) $item['author'] ),
+			'version'            => (string) $item['version'],
+			'versionStatus'      => $version_status,
+			'versionStatusLabel' => 'installed' === $version_status ? __( 'Zainstalowana', 'wp-store' ) : ( 'available' === $version_status ? __( 'W repozytorium', 'wp-store' ) : '' ),
+			'installedVersion'   => ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '',
+			'description'        => wp_strip_all_tags( (string) $item['description'] ),
+			'tags'               => array_slice( array_map( 'strval', (array) $item['tags'] ), 0, 8 ),
+			'source'             => $source_label,
+			'priority'           => (int) $item['priority'],
+			'private'            => ! empty( $item['private'] ),
+			'url'                => isset( $item['url'] ) ? (string) $item['url'] : '',
+			'installs'           => isset( $item['active_installs'] ) ? (int) $item['active_installs'] : 0,
+			'rating'             => isset( $item['rating'] ) ? (int) $item['rating'] : 0,
+			'tested'             => isset( $item['tested'] ) ? (string) $item['tested'] : '',
+			'requires'           => isset( $item['requires'] ) ? (string) $item['requires'] : '',
+			'updated'            => isset( $item['updated'] ) ? (string) $item['updated'] : '',
+			'installed'          => $state['installed'],
+			'kind'               => $type,
+			'image'              => (string) $item['image'],
+			'palette'            => self::palette( $item['name'] ),
+			'initial'            => self::initial( $item['name'] ),
 		);
 		return (string) wp_json_encode( $payload );
 	}
