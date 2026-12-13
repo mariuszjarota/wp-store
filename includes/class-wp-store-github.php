@@ -351,7 +351,7 @@ final class WP_Store_GitHub {
 			'tag_name'     => isset( $record['tag_name'] ) ? $record['tag_name'] : '',
 			'html_url'     => isset( $record['html_url'] ) ? $record['html_url'] : '',
 			'assets'       => isset( $record['assets'] ) && is_array( $record['assets'] ) ? $record['assets'] : array(),
-			'published_at' => isset( $record['published_at'] ) ? $record['published_at'] : '',
+			'published_at'  => isset( $record['published_at'] ) ? $record['published_at'] : '',
 			'notes'         => isset( $record['notes'] ) ? $record['notes'] : '',
 			'private'       => isset( $record['visibility'] ) && 'private' === $record['visibility'],
 			'assets_loaded' => ! empty( $record['assets_loaded'] ),
@@ -708,7 +708,7 @@ final class WP_Store_GitHub {
 				return $file;
 			}
 			wp_delete_file( $file );
-			if ( ! WP_Store_Release_Parser::retryable_download_status( $last_status ) || $attempt === $max_attempts ) {
+			if ( ( 200 !== $last_status && ! WP_Store_Release_Parser::retryable_download_status( $last_status ) ) || $attempt === $max_attempts ) {
 				break;
 			}
 			// Short, bounded backoff for GitHub release/asset propagation.
@@ -718,7 +718,7 @@ final class WP_Store_GitHub {
 			'wp_store_download_failed',
 			sprintf(
 				/* translators: 1: HTTP status code, 2: number of attempts. */
-				__( 'GitHub package is temporarily unavailable (HTTP %1$d) after %2$d attempts. The release may still be propagating; wait briefly and try the update again.', 'wp-store' ),
+				__( 'GitHub package download failed (HTTP %1$d) after %2$d attempt(s). If the release was just published, wait briefly and try the update again.', 'wp-store' ),
 				$last_status,
 			$attempt
 			)
