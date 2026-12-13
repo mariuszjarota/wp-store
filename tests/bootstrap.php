@@ -18,6 +18,7 @@ define( 'DAY_IN_SECONDS', 86400 );
 $GLOBALS['wp_store_test_options']         = array();
 $GLOBALS['wp_store_test_transients']      = array();
 $GLOBALS['wp_store_test_site_transients'] = array();
+$GLOBALS['wp_store_test_update_checks']  = array( 'clean_plugins' => 0, 'clean_themes' => 0, 'plugins' => 0, 'themes' => 0 );
 $GLOBALS['wp_store_test_filters']         = array();
 $GLOBALS['wp_store_test_admin_menu']      = array();
 $GLOBALS['wp_store_test_github_response'] = null;
@@ -208,6 +209,61 @@ function get_transient( $key ) {
  */
 function get_site_transient( $key ) {
 	return isset( $GLOBALS['wp_store_test_site_transients'][ $key ] ) ? $GLOBALS['wp_store_test_site_transients'][ $key ] : false;
+}
+
+/**
+ * Clear a test site transient.
+ *
+ * @param string $key Transient key.
+ * @return bool
+ */
+function delete_site_transient( $key ) {
+	unset( $GLOBALS['wp_store_test_site_transients'][ $key ] );
+	return true;
+}
+
+/**
+ * Test double for WordPress plugin update-cache invalidation.
+ *
+ * @param bool $clear_update_cache Whether to clear update offers.
+ * @return void
+ */
+function wp_clean_plugins_cache( $clear_update_cache = true ) {
+	++$GLOBALS['wp_store_test_update_checks']['clean_plugins'];
+	if ( $clear_update_cache ) {
+		delete_site_transient( 'update_plugins' );
+	}
+}
+
+/**
+ * Test double for WordPress theme update-cache invalidation.
+ *
+ * @param bool $clear_update_cache Whether to clear update offers.
+ * @return void
+ */
+function wp_clean_themes_cache( $clear_update_cache = true ) {
+	++$GLOBALS['wp_store_test_update_checks']['clean_themes'];
+	if ( $clear_update_cache ) {
+		delete_site_transient( 'update_themes' );
+	}
+}
+
+/**
+ * Test double for the WordPress plugin update check.
+ *
+ * @return void
+ */
+function wp_update_plugins() {
+	++$GLOBALS['wp_store_test_update_checks']['plugins'];
+}
+
+/**
+ * Test double for the WordPress theme update check.
+ *
+ * @return void
+ */
+function wp_update_themes() {
+	++$GLOBALS['wp_store_test_update_checks']['themes'];
 }
 
 /**
