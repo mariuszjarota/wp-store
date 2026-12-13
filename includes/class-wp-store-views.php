@@ -289,6 +289,7 @@ final class WP_Store_Views {
 			self::icon( $item[1] );
 			echo '<span>' . esc_html( $item[0] ) . '</span>';
 			if ( 'updates' === $key ) {
+				/* translators: %d: Number of available updates. */
 				echo '<b class="wps-badge" aria-label="' . esc_attr( sprintf( __( 'Dostępne aktualizacje: %d', 'wp-store' ), $badge ) ) . '">' . esc_html( (string) $badge ) . '</b>';
 			}
 			echo '</a>';
