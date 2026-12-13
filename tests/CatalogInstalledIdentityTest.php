@@ -40,6 +40,8 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 			),
 		);
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.5.17' );
+		$GLOBALS['wp_store_test_latest_version_force'] = false;
+		$GLOBALS['wp_store_test_release_calls']       = 0;
 
 		$this->source = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $this->source['id'] ) ] = array(
