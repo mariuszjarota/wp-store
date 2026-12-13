@@ -679,10 +679,11 @@ final class WP_Store_GitHub {
 	 * @param string $url    GitHub package URL.
 	 * @param array  $source Source credentials.
 	 * @param string $type   Resource type for ZIP validation.
-	 * @param string $slug   Expected resource slug.
+	 * @param string $slug                Expected resource slug.
+	 * @param string $expected_plugin_file Installed plugin entry file.
 	 * @return string|WP_Error
 	 */
-	public static function download( $url, $source, $type = '', $slug = '' ) {
+	public static function download( $url, $source, $type = '', $slug = '', $expected_plugin_file = '' ) {
 		$is_api  = 0 === strpos( $url, 'https://api.github.com/' );
 		$headers = self::headers( $source, $is_api );
 		if ( is_wp_error( $headers ) ) {
@@ -693,7 +694,7 @@ final class WP_Store_GitHub {
 		}
 
 		return WP_Store_Package_Retry::run(
-			static function ( $attempt ) use ( $url, $headers, $type, $slug ) {
+			static function ( $attempt ) use ( $url, $headers, $type, $slug, $expected_plugin_file ) {
 				unset( $attempt );
 				$file = wp_tempnam( $url );
 				if ( ! $file ) {
@@ -730,7 +731,7 @@ final class WP_Store_GitHub {
 						return new WP_Error( 'wp_store_download_empty', __( 'GitHub returned an empty package response.', 'wp-store' ), array( 'retryable' => true, 'status' => $status ) );
 					}
 					if ( in_array( $type, array( 'plugin', 'theme' ), true ) ) {
-						$valid = WP_Store_Zip::validate( $file, $type, $slug );
+						$valid = WP_Store_Zip::validate( $file, $type, $slug, $expected_plugin_file );
 						if ( ! is_wp_error( $valid ) ) {
 							return $file;
 						}
