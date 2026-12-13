@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.11.0 -->
+<!-- WP_STORE_VERSION=1.11.1 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,11 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.11.1
+
+- Exclude GitHub repositories unless their contents validate as a WordPress plugin or theme; reject generic projects and stale pre-validation catalog entries.
+- Revalidate the exact source, repository, resource type and plugin entry file before installation.
 
 ## What's new in 1.11.0
 
