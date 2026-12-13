@@ -198,6 +198,31 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Remove legacy numeric priority values from existing installations on read.
+	 *
+	 * @return void
+	 */
+	public function test_legacy_source_priorities_are_migrated_away() {
+		update_option(
+			WP_Store_Sources::OPT,
+			array(
+				'github-exampleorg' => array(
+					'id'       => 'github-exampleorg',
+					'owner'    => 'ExampleOrg',
+					'priority' => 999,
+					'enabled'  => true,
+				),
+			),
+			false
+		);
+
+		$sources = WP_Store_Sources::all();
+
+		$this->assertArrayNotHasKey( 'priority', $sources['github-exampleorg'] );
+		$this->assertArrayNotHasKey( 'priority', get_option( WP_Store_Sources::OPT )['github-exampleorg'] );
+	}
+
+	/**
 	 * Reordering changes only the intuitive list order and preserves omitted sources.
 	 *
 	 * @return void
