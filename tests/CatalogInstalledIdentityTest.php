@@ -311,5 +311,45 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringNotContainsString( 'wp_store_install', $action );
 	}
 
+	/**
+	 * An exact installed/catalog version match is up to date, not a duplicate download.
+	 *
+	 * @return void
+	 */
+	public function test_exact_version_match_is_rendered_as_installed_and_up_to_date() {
+		$GLOBALS['wp_store_test_plugins']['custom-dir/wp-security.php']['Version'] = '1.5.17';
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $this->source['id'],
+					'repo_full_name'         => 'ExampleOrg/wp-security',
+					'type'                   => 'plugin',
+					'slug'                   => 'wp-security',
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => 'wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$item  = $this->item();
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertSame( '1.5.17', $item['version'] );
+		$this->assertSame( 'installed', $item['version_status'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $item, 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'Aktywna', $action );
+		$this->assertStringNotContainsString( 'Aktualizuj', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+
 
 }
