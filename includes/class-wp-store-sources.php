@@ -515,6 +515,7 @@ final class WP_Store_Sources {
 			'default_branch' => isset( $repository['default_branch'] ) ? (string) $repository['default_branch'] : '',
 			'updated_at'     => isset( $repository['updated_at'] ) ? (string) $repository['updated_at'] : '',
 			'pushed_at'      => isset( $repository['pushed_at'] ) ? (string) $repository['pushed_at'] : '',
+			'stars'          => isset( $repository['stargazers_count'] ) ? absint( $repository['stargazers_count'] ) : 0,
 		);
 	}
 
@@ -1255,6 +1256,8 @@ final class WP_Store_Sources {
 				'requires'    => isset( $metadata['requires'] ) ? $metadata['requires'] : '',
 				'tags'        => $metadata['tags'],
 				'updated_at'  => $repository['pushed_at'],
+				// Repository lists cached before stars were kept have no count; treat that as unknown.
+				'stars'       => isset( $repository['stars'] ) ? absint( $repository['stars'] ) : 0,
 			);
 			++$processed;
 		}

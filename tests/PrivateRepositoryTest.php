@@ -127,6 +127,40 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	}
 
 	/**
+	 * The repository star count is carried into the catalog, where the featured picks use it.
+	 * Records cached before the field existed must still load, with zero stars.
+	 *
+	 * @return void
+	 */
+	public function test_star_count_flows_into_the_catalog_item() {
+		$header = "<?php\n/**\n * Plugin Name: Starred App\n * Version: 1.0.0\n */\n";
+		$repo   = $this->repo( 'starred' );
+		$repo['stargazers_count'] = 245;
+		$plain                    = $this->repo( 'plain' );
+		$routes                   = array(
+			'/contents?ref=main'          => $this->listing( array( 'app.php' => 'file' ) ),
+			'/contents/app.php?ref=main'  => $this->file( $header ),
+		);
+		$source                   = $this->source_with(
+			array(
+				'starred' => array(
+					'repo'   => $repo,
+					'routes' => $routes,
+				),
+				'plain'   => array(
+					'repo'   => $plain,
+					'routes' => $routes,
+				),
+			)
+		);
+
+		$items = $this->catalog( $source );
+
+		$this->assertSame( 245, $items['starred']['stars'] );
+		$this->assertSame( 0, $items['plain']['stars'], 'a repository without a star count is treated as zero' );
+	}
+
+	/**
 	 * Standard plugin headers are enough: no manifest, and the main file is found
 	 * even though it is not named after the repository.
 	 *

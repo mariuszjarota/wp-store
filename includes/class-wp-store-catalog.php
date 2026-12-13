@@ -115,64 +115,68 @@ final class WP_Store_Catalog {
 	 * @param string $search Search phrase.
 	 * @param int    $page One-based page.
 	 * @param int    $per_page Number of items per page.
+	 * @param string $browse Optional WordPress.org listing; only "popular" is supported.
 	 * @return array|WP_Error
 	 */
-	public static function wporg( $type, $search = '', $page = 1, $per_page = 24 ) {
+	public static function wporg( $type, $search = '', $page = 1, $per_page = 24, $browse = '' ) {
 		$page     = max( 1, absint( $page ) );
 		$per_page = min( 100, max( 1, absint( $per_page ) ) );
 		$search   = sanitize_text_field( $search );
+		$browse   = in_array( $browse, array( 'popular' ), true ) ? $browse : '';
 
 		if ( 'plugin' === $type ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
-			$response = plugins_api(
-				'query_plugins',
-				array(
-					'page'     => $page,
-					'per_page' => $per_page,
-					'search'   => $search,
-					'fields'   => array(
-						'description'     => true,
-						'sections'        => false,
-						'icons'           => true,
-						'banners'         => true,
-						'author'          => true,
-						'version'         => true,
-						'rating'          => true,
-						'num_ratings'     => true,
-						'active_installs' => true,
-						'tags'            => true,
-						'tested'          => true,
-						'requires'        => true,
-						'last_updated'    => true,
-						'homepage'        => true,
-					),
-				)
+			$args = array(
+				'page'     => $page,
+				'per_page' => $per_page,
+				'search'   => $search,
+				'fields'   => array(
+					'description'     => true,
+					'sections'        => false,
+					'icons'           => true,
+					'banners'         => true,
+					'author'          => true,
+					'version'         => true,
+					'rating'          => true,
+					'num_ratings'     => true,
+					'active_installs' => true,
+					'tags'            => true,
+					'tested'          => true,
+					'requires'        => true,
+					'last_updated'    => true,
+					'homepage'        => true,
+				),
 			);
+			if ( '' !== $browse ) {
+				$args['browse'] = $browse;
+			}
+			$response = plugins_api( 'query_plugins', $args );
 			$list_key = 'plugins';
 		} elseif ( 'theme' === $type ) {
 			require_once ABSPATH . 'wp-admin/includes/theme.php';
-			$response = themes_api(
-				'query_themes',
-				array(
-					'page'     => $page,
-					'per_page' => $per_page,
-					'search'   => $search,
-					'fields'   => array(
-						'description'    => true,
-						'screenshot_url' => true,
-						'author'         => true,
-						'version'        => true,
-						'tags'           => true,
-						'rating'         => true,
-						'num_ratings'    => true,
-						'preview_url'    => true,
-						'homepage'       => true,
-						'requires'       => true,
-						'requires_php'   => true,
-						'last_updated'   => true,
-					),
-				)
+			$args = array(
+				'page'     => $page,
+				'per_page' => $per_page,
+				'search'   => $search,
+				'fields'   => array(
+					'description'    => true,
+					'screenshot_url' => true,
+					'author'         => true,
+					'version'        => true,
+					'tags'           => true,
+					'rating'         => true,
+					'num_ratings'    => true,
+					'preview_url'    => true,
+					'homepage'       => true,
+					'requires'       => true,
+					'requires_php'   => true,
+					'last_updated'   => true,
+				),
 			);
+			if ( '' !== $browse ) {
+				$args['browse'] = $browse;
+			}
+			$response = themes_api( 'query_themes', $args );
 			$list_key = 'themes';
 		} else {
 			return new WP_Error( 'wp_store_invalid_type', __( 'Unsupported catalog type.', 'wp-store' ) );
@@ -201,5 +205,49 @@ final class WP_Store_Catalog {
 			'results'  => $results,
 			'search'   => $search,
 		);
+	}
+
+	/**
+	 * Most popular WordPress.org entries, used as featured-pick candidates.
+	 *
+	 * The ranking is cached for half a day. When WordPress.org cannot be reached the
+	 * last good list keeps being served, and without one the failure is remembered for
+	 * a few minutes so that an outage never adds a slow request to every screen view.
+	 *
+	 * @param string $type Plugin or theme.
+	 * @return array|WP_Error Normalized entries in WordPress.org popularity order.
+	 */
+	public static function wporg_popular( $type ) {
+		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
+			return new WP_Error( 'wp_store_invalid_type', __( 'Unsupported catalog type.', 'wp-store' ) );
+		}
+		$cache_key = 'wps_wporg_popular_' . $type;
+		$stale_key = $cache_key . '_stale';
+		$fail_key  = $cache_key . '_failed';
+
+		$cached = get_transient( $cache_key );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		$stale = get_transient( $stale_key );
+		$stale = is_array( $stale ) ? $stale : null;
+		if ( null === $stale && false !== get_transient( $fail_key ) ) {
+			return new WP_Error( 'wp_store_wporg_unavailable', __( 'The WordPress.org popularity ranking is temporarily unavailable.', 'wp-store' ) );
+		}
+
+		$result = self::wporg( $type, '', 1, 24, 'popular' );
+		if ( is_wp_error( $result ) ) {
+			if ( null !== $stale ) {
+				set_transient( $cache_key, $stale, 5 * MINUTE_IN_SECONDS );
+				return $stale;
+			}
+			set_transient( $fail_key, 1, 5 * MINUTE_IN_SECONDS );
+			return $result;
+		}
+
+		delete_transient( $fail_key );
+		set_transient( $cache_key, $result['items'], 12 * HOUR_IN_SECONDS );
+		set_transient( $stale_key, $result['items'], 30 * DAY_IN_SECONDS );
+		return $result['items'];
 	}
 }

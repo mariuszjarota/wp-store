@@ -164,6 +164,7 @@ final class WP_Store_Admin {
 					'version'       => __( 'Wersja', 'wp-store' ),
 					'author'        => __( 'Autor', 'wp-store' ),
 					'source'        => __( 'Źródło', 'wp-store' ),
+					'featured'      => __( 'Dlaczego polecana', 'wp-store' ),
 					'installs'      => __( 'Instalacje', 'wp-store' ),
 					'rating'        => __( 'Ocena', 'wp-store' ),
 					'tested'        => __( 'Testowane do', 'wp-store' ),
