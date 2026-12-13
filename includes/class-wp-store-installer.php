@@ -121,7 +121,8 @@ final class WP_Store_Installer {
 			$error_code = $file->get_error_code();
 			$error_data = $file->get_error_data();
 			$not_found  = 'wp_store_download_failed' === $error_code && is_array( $error_data ) && 404 === ( isset( $error_data['status'] ) ? (int) $error_data['status'] : 0 );
-			$invalid    = in_array( $error_code, array( 'wp_store_download_corrupt', 'wp_store_download_empty' ), true ) || 0 === strpos( $error_code, 'wp_store_zip_' );
+			$zip_invalid = 0 === strpos( $error_code, 'wp_store_zip_' ) && ! in_array( $error_code, array( 'wp_store_zip_unavailable', 'wp_store_zip_type' ), true );
+			$invalid     = in_array( $error_code, array( 'wp_store_download_corrupt', 'wp_store_download_empty' ), true ) || $zip_invalid;
 			if ( $not_found || $invalid ) {
 				WP_Store_Updater::invalidate_offer( $mapping );
 				$failed_tag = WP_Store_Release_Parser::tag_from_package_url( $package, $mapping['repo_full_name'] );
