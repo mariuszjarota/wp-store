@@ -35,6 +35,15 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 *
 	 * @return array Source.
 	 */
+	/**
+	 * Do not leak the rate-limit fixture into other test classes.
+	 *
+	 * @return void
+	 */
+	protected function tearDown(): void {
+		$GLOBALS['wp_store_test_limited_sources'] = array();
+	}
+
 	private function install_mapping() {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		WP_Store_Manifest::put(
