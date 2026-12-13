@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.9.8 -->
+<!-- WP_STORE_VERSION=1.9.9 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.9.9
+
+- **Self-healing GitHub catalog freshness** – stale cached entries trigger a bounded background catalog synchronization when the catalog is opened, so missed WP-Cron runs no longer leave the catalog stale indefinitely.
 
 ## What's new in 1.9.8
 

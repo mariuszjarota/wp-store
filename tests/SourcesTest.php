@@ -69,6 +69,72 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Cached catalogs without a successful refresh marker must be synchronized.
+	 *
+	 * @return void
+	 */
+	public function test_catalog_without_refresh_marker_needs_sync() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$key    = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key ] = array(
+			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+		);
+
+		$this->assertTrue( WP_Store_Sources::needs_catalog_sync() );
+	}
+
+	/**
+	 * Catalogs refreshed within twelve hours do not need another synchronization.
+	 *
+	 * @return void
+	 */
+	public function test_recent_catalog_does_not_need_sync() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$key    = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key ] = array(
+			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+		);
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time();
+
+		$this->assertFalse( WP_Store_Sources::needs_catalog_sync() );
+	}
+
+	/**
+	 * Catalogs older than twelve hours need synchronization even when their cache exists.
+	 *
+	 * @return void
+	 */
+	public function test_expired_catalog_needs_sync() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$key    = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key ] = array(
+			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+		);
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time() - 12 * HOUR_IN_SECONDS - 1;
+
+		$this->assertTrue( WP_Store_Sources::needs_catalog_sync() );
+	}
+
+	/**
+	 * Report refresh failures even when a last-known catalog can still be displayed.
+	 *
+	 * @return void
+	 */
+	public function test_catalog_refresh_reports_api_failure_when_stale_cache_exists() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$key    = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key . '_stale' ] = array(
+			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+		);
+		$GLOBALS['wp_store_test_github_response'] = new WP_Error( 'wp_store_github_rate_limit', 'rate limited' );
+
+		$result = WP_Store_Sources::refresh_catalogs();
+
+		$this->assertFalse( $result['done'] );
+		$this->assertSame( 'rate limited', $result['error'] );
+	}
+
+	/**
 	 * Revalidate a repository version and update both current and stale catalog caches.
 	 *
 	 * @return void
