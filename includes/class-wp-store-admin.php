@@ -833,6 +833,11 @@ final class WP_Store_Admin {
 				throw new RuntimeException( 'Unknown manual update-check stage.' );
 			}
 
+			$held_step_lock = get_option( $step_lock_key, array() );
+			if ( ! is_array( $held_step_lock ) || ! isset( $held_step_lock['token'] ) || ! hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
+				wp_send_json_error( array( 'code' => 'wp_store_check_step_lock_lost', 'message' => __( 'Etap kontroli wygasł. Bezpiecznie ponawiam sprawdzanie.', 'wp-store' ) ), 409 );
+			}
+
 			if ( 'finalize' !== $job['stage'] ) {
 				$job['updated'] = time();
 				update_option( 'wp_store_manual_check_job', $job, false );
@@ -903,7 +908,10 @@ final class WP_Store_Admin {
 		} catch ( Throwable $exception ) {
 			error_log( '[WP Store] Manual update-check stage ' . sanitize_key( $stage ) . ' failed: ' . get_class( $exception ) );
 			delete_transient( 'wps_manual_check' );
-			delete_option( $step_lock_key );
+			$held_step_lock = get_option( $step_lock_key, array() );
+			if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
+				delete_option( $step_lock_key );
+			}
 			delete_option( 'wp_store_manual_check_job' );
 			if ( get_option( $lock_key ) === $job_id ) {
 				delete_option( $lock_key );
