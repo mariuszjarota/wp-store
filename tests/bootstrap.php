@@ -255,6 +255,7 @@ function wp_clean_themes_cache( $clear_update_cache = true ) {
  */
 function wp_update_plugins() {
 	++$GLOBALS['wp_store_test_update_checks']['plugins'];
+	$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array( 'checked' => array(), 'response' => array() );
 }
 
 /**
@@ -264,6 +265,7 @@ function wp_update_plugins() {
  */
 function wp_update_themes() {
 	++$GLOBALS['wp_store_test_update_checks']['themes'];
+	$GLOBALS['wp_store_test_site_transients']['update_themes'] = (object) array( 'checked' => array(), 'response' => array() );
 }
 
 /**
