@@ -807,13 +807,16 @@ final class WP_Store_Sources {
 	 * @param array  $source     GitHub source.
 	 * @param array  $repository Slim repository record.
 	 * @param string $path       Repository-relative image path.
-	 * @return string|false A 40-character Git blob SHA, or false when unavailable.
+	 * @return string|false|WP_Error A Git blob SHA, false when missing, or a request error.
 	 */
 	private static function asset_revision( $source, $repository, $path ) {
 		$url = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/contents/' . implode( '/', array_map( 'rawurlencode', explode( '/', $path ) ) );
 		$branch = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'HEAD';
 		$response = WP_Store_GitHub::get( $url . '?ref=' . rawurlencode( $branch ), $source );
-		if ( is_wp_error( $response ) || ! is_array( $response ) || empty( $response['sha'] ) || ! is_string( $response['sha'] ) || 1 !== preg_match( '/^[a-f0-9]{40}$/i', $response['sha'] ) ) {
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if ( ! is_array( $response ) || empty( $response['sha'] ) || ! is_string( $response['sha'] ) || 1 !== preg_match( '/^[a-f0-9]{40}$/i', $response['sha'] ) ) {
 			return false;
 		}
 		return strtolower( $response['sha'] );
@@ -1076,12 +1079,20 @@ final class WP_Store_Sources {
 		$image          = '';
 		$image_asset    = '';
 		$image_revision = '';
+		$asset_problem   = false;
 		if ( ! empty( $repository['private'] ) ) {
 			// A private image cannot be loaded by the browser: it is served by an
 			// authenticated endpoint of this plugin, so the token never leaves the server.
 			foreach ( $candidates as $icon_path ) {
 				if ( isset( $inspection['files'][ $icon_path ] ) && 'file' === $inspection['files'][ $icon_path ] ) {
 					$image_revision = self::asset_revision( $source, $repository, $icon_path );
+					if ( is_wp_error( $image_revision ) ) {
+						if ( is_array( $cached ) ) {
+							return $cached;
+						}
+						$asset_problem = true;
+						break;
+					}
 					if ( false !== $image_revision ) {
 						$image_asset = $icon_path;
 						break;
@@ -1094,6 +1105,13 @@ final class WP_Store_Sources {
 				$found = WP_Store_GitHub::raw( $full_name, $branch, $icon_path, true );
 				if ( true === $found ) {
 					$image_revision = self::asset_revision( $source, $repository, $icon_path );
+					if ( is_wp_error( $image_revision ) ) {
+						if ( is_array( $cached ) ) {
+							return $cached;
+						}
+						$asset_problem = true;
+						break;
+					}
 					if ( false !== $image_revision ) {
 						$image = add_query_arg( 'v', $image_revision, 'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) ) );
 						break;
@@ -1124,7 +1142,7 @@ final class WP_Store_Sources {
 			'description'  => sanitize_text_field( $description ),
 			'signature'    => $signature,
 		);
-		set_transient( $cache_key, $metadata, is_wp_error( $problem ) ? 15 * MINUTE_IN_SECONDS : 30 * DAY_IN_SECONDS );
+		set_transient( $cache_key, $metadata, is_wp_error( $problem ) || $asset_problem ? 15 * MINUTE_IN_SECONDS : 30 * DAY_IN_SECONDS );
 		return $metadata;
 	}
 
