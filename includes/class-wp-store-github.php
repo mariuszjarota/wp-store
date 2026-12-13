@@ -616,15 +616,17 @@ final class WP_Store_GitHub {
 		$record = is_array( $record ) ? $record : array();
 		if ( '' === $tag ) {
 			$release = self::release( $source, $full_name );
-			if ( is_wp_error( $release ) ) {
-				return $release;
+			if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
+				if ( $require_release_record ) {
+					return is_wp_error( $release ) ? $release : new WP_Error( 'wp_store_release_not_ready', __( 'The GitHub release has no installable version reference yet.', 'wp-store' ) );
+				}
+				// Manual catalog installs may still use the repository's default branch.
+				$tag = 'HEAD';
+			} else {
+				$tag = (string) $release['tag_name'];
+				$record = get_transient( self::release_key( $full_name ) );
+				$record = is_array( $record ) ? $record : array();
 			}
-			if ( empty( $release['tag_name'] ) ) {
-				return new WP_Error( 'wp_store_release_not_ready', __( 'The GitHub release has been detected, but its package metadata is not ready yet. Wait briefly and check for updates again.', 'wp-store' ) );
-			}
-			$tag = (string) $release['tag_name'];
-			$record = get_transient( self::release_key( $full_name ) );
-			$record = is_array( $record ) ? $record : array();
 		}
 		// The update path must never resolve a different cached release than the one it offered.
 		if ( $require_release_record && ! WP_Store_Release_Parser::release_reference_is_ready( $record, $tag ) ) {
