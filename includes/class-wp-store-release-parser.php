@@ -145,6 +145,12 @@ final class WP_Store_Release_Parser {
 			if ( '.zip' !== strtolower( substr( (string) $asset['name'], -4 ) ) || 0 !== strpos( $url, $prefix ) ) {
 				continue;
 			}
+			if ( isset( $asset['state'] ) && 'uploaded' !== $asset['state'] ) {
+				continue;
+			}
+			if ( isset( $asset['size'] ) && absint( $asset['size'] ) < 1 ) {
+				continue;
+			}
 			$zips[ strtolower( (string) $asset['name'] ) ] = $url;
 		}
 		foreach ( array( $slug . '-' . $version . '.zip', $slug . '.zip' ) as $wanted ) {
@@ -161,10 +167,32 @@ final class WP_Store_Release_Parser {
 	 * @param array $release Normalized release record.
 	 * @return bool
 	 */
-	public static function release_is_ready( $release ) {
-		return is_array( $release )
-			&& ! empty( $release['tag_name'] )
-			&& ! empty( $release['assets_loaded'] );
+	public static function release_is_ready( $release, $now = null, $asset_grace = 120 ) {
+		if ( ! is_array( $release ) || empty( $release['tag_name'] ) || empty( $release['assets_loaded'] ) ) {
+			return false;
+		}
+		if ( ! empty( $release['private'] ) || 'tags' === ( isset( $release['via'] ) ? $release['via'] : '' ) ) {
+			return true;
+		}
+		$assets = isset( $release['assets'] ) && is_array( $release['assets'] ) ? $release['assets'] : array();
+		foreach ( $assets as $asset ) {
+			if ( ! is_array( $asset ) ) {
+				continue;
+			}
+			$uploaded = ! isset( $asset['state'] ) || 'uploaded' === $asset['state'];
+			$has_size = ! isset( $asset['size'] ) || absint( $asset['size'] ) > 0;
+			if ( $uploaded && $has_size ) {
+				return true;
+			}
+		}
+		if ( ! empty( $assets ) ) {
+			return false;
+		}
+		// GitHub can expose the release/tag before its build ZIP is attached.
+		// Avoid publishing a source-archive fallback during this short propagation window.
+		$published = ! empty( $release['published_at'] ) ? strtotime( $release['published_at'] ) : false;
+		$now       = null === $now ? time() : (int) $now;
+		return ! $published || $now - $published >= max( 0, (int) $asset_grace );
 	}
 
 	/**
@@ -175,6 +203,37 @@ final class WP_Store_Release_Parser {
 	 */
 	public static function retryable_download_status( $status ) {
 		return in_array( (int) $status, array( 404, 408, 425, 429, 500, 502, 503, 504 ), true );
+	}
+
+	/**
+	 * Extract the immutable tag from a supported GitHub package URL.
+	 *
+	 * @param string $url        Package URL.
+	 * @param string $full_name  Expected owner/repository.
+	 * @return string
+	 */
+	public static function tag_from_package_url( $url, $full_name ) {
+		$parts = explode( '/', trim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' ) );
+		$repo  = '';
+		if ( isset( $parts[0] ) && 'repos' === $parts[0] && isset( $parts[1], $parts[2] ) ) {
+			$repo = rawurldecode( $parts[1] ) . '/' . rawurldecode( $parts[2] );
+			if ( isset( $parts[3], $parts[4] ) && 'zipball' === $parts[3] ) {
+				$tag = rawurldecode( $parts[4] );
+				return 0 === strcasecmp( $repo, $full_name ) ? $tag : '';
+			}
+		} elseif ( isset( $parts[0], $parts[1] ) ) {
+			$repo = rawurldecode( $parts[0] ) . '/' . rawurldecode( $parts[1] );
+			if ( isset( $parts[2], $parts[3], $parts[4], $parts[5] ) && 'archive' === $parts[2] && 'refs' === $parts[3] && 'tags' === $parts[4] ) {
+				$tag = rawurldecode( $parts[5] );
+				$tag = preg_replace( '/\\.zip$/i', '', $tag );
+				return 0 === strcasecmp( $repo, $full_name ) ? $tag : '';
+			}
+			if ( isset( $parts[2], $parts[3], $parts[4], $parts[5] ) && 'releases' === $parts[2] && 'download' === $parts[3] ) {
+				$tag = rawurldecode( $parts[4] );
+				return 0 === strcasecmp( $repo, $full_name ) ? $tag : '';
+			}
+		}
+		return '';
 	}
 
 	/**
