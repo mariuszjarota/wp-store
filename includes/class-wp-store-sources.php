@@ -1096,7 +1096,7 @@ final class WP_Store_Sources {
 	 *
 	 * @param array $source GitHub source.
 	 * @param array $repository Slim repository record.
-	 * @return array
+	 * @return array|WP_Error
 	 */
 	private static function repository_metadata( $source, $repository ) {
 		$full_name = $source['owner'] . '/' . $repository['name'];
