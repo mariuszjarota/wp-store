@@ -198,7 +198,10 @@ final class WP_Store_Views {
 			}
 			foreach ( $map as $entry ) {
 				if ( $entry['file'] === $identifier ) {
-					$map[ sanitize_title( $repo_parts[1] ) ] = $entry;
+					$repo_slug = sanitize_title( $repo_parts[1] );
+					if ( ! isset( $map[ $repo_slug ] ) || $map[ $repo_slug ]['file'] === $identifier ) {
+						$map[ $repo_slug ] = $entry;
+					}
 					break;
 				}
 			}
