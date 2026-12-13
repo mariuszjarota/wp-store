@@ -76,7 +76,21 @@ final class WP_Store_Sources {
 	 */
 	public static function all() {
 		$sources = get_option( self::OPT, array() );
-		return is_array( $sources ) ? $sources : array();
+		if ( ! is_array( $sources ) ) {
+			return array();
+		}
+		$legacy_priority = false;
+		foreach ( $sources as &$source ) {
+			if ( is_array( $source ) && array_key_exists( 'priority', $source ) ) {
+				unset( $source['priority'] );
+				$legacy_priority = true;
+			}
+		}
+		unset( $source );
+		if ( $legacy_priority ) {
+			update_option( self::OPT, $sources, false );
+		}
+		return $sources;
 	}
 
 	/**
