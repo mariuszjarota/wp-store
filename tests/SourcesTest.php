@@ -561,6 +561,14 @@ final class WP_Store_Sources_Test extends TestCase {
 				'label'     => 'Completely Different Plugin',
 				'author'    => 'Someone Else',
 			),
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'wp-security',
+				'full'      => 'ExampleOrg/wp-security-old-cache',
+				'type'      => 'plugin',
+				'label'     => 'WP Security',
+				'author'    => 'Mariusz Jarota',
+			),
 		);
 		$candidates = WP_Store_Sources::plugin_candidates(
 			'wp-security/wp-security.php',

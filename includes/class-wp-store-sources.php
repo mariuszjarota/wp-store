@@ -1678,7 +1678,10 @@ final class WP_Store_Sources {
 
 		foreach ( self::all_repos( 'plugin' ) as $repository ) {
 			$repository_file   = isset( $repository['plugin_file'] ) ? ltrim( (string) $repository['plugin_file'], '/' ) : '';
-			$file_match        = '' !== $repository_file && 0 === strcasecmp( $repository_file, $plugin_file );
+			if ( '' === $repository_file || 0 !== validate_file( $repository_file ) ) {
+				continue;
+			}
+			$file_match = 0 === strcasecmp( $repository_file, $plugin_file );
 			$repository_name   = isset( $repository['label'] ) ? trim( sanitize_text_field( (string) $repository['label'] ) ) : '';
 			$name_match        = '' !== $installed_name && '' !== $repository_name && 0 === strcasecmp( $repository_name, $installed_name );
 			$repository_author = isset( $repository['author'] ) ? trim( wp_strip_all_tags( (string) $repository['author'] ) ) : '';
