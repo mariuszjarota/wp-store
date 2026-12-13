@@ -583,7 +583,7 @@ final class WP_Store_GitHub {
 		}
 		$ttl     = (int) apply_filters( 'wp_store_release_ttl', 10 * MINUTE_IN_SECONDS, $full_name );
 		$fresh   = ! $force && ! empty( $record['tag_name'] ) && time() - (int) ( isset( $record['checked_at'] ) ? $record['checked_at'] : 0 ) < $ttl;
-		$pending = isset( $record['visibility'] ) && 'public' === $record['visibility'] && ! WP_Store_Release_Parser::release_is_ready( self::public_release( $record ) );
+		$pending = ! WP_Store_Release_Parser::release_is_ready( self::public_release( $record ) );
 		$recent  = time() - (int) ( isset( $record['details_attempt_at'] ) ? $record['details_attempt_at'] : 0 ) < 30;
 		if ( $fresh && ( $light || ! $pending || $recent ) ) {
 			return self::public_release( $record );
