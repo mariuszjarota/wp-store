@@ -80,14 +80,38 @@ final class WP_Store_Sources {
 			return array();
 		}
 		$legacy_priority = false;
-		foreach ( $sources as &$source ) {
-			if ( is_array( $source ) && array_key_exists( 'priority', $source ) ) {
+		$order           = array();
+		$index           = 0;
+		foreach ( $sources as $id => &$source ) {
+			if ( is_array( $source ) ) {
+				if ( array_key_exists( 'priority', $source ) ) {
+					$legacy_priority = true;
+				}
+				$owner    = isset( $source['owner'] ) ? strtolower( (string) $source['owner'] ) : '';
+				$priority = isset( $source['priority'] ) ? absint( $source['priority'] ) : ( 'mariuszjarota' === $owner ? 10 : 100 );
+				$order[]  = array(
+					'id'       => $id,
+					'priority' => $priority,
+					'index'    => $index,
+				);
 				unset( $source['priority'] );
-				$legacy_priority = true;
 			}
+			++$index;
 		}
 		unset( $source );
 		if ( $legacy_priority ) {
+			usort(
+				$order,
+				static function ( $left, $right ) {
+					$priority_order = $left['priority'] <=> $right['priority'];
+					return 0 !== $priority_order ? $priority_order : $left['index'] <=> $right['index'];
+				}
+			);
+			$ordered = array();
+			foreach ( $order as $entry ) {
+				$ordered[ $entry['id'] ] = $sources[ $entry['id'] ];
+			}
+			$sources = $ordered + $sources;
 			update_option( self::OPT, $sources, false );
 		}
 		return $sources;
