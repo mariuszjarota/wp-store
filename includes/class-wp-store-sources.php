@@ -983,7 +983,7 @@ final class WP_Store_Sources {
 			$templates = self::list_dir( $source, $repository, 'templates' );
 			if ( is_array( $templates ) ) {
 				foreach ( $templates as $path => $kind ) {
-					$result['files'][ 'templates/' . $path ] = $kind;
+					$result['files'][ $path ] = $kind;
 				}
 			} elseif ( is_wp_error( $templates ) && ! isset( $result['files']['index.php'] ) ) {
 				$result['error'] = $templates;
