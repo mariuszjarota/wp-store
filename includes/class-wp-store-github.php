@@ -681,8 +681,10 @@ final class WP_Store_GitHub {
 		}
 
 		$max_attempts = 3;
+		$attempts     = 0;
 		$last_status  = 0;
 		for ( $attempt = 1; $attempt <= $max_attempts; $attempt++ ) {
+			$attempts = $attempt;
 			$file = wp_tempnam( $url );
 			if ( ! $file ) {
 				return new WP_Error( 'wp_store_temp_file', __( 'Could not create a temporary package file.', 'wp-store' ) );
