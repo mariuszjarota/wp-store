@@ -61,19 +61,88 @@
 		return res && res.data && res.data.message ? res.data.message : t.failed;
 	}
 
-	function toast(text, isError) {
+	/**
+	 * Display a status-aware, accessible notification.
+	 *
+	 * @param {string} text    Notification text.
+	 * @param {string} status  One of success, info or error. Boolean values are
+	 *                         retained for compatibility with existing callers.
+	 * @return {void}
+	 */
+	function toast(text, status) {
 		var box = $( '.wps-toasts' );
 		if ( ! box) {
 			return; }
-		var el         = document.createElement( 'div' );
-		el.className   = 'wps-toast' + (isError ? ' is-error' : '');
-		el.textContent = text;
+
+		var kind = 'success';
+		if ( 'error' === status || true === status) {
+			kind = 'error';
+		} else if ( 'info' === status) {
+			kind = 'info';
+		}
+
+		var icons = {
+			success: '✓',
+			info:    'i',
+			error:   '!'
+		};
+		var labels = {
+			success: t.notificationSuccess || 'Sukces',
+			info:    t.notificationInfo || 'Informacja',
+			error:   t.notificationError || 'Błąd'
+		};
+		var el       = document.createElement( 'div' );
+		var icon     = document.createElement( 'span' );
+		var content  = document.createElement( 'span' );
+		var title    = document.createElement( 'strong' );
+		var detail   = document.createElement( 'span' );
+		var duration = 'error' === kind ? 8000 : 6000;
+
+		el.className = 'wps-toast is-' + kind;
+		el.setAttribute( 'role', 'status' );
+		el.setAttribute( 'aria-live', 'error' === kind ? 'assertive' : 'polite' );
+		el.setAttribute( 'aria-atomic', 'true' );
+		icon.className = 'wps-toast__icon';
+		icon.setAttribute( 'aria-hidden', 'true' );
+		icon.textContent = icons[kind];
+		content.className = 'wps-toast__content';
+		title.className = 'wps-toast__title';
+		title.textContent = labels[kind];
+		detail.className = 'wps-toast__message';
+		detail.textContent = String( text );
+		content.appendChild( title );
+		content.appendChild( detail );
+		el.appendChild( icon );
+		el.appendChild( content );
 		box.appendChild( el );
-		setTimeout(
+
+		// Avoid covering the interface with a backlog of stale notifications.
+		while (box.children.length > 4) {
+			box.removeChild( box.firstElementChild );
+		}
+
+		var remove = function () {
+			if ( ! el.parentNode) {
+				return; }
+			el.classList.add( 'is-leaving' );
+			window.setTimeout(
+				function () {
+					if (el.parentNode) {
+						el.parentNode.removeChild( el ); }
+				},
+				220
+			);
+		};
+		var timer = window.setTimeout( remove, duration );
+		el.addEventListener(
+			'mouseenter',
 			function () {
-				if (el.parentNode) {
-					el.parentNode.removeChild( el ); } },
-			isError ? 7000 : 3500
+				window.clearTimeout( timer ); }
+		);
+		el.addEventListener(
+			'mouseleave',
+			function () {
+				timer = window.setTimeout( remove, 1800 ); }
 		);
 	}
 
