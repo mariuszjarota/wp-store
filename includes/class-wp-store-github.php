@@ -673,7 +673,7 @@ final class WP_Store_GitHub {
 	 * @param array  $source Source credentials.
 	 * @return string|WP_Error
 	 */
-	public static function download( $url, $source ) {
+	public static function download( $url, $source, $type = '', $slug = '' ) {
 		$is_api  = 0 === strpos( $url, 'https://api.github.com/' );
 		$headers = self::headers( $source, $is_api );
 		if ( is_wp_error( $headers ) ) {
@@ -683,50 +683,77 @@ final class WP_Store_GitHub {
 			return new WP_Error( 'wp_store_package_url', __( 'The package URL is not an allowed GitHub URL.', 'wp-store' ) );
 		}
 
-		$max_attempts = 3;
-		$attempts     = 0;
-		$last_status  = 0;
-		for ( $attempt = 1; $attempt <= $max_attempts; $attempt++ ) {
-			$attempts = $attempt;
-			$file = wp_tempnam( $url );
-			if ( ! $file ) {
-				return new WP_Error( 'wp_store_temp_file', __( 'Could not create a temporary package file.', 'wp-store' ) );
-			}
-			$response = wp_safe_remote_get(
-				$url,
-				array(
-					'timeout'             => 120,
-					'redirection'         => 5,
-					'reject_unsafe_urls'  => true,
-					'stream'              => true,
-					'filename'            => $file,
-					'limit_response_size' => 125829120,
-					'headers'             => $headers,
-				)
-			);
-			if ( is_wp_error( $response ) ) {
+		return WP_Store_Package_Retry::run(
+			static function ( $attempt ) use ( $url, $headers, $type, $slug ) {
+				unset( $attempt );
+				$file = wp_tempnam( $url );
+				if ( ! $file ) {
+					return new WP_Error( 'wp_store_temp_file', __( 'Could not create a temporary package file.', 'wp-store' ) );
+				}
+				$response = wp_safe_remote_get(
+					$url,
+					array(
+						'timeout'             => 120,
+						'redirection'         => 5,
+						'reject_unsafe_urls'  => true,
+						'stream'              => true,
+						'filename'            => $file,
+						'limit_response_size' => 125829120,
+						'headers'             => $headers,
+					)
+				);
+				if ( is_wp_error( $response ) ) {
+					wp_delete_file( $file );
+					return new WP_Error(
+						'wp_store_download_transport',
+						sprintf(
+							/* translators: %s: transport error. */
+							__( 'GitHub package request failed: %s', 'wp-store' ),
+						$response->get_error_message()
+					),
+					array( 'retryable' => true )
+					);
+				}
+				$status = (int) wp_remote_retrieve_response_code( $response );
+				if ( $status >= 200 && $status < 300 && is_file( $file ) && filesize( $file ) > 0 ) {
+					if ( in_array( $type, array( 'plugin', 'theme' ), true ) ) {
+						$valid = WP_Store_Zip::validate( $file, $type, $slug );
+						if ( ! is_wp_error( $valid ) ) {
+							return $file;
+						}
+						wp_delete_file( $file );
+						if ( 'wp_store_zip_invalid' === $valid->get_error_code() ) {
+							return new WP_Error( 'wp_store_download_corrupt', __( 'GitHub returned an incomplete or corrupt ZIP archive.', 'wp-store' ), array( 'retryable' => true, 'status' => $status ) );
+						}
+						return $valid;
+					}
+					return $file;
+				}
 				wp_delete_file( $file );
-				return $response;
-			}
-			$last_status = (int) wp_remote_retrieve_response_code( $response );
-			if ( $last_status >= 200 && $last_status < 300 && is_file( $file ) && filesize( $file ) > 0 ) {
-				return $file;
-			}
-			wp_delete_file( $file );
-			if ( ( 200 !== $last_status && ! WP_Store_Release_Parser::retryable_download_status( $last_status ) ) || $attempt === $max_attempts ) {
-				break;
-			}
-			// Short, bounded backoff for GitHub release/asset propagation.
-			usleep( 250000 * $attempt );
-		}
-		return new WP_Error(
-			'wp_store_download_failed',
-			sprintf(
-				/* translators: 1: HTTP status code, 2: number of attempts. */
-				__( 'GitHub package download failed (HTTP %1$d) after %2$d attempt(s). If the release was just published, wait briefly and try the update again.', 'wp-store' ),
-				$last_status,
-				$attempts
-			)
+				if ( 429 === $status ) {
+					$retry_after = wp_remote_retrieve_header( $response, 'retry-after' );
+					$retry_after = is_scalar( $retry_after ) ? trim( (string) $retry_after ) : '';
+					$message     = __( 'GitHub rate-limited the package download. Wait before trying again.', 'wp-store' );
+					if ( '' !== $retry_after ) {
+						$message .= ' ' . sprintf(
+							/* translators: %s: Retry-After header value. */
+							__( 'Retry-After: %s.', 'wp-store' ),
+						$retry_after
+						);
+					}
+					return new WP_Error( 'wp_store_download_rate_limited', $message );
+				}
+				return new WP_Error(
+					'wp_store_download_failed',
+					sprintf(
+						/* translators: %d: HTTP response status code. */
+						__( 'GitHub package download failed (HTTP %d).', 'wp-store' ),
+					$status
+					),
+					array( 'retryable' => WP_Store_Release_Parser::retryable_download_status( $status ), 'status' => $status )
+				);
+			},
+			WP_Store_Package_Retry::MAX_ATTEMPTS
 		);
 	}
 }
