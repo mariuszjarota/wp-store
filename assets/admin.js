@@ -609,7 +609,7 @@
 								window.setTimeout( function () { window.location.reload(); }, 900 );
 								return;
 							}
-							if ( ( res.transport || ( res.data && 'wp_store_check_step_in_progress' === res.data.code ) ) && retries < 3) {
+							if ( ( res.transport || ( res.data && ( 'wp_store_check_step_in_progress' === res.data.code || 'wp_store_check_step_lock_lost' === res.data.code ) ) ) && retries < 3) {
 								retries += 1;
 								window.setTimeout( advance, 1000 * retries );
 								return;
