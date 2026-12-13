@@ -302,7 +302,7 @@ final class WP_Store_Zip {
 		// Validate the repository's discovered entry file, then restore the installed
 		// basename before WordPress replaces the existing plugin directory.
 		if ( isset( $pending['type'], $pending['repository_plugin_file'], $pending['plugin_file'] ) && 'plugin' === $pending['type'] && '' !== $pending['repository_plugin_file'] && '' !== $pending['plugin_file'] ) {
-			$repository_entry = str_replace( '\\\\', '/', trim( (string) $pending['repository_plugin_file'], '/' ) );
+			$repository_entry = trim( (string) $pending['repository_plugin_file'], '/' );
 			if ( 0 !== validate_file( $repository_entry ) ) {
 				return new WP_Error( 'wp_store_extract_plugin_path', __( 'The repository plugin entry path is invalid.', 'wp-store' ) );
 			}
