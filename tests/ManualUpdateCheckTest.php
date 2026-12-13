@@ -23,7 +23,7 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 		$GLOBALS['wp_store_test_release_calls']   = 0;
 		$GLOBALS['wp_store_test_release_force']   = false;
 		$GLOBALS['wp_store_test_release_strict']  = false;
-		$GLOBALS['wp_store_test_limited_until']   = 0;
+		$GLOBALS['wp_store_test_limited_sources']  = array();
 		$GLOBALS['wp_store_test_release']         = array(
 			'tag_name' => 'v2.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
@@ -165,8 +165,8 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_rate_limited_source_is_not_counted_as_verified() {
-		$this->install_mapping();
-		$GLOBALS['wp_store_test_limited_until'] = time() + 300;
+		$source = $this->install_mapping();
+		$GLOBALS['wp_store_test_limited_sources'][ $source['id'] ] = time() + 300;
 
 		$result = WP_Store_Updater::refresh_all( true, 0 );
 

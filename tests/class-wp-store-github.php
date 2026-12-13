@@ -104,8 +104,8 @@ class WP_Store_GitHub {
 	 * @return int
 	 */
 	public static function limited_until( $source ) {
-		unset( $source );
-		return isset( $GLOBALS['wp_store_test_limited_until'] ) ? (int) $GLOBALS['wp_store_test_limited_until'] : 0;
+		$id = isset( $source['id'] ) ? (string) $source['id'] : '';
+		return isset( $GLOBALS['wp_store_test_limited_sources'][ $id ] ) ? (int) $GLOBALS['wp_store_test_limited_sources'][ $id ] : 0;
 	}
 
 	/**
