@@ -202,7 +202,7 @@ final class WP_Store_Zip {
 			}
 			if ( 'theme' === $type && $root . '/style.css' === $name ) {
 				$contents = $archive->getFromIndex( $index );
-				if ( is_string( $contents ) && preg_match( '/^[\s\xEF\xBB\xBF]*\/\*[\s\S]{0,8192}?Theme Name\s*:/mi', $contents ) ) {
+				if ( is_string( $contents ) && preg_match( '/^[\s\xEF\xBB\xBF]*\/\*[\s\S]{0,8192}?Theme Name\s*:\s*[^ \t\r\n*][\s\S]*?\*\/', $contents ) ) {
 					$valid_metadata = true;
 				}
 			}
