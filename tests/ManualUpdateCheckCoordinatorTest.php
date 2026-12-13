@@ -131,6 +131,7 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$this->assertTrue( $response->data['done'] );
 		$this->assertSame( 'partial', $response->data['status'] );
 		$this->assertSame( 12345, get_option( 'wp_store_last_check' ) );
+		$this->assertSame( 'partial', $GLOBALS['wp_store_test_options']['wp_store_last_check_result'] ?? null );
 		$this->assertSame( 'partial', get_option( 'wp_store_last_check_result' ) );
 		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt' ) );
 		$this->assertFalse( get_option( 'wp_store_manual_check_job', false ) );
