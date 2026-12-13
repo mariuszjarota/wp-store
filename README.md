@@ -5,10 +5,6 @@
 
 # WP Store
 
-## What's new in 1.11.4
-
-- Make manual update checks safely resumable after ambiguous transport failures, recover stale job/step leases, and report partial source failures as completed results instead of gateway errors.
-
 **A GitHub-powered plugin and theme catalog, installer and source-aware updater for WordPress.**
 
 [![Version](https://img.shields.io/github/v/release/mariuszjarota/wp-store?display_name=tag&label=Version)](https://github.com/mariuszjarota/wp-store/releases)
