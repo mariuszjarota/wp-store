@@ -997,7 +997,7 @@ final class WP_Store_Admin {
 			}
 			$held_step_lock = get_option( $step_lock_key, array() );
 			if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
-				delete_option( $step_lock_key );
+				self::delete_option_if_unchanged( $step_lock_key, $held_step_lock );
 			}
 			$current_job = get_option( $job_key, false );
 			if ( is_array( $current_job ) && isset( $current_job['id'] ) && $current_job['id'] === $job_id ) {
@@ -1049,12 +1049,15 @@ final class WP_Store_Admin {
 				$failed_at = time();
 				update_option( 'wp_store_last_check_attempt', $failed_at, false );
 				update_option( 'wp_store_last_check_result', 'failed', false );
-				delete_option( $step_lock_key );
+				self::delete_option_if_unchanged( $step_lock_key, $held_step_lock );
 				$latest_job = get_option( $job_key, false );
 				if ( is_array( $latest_job ) && isset( $latest_job['id'] ) && $latest_job['id'] === $job_id ) {
 					self::delete_option_if_unchanged( $job_key, $latest_job );
 				}
-				delete_option( 'wp_store_manual_check_lock' );
+				$legacy_lock = get_option( 'wp_store_manual_check_lock', false );
+				if ( $legacy_lock === $job_id ) {
+					self::delete_option_if_unchanged( 'wp_store_manual_check_lock', $legacy_lock );
+				}
 				wp_send_json_error(
 					array(
 						'code'    => 'wp_store_check_stage_failed',
