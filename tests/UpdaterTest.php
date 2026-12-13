@@ -634,7 +634,7 @@ final class WP_Store_Updater_Test extends TestCase {
 			'new_version' => '9.9.9',
 			'package'     => 'https://downloads.wordpress.org/plugin/wp-security.9.9.9.zip',
 		);
-		$transient = (object) array(
+		$transient       = (object) array(
 			'checked'  => array( 'wp-security/wp-security.php' => '1.5.14' ),
 			'response' => array( 'wp-security/wp-security.php' => $wordpress_offer ),
 		);
@@ -648,5 +648,4 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( true, $result->response['wp-security/wp-security.php']->_wp_store_source );
 		$this->assertSame( 'repo-main.php', WP_Store_Manifest::by_file( 'wp-security/wp-security.php' )['repository_plugin_file'] );
 	}
-
 }

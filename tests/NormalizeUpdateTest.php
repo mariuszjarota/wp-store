@@ -136,5 +136,4 @@ final class WP_Store_Normalize_Update_Test extends TestCase {
 		$this->assertFileExists( $this->remote . '/wp-security/wp-security.php' );
 		$this->assertFileDoesNotExist( $source . '/repo-main.php' );
 	}
-
 }

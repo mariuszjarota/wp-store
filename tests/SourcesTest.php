@@ -523,7 +523,10 @@ final class WP_Store_Sources_Test extends TestCase {
 		);
 		$candidates = WP_Store_Sources::plugin_candidates(
 			'wp-security.php',
-			array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
+			array(
+				'Name'   => 'WP Security',
+				'Author' => 'Mariusz Jarota',
+			)
 		);
 		$this->assertCount( 1, $candidates );
 		$this->assertSame( 'ExampleOrg/security-suite', $candidates[0]['full'] );
@@ -538,19 +541,19 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
-				'source_id' => $source['id'],
-				'repo'      => 'wp-security',
-				'full'      => 'ExampleOrg/wp-security',
-				'type'      => 'plugin',
+				'source_id'   => $source['id'],
+				'repo'        => 'wp-security',
+				'full'        => 'ExampleOrg/wp-security',
+				'type'        => 'plugin',
 				'label'       => 'WP Security',
 				'author'      => 'Mariusz Jarota',
 				'plugin_file' => 'wp-security.php',
 			),
 			array(
-				'source_id' => $source['id'],
-				'repo'      => 'security-backup',
-				'full'      => 'ExampleOrg/security-backup',
-				'type'      => 'plugin',
+				'source_id'   => $source['id'],
+				'repo'        => 'security-backup',
+				'full'        => 'ExampleOrg/security-backup',
+				'type'        => 'plugin',
 				'label'       => 'WP Security',
 				'author'      => 'Mariusz Jarota',
 				'plugin_file' => 'repo-main.php',
@@ -574,7 +577,10 @@ final class WP_Store_Sources_Test extends TestCase {
 		);
 		$candidates = WP_Store_Sources::plugin_candidates(
 			'wp-security/wp-security.php',
-			array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
+			array(
+				'Name'   => 'WP Security',
+				'Author' => 'Mariusz Jarota',
+			)
 		);
 		$this->assertCount( 2, $candidates );
 		$this->assertSame(
@@ -605,7 +611,10 @@ final class WP_Store_Sources_Test extends TestCase {
 			array(),
 			WP_Store_Sources::plugin_candidates(
 				'wp-security/wp-security.php',
-				array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
+				array(
+					'Name'   => 'WP Security',
+					'Author' => 'Mariusz Jarota',
+				)
 			)
 		);
 	}
@@ -661,7 +670,10 @@ final class WP_Store_Sources_Test extends TestCase {
 		);
 		$candidates = WP_Store_Sources::plugin_candidates(
 			'wp-security/wp-security.php',
-			array( 'Name' => 'WP Security', 'Author' => '<a href="https://example.test">Mariusz Jarota</a>' )
+			array(
+				'Name'   => 'WP Security',
+				'Author' => '<a href="https://example.test">Mariusz Jarota</a>',
+			)
 		);
 		$this->assertCount( 1, $candidates );
 		$this->assertSame( 'repo-main.php', $candidates[0]['plugin_file'] );
@@ -686,13 +698,13 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertTrue(
 			WP_Store_Manifest::put(
 				array(
-				'source_id'              => 'github-exampleorg',
-				'repo_full_name'         => 'ExampleOrg/security-suite',
-				'type'                   => 'plugin',
-				'slug'                   => 'security-suite',
-				'plugin_file'            => 'wp-security/wp-security.php',
-				'repository_plugin_file' => 'repo-main.php',
-			)
+					'source_id'              => 'github-exampleorg',
+					'repo_full_name'         => 'ExampleOrg/security-suite',
+					'type'                   => 'plugin',
+					'slug'                   => 'security-suite',
+					'plugin_file'            => 'wp-security/wp-security.php',
+					'repository_plugin_file' => 'repo-main.php',
+				)
 			)
 		);
 		$manifest = WP_Store_Manifest::all();
@@ -719,7 +731,10 @@ final class WP_Store_Sources_Test extends TestCase {
 				'plugin_file' => 'repo-main.php',
 			),
 		);
-		$plugin_data = array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' );
+		$plugin_data = array(
+			'Name'   => 'WP Security',
+			'Author' => 'Mariusz Jarota',
+		);
 
 		$this->assertIsArray(
 			WP_Store_Sources::find_plugin_candidate( $source['id'], 'ExampleOrg/security-suite', 'wp-security/wp-security.php', $plugin_data )
@@ -733,5 +748,4 @@ final class WP_Store_Sources_Test extends TestCase {
 			WP_Store_Sources::find_plugin_candidate( 'github-someone-else', 'ExampleOrg/security-suite', 'wp-security/wp-security.php', $plugin_data )
 		);
 	}
-
 }

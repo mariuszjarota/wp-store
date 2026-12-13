@@ -718,10 +718,10 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$header = "<?php\n/*\nPlugin Name: WP Security\nAuthor: Mariusz Jarota\nVersion: 1.5.14\n*/\n";
 		$source = $this->source_with(
 			array(
-				'security-suite' => array(
+				'security-suite'      => array(
 					'repo'   => $this->repo( 'security-suite' ),
 					'routes' => array(
-						'/contents?ref=main'              => $this->listing( array( 'repo-main.php' => 'file' ) ),
+						'/contents?ref=main'               => $this->listing( array( 'repo-main.php' => 'file' ) ),
 						'/contents/repo-main.php?ref=main' => $this->file( $header ),
 					),
 				),
@@ -737,12 +737,14 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 
 		$candidates = WP_Store_Sources::plugin_candidates(
 			'wp-security/wp-security.php',
-			array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
+			array(
+				'Name'   => 'WP Security',
+				'Author' => 'Mariusz Jarota',
+			)
 		);
 
 		$this->assertCount( 1, $candidates );
 		$this->assertSame( 'ExampleOrg/security-suite', $candidates[0]['full'] );
 		$this->assertSame( 'repo-main.php', $candidates[0]['plugin_file'] );
 	}
-
 }

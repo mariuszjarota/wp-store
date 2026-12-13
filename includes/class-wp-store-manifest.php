@@ -44,13 +44,13 @@ final class WP_Store_Manifest {
 			return new WP_Error( 'wp_store_manifest_invalid', __( 'Invalid resource mapping.', 'wp-store' ) );
 		}
 		$mapping['slug'] = sanitize_title( $mapping['slug'] );
-		$key   = $mapping['type'] . ':' . $mapping['slug'];
-		$items = self::all();
+		$key             = $mapping['type'] . ':' . $mapping['slug'];
+		$items           = self::all();
 		if ( isset( $items[ $key ] ) ) {
 			$existing_file = 'plugin' === $mapping['type']
 				? ( isset( $items[ $key ]['plugin_file'] ) ? $items[ $key ]['plugin_file'] : '' )
 				: ( isset( $items[ $key ]['stylesheet'] ) ? $items[ $key ]['stylesheet'] : '' );
-			$new_file = 'plugin' === $mapping['type']
+			$new_file      = 'plugin' === $mapping['type']
 				? ( isset( $mapping['plugin_file'] ) ? $mapping['plugin_file'] : '' )
 				: ( isset( $mapping['stylesheet'] ) ? $mapping['stylesheet'] : '' );
 			if ( $existing_file !== $new_file && ( '' !== $existing_file || '' !== $new_file ) ) {
@@ -64,7 +64,7 @@ final class WP_Store_Manifest {
 			$existing_resource_file = 'plugin' === $mapping['type']
 				? ( isset( $existing_mapping['plugin_file'] ) ? $existing_mapping['plugin_file'] : '' )
 				: ( isset( $existing_mapping['stylesheet'] ) ? $existing_mapping['stylesheet'] : '' );
-			$new_resource_file = 'plugin' === $mapping['type']
+			$new_resource_file      = 'plugin' === $mapping['type']
 				? ( isset( $mapping['plugin_file'] ) ? $mapping['plugin_file'] : '' )
 				: ( isset( $mapping['stylesheet'] ) ? $mapping['stylesheet'] : '' );
 			if ( '' !== $new_resource_file && $existing_resource_file === $new_resource_file && $existing_key !== $key ) {
@@ -73,12 +73,12 @@ final class WP_Store_Manifest {
 		}
 		$items[ $key ] = array_merge(
 			array(
-				'plugin_file'             => '',
-				'repository_plugin_file'  => '',
-				'stylesheet'              => '',
-				'version'                 => '',
-				'updated_at'              => time(),
-				'source_pinned'           => false,
+				'plugin_file'            => '',
+				'repository_plugin_file' => '',
+				'stylesheet'             => '',
+				'version'                => '',
+				'updated_at'             => time(),
+				'source_pinned'          => false,
 			),
 			$mapping
 		);

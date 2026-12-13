@@ -925,7 +925,7 @@ final class WP_Store_Admin {
 			if ( 0 !== validate_file( $installed_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $installed_file ) ) {
 				self::go( 'installed', '', __( 'Zainstalowany plik wtyczki nie istnieje.', 'wp-store' ) );
 			}
-			$plugin_data        = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
+			$plugin_data         = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
 			$selected_repository = WP_Store_Sources::find_plugin_candidate( $source_id, $repo, $installed_file, $plugin_data );
 			if ( is_wp_error( $selected_repository ) ) {
 				self::go( 'installed', '', $selected_repository->get_error_message() );
@@ -979,8 +979,8 @@ final class WP_Store_Admin {
 		$mapping['repository_plugin_file'] = isset( $selected_repository['plugin_file'] ) ? sanitize_text_field( $selected_repository['plugin_file'] ) : '';
 		$mapping['source_id']              = $selected_repository['source_id'];
 		$mapping['repo_full_name']         = $selected_repository['full'];
-		$mapping['source_pinned']  = true;
-		$result                    = WP_Store_Manifest::put( $mapping );
+		$mapping['source_pinned']          = true;
+		$result                            = WP_Store_Manifest::put( $mapping );
 		if ( is_wp_error( $result ) ) {
 			self::go( 'installed', '', $result->get_error_message() );
 		}

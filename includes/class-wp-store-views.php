@@ -1002,7 +1002,7 @@ final class WP_Store_Views {
 					continue;
 				}
 				$is_current = isset( $current['source_id'], $current['repo_full_name'] ) && $current['source_id'] === $repository['source_id'] && 0 === strcasecmp( $current['repo_full_name'], $repository['full'] );
-				$options  .= '<option value="' . esc_attr( $repository['source_id'] . '|' . $repository['full'] ) . '" ' . selected( $is_current, true, false ) . '>' . esc_html( $repository['full'] ) . '</option>';
+				$options   .= '<option value="' . esc_attr( $repository['source_id'] . '|' . $repository['full'] ) . '" ' . selected( $is_current, true, false ) . '>' . esc_html( $repository['full'] ) . '</option>';
 			}
 		} else {
 			foreach ( $candidates as $repository ) {
