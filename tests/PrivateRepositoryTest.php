@@ -747,4 +747,37 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$this->assertSame( 'ExampleOrg/security-suite', $candidates[0]['full'] );
 		$this->assertSame( 'repo-main.php', $candidates[0]['plugin_file'] );
 	}
+	/**
+	 * Discover a valid plugin entry file beyond the first six root PHP files.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_discovery_scans_all_root_php_files() {
+		$files  = array();
+		$routes = array();
+		foreach ( array( 'one.php', 'two.php', 'three.php', 'four.php', 'five.php', 'six.php', 'seven.php', 'repo-main.php' ) as $file ) {
+			$files[ $file ] = 'file';
+			$routes[ '/contents/' . $file . '?ref=main' ] = $this->file(
+				'repo-main.php' === $file
+					? "<?php\n/*\nPlugin Name: Discovered Plugin\nAuthor: Example Author\n*/\n"
+					: "<?php\n// Internal library file.\n"
+			);
+		}
+		$routes['/contents?ref=main'] = $this->listing( $files );
+		$source = $this->source_with(
+			array(
+				'large-plugin' => array(
+					'repo'   => $this->repo( 'large-plugin' ),
+					'routes' => $routes,
+				),
+			)
+		);
+		$this->catalog( $source );
+
+		$repositories = WP_Store_Sources::all_repos( 'plugin' );
+		$this->assertCount( 1, $repositories );
+		$this->assertSame( 'repo-main.php', $repositories[0]['plugin_file'] );
+		$this->assertSame( 'Discovered Plugin', $repositories[0]['label'] );
+	}
+
 }
