@@ -743,7 +743,7 @@ final class WP_Store_Admin {
 				? maybe_serialize( $value )
 				: ( is_array( $value ) || is_object( $value ) ? serialize( $value ) : $value );
 		};
-		$updated = $wpdb->update(
+		$updated   = $wpdb->update(
 			$wpdb->options,
 			array( 'option_value' => $serialize( $new_value ) ),
 			array(
@@ -896,7 +896,12 @@ final class WP_Store_Admin {
 			);
 		}
 		set_transient( $throttle, $now, 60 );
-		wp_send_json_success( array( 'job_id' => $job_id, 'stage' => 'github' ) );
+		wp_send_json_success(
+			array(
+				'job_id' => $job_id,
+				'stage'  => 'github',
+			)
+		);
 	}
 
 	/**
@@ -908,7 +913,7 @@ final class WP_Store_Admin {
 	 *
 	 * @return void
 	 * @throws RuntimeException When the persisted job contains an unknown stage.
- * @throws Throwable When the JSON response is emitted by a test transport.
+	 * @throws Throwable When the JSON response is emitted by a test transport.
 	 */
 	public static function check_updates_step_ajax() {
 		check_ajax_referer( 'wp_store_ajax', 'nonce' );
@@ -1054,8 +1059,8 @@ final class WP_Store_Admin {
 				);
 			}
 
-			$counts = wp_get_update_data();
-			$errors = isset( $job['errors'] ) && is_array( $job['errors'] ) ? $job['errors'] : array();
+			$counts      = wp_get_update_data();
+			$errors      = isset( $job['errors'] ) && is_array( $job['errors'] ) ? $job['errors'] : array();
 			$finished_at = time();
 			update_option( 'wp_store_last_check_attempt', $finished_at, false );
 			update_option( 'wp_store_last_check_result', empty( $errors ) ? 'success' : 'partial', false );
@@ -1135,9 +1140,9 @@ final class WP_Store_Admin {
 			}
 			wp_send_json_error(
 				array(
-					'code'    => 'wp_store_check_step_lock_lost',
+					'code'        => 'wp_store_check_step_lock_lost',
 					'retry_after' => 2,
-					'message' => __( 'Etap kontroli został przejęty przez nowsze żądanie. Kontynuuj sprawdzanie.', 'wp-store' ),
+					'message'     => __( 'Etap kontroli został przejęty przez nowsze żądanie. Kontynuuj sprawdzanie.', 'wp-store' ),
 				),
 				409
 			);

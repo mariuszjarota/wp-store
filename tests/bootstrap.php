@@ -119,15 +119,15 @@ function get_option( $key, $default_value = false ) {
 /**
  * Store a test option using WordPress' update_option() signature.
  *
- * @param string         $key      Option key.
- * @param mixed          $value    Option value.
+ * @param string           $key      Option key.
+ * @param mixed            $value    Option value.
  * @param bool|string|null $autoload Whether the option is autoloaded.
  * @return bool
  */
 function update_option( $key, $value, $autoload = null ) {
 	unset( $autoload );
 	$GLOBALS['wp_store_test_option_updates'][] = array( $key, $value );
-	$GLOBALS['wp_store_test_options'][ $key ] = $value;
+	$GLOBALS['wp_store_test_options'][ $key ]  = $value;
 	return true;
 }
 
@@ -526,9 +526,9 @@ require dirname( __DIR__ ) . '/includes/class-wp-store-views.php';
 /**
  * Atomic WordPress option insert test double.
  *
- * @param string $key Option name.
- * @param mixed  $value Option value.
- * @param string $deprecated Deprecated argument.
+ * @param string      $key Option name.
+ * @param mixed       $value Option value.
+ * @param string      $deprecated Deprecated argument.
  * @param bool|string $autoload Autoload value.
  * @return bool
  */

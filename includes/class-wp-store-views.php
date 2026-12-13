@@ -1208,7 +1208,6 @@ final class WP_Store_Views {
 		$button = '<button type="button" class="wps-btn wps-btn--soft wps-check-updates">' . esc_html__( 'Sprawdź teraz', 'wp-store' ) . '</button>';
 		self::head( __( 'Aktualizacje', 'wp-store' ), $subtitle, $button );
 
-		
 		$rows    = array();
 		$plugins = get_site_transient( 'update_plugins' );
 		if ( is_object( $plugins ) && ! empty( $plugins->response ) ) {

@@ -24,15 +24,15 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$this->previous_wpdb = isset( $GLOBALS['wpdb'] ) ? $GLOBALS['wpdb'] : null;
-		$GLOBALS['wp_store_test_options']    = array();
-		$GLOBALS['wp_store_test_transients'] = array();
-		$GLOBALS['wp_store_test_filters']    = array();
-		$GLOBALS['wp_store_test_user_id']    = 1;
-		$GLOBALS['wp_store_test_uuid']       = 0;
-		$GLOBALS['wp_store_test_option_updates'] = array();
+		$this->previous_wpdb                            = isset( $GLOBALS['wpdb'] ) ? $GLOBALS['wpdb'] : null;
+		$GLOBALS['wp_store_test_options']               = array();
+		$GLOBALS['wp_store_test_transients']            = array();
+		$GLOBALS['wp_store_test_filters']               = array();
+		$GLOBALS['wp_store_test_user_id']               = 1;
+		$GLOBALS['wp_store_test_uuid']                  = 0;
+		$GLOBALS['wp_store_test_option_updates']        = array();
 		$GLOBALS['wp_store_test_update_data_exception'] = false;
-		$GLOBALS['wpdb'] = new class() {
+		$GLOBALS['wpdb']                                = new class() {
 			/**
 			 * Test options table name.
 			 *
@@ -59,13 +59,13 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 			 *
 			 * @param string $table Database table.
 			 * @param array  $where Where conditions.
-		 * @param array  $format Value formats.
-		 * @return int|false Number of deleted rows.
-		 */
+			 * @param array  $format Value formats.
+			 * @return int|false Number of deleted rows.
+			 */
 			public function delete( $table, $where, $format = null ) {
 				unset( $format );
 				if ( is_callable( $this->before_delete ) ) {
-					$callback           = $this->before_delete;
+					$callback            = $this->before_delete;
 					$this->before_delete = null;
 					call_user_func( $callback );
 				}
@@ -296,7 +296,12 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 				'available' => 1,
 				'total'     => 3,
 				'limited'   => true,
-				'errors'    => array( array( 'repository' => 'ExampleOrg/private', 'code' => 'wp_store_github_rate_limit' ) ),
+				'errors'    => array(
+					array(
+						'repository' => 'ExampleOrg/private',
+						'code'       => 'wp_store_github_rate_limit',
+					),
+				),
 			),
 			'',
 			false
@@ -396,7 +401,7 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		);
 		update_option( 'wp_store_last_check', 12345 );
 		$GLOBALS['wp_store_test_update_data_exception'] = true;
-		$_POST['job_id'] = $job_id;
+		$_POST['job_id']                                = $job_id;
 
 		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
 
@@ -432,7 +437,7 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 			'stage'   => 'github',
 		);
 		add_option( 'wp_store_manual_check_job', $job, '', false );
-		$_POST['job_id'] = $job_id;
+		$_POST['job_id']                = $job_id;
 		$GLOBALS['wpdb']->before_update = static function () use ( $new_job ) {
 			$GLOBALS['wp_store_test_options']['wp_store_manual_check_job'] = $new_job;
 		};
@@ -469,8 +474,8 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		add_option( 'wp_store_manual_check_job', $job, '', false );
 		$_POST['job_id'] = $job_id;
 
-		$response     = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
-		$stored_job   = get_option( 'wp_store_manual_check_job' );
+		$response   = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
+		$stored_job = get_option( 'wp_store_manual_check_job' );
 
 		$this->assertTrue( $response->success );
 		$this->assertSame( 200, $response->status );
