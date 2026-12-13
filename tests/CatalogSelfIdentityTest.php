@@ -20,14 +20,14 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 		$GLOBALS['wp_store_test_options']         = array( 'active_plugins' => array( 'wp-store/wp-store.php' ) );
 		$GLOBALS['wp_store_test_transients']      = array();
 		$GLOBALS['wp_store_test_site_transients'] = array();
-		$GLOBALS['wp_store_test_plugins']        = array(
+		$GLOBALS['wp_store_test_plugins']         = array(
 			'wp-store/wp-store.php' => array(
 				'Name'    => 'WP Store',
 				'Version' => '1.11.0',
 			),
 		);
-		$GLOBALS['wp_store_test_release']       = array( 'tag_name' => 'v1.9.10' );
-		$GLOBALS['wp_store_test_release_calls'] = 0;
+		$GLOBALS['wp_store_test_release']         = array( 'tag_name' => 'v1.9.10' );
+		$GLOBALS['wp_store_test_release_calls']   = 0;
 
 		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
 		$index->setAccessible( true );
@@ -66,7 +66,10 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 			'repo'        => $repository,
 			'private'     => false,
 			'url'         => 'https://github.com/mariuszjarota/wp-store',
-			'featured'    => array( 'label' => 'Recommended', 'detail' => 'Regression fixture' ),
+			'featured'    => array(
+				'label'  => 'Recommended',
+				'detail' => 'Regression fixture',
+			),
 		);
 	}
 
@@ -147,9 +150,9 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 	 */
 	public function test_self_catalog_keeps_a_genuine_newer_release_available() {
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.11.2' );
-		$item  = $this->self_item();
-		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
-		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+		$item                             = $this->self_item();
+		$state                            = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item                             = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
 
 		$this->assertSame( '1.11.2', $item['version'] );
 		$this->assertSame( 'available', $item['version_status'] );
@@ -162,10 +165,10 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 	 */
 	public function test_self_catalog_finds_a_newer_release_when_cached_version_equals_installed() {
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.11.2' );
-		$item  = $this->self_item();
-		$item['version'] = '1.11.0';
-		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
-		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+		$item                             = $this->self_item();
+		$item['version']                  = '1.11.0';
+		$state                            = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item                             = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
 
 		$this->assertSame( '1.11.2', $item['version'] );
 		$this->assertSame( 'available', $item['version_status'] );
@@ -182,7 +185,7 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 		$this->assertSame( 1, $GLOBALS['wp_store_test_release_calls'] );
 
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.11.2' );
-		$second = WP_Store_Updater::self_release_version();
+		$second                           = WP_Store_Updater::self_release_version();
 
 		$this->assertSame( '1.9.10', $second );
 		$this->assertSame( 1, $GLOBALS['wp_store_test_release_calls'] );
@@ -195,9 +198,9 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 	 */
 	public function test_missing_self_release_metadata_never_falls_back_to_older_catalog_version() {
 		$GLOBALS['wp_store_test_release'] = new WP_Error( 'github_unavailable', 'GitHub unavailable.' );
-		$item  = $this->self_item();
-		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
-		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+		$item                             = $this->self_item();
+		$state                            = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item                             = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
 
 		$this->assertSame( '1.11.0', $item['version'] );
 		$this->assertSame( 'installed', $item['version_status'] );
@@ -223,7 +226,7 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 	 */
 	public function test_self_file_survives_a_duplicate_derived_slug() {
 		$GLOBALS['wp_store_test_plugins'] = array(
-			'wp-store.php' => array(
+			'wp-store.php'          => array(
 				'Name'    => 'Unrelated root plugin',
 				'Version' => '0.1.0',
 			),
@@ -232,7 +235,7 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 				'Version' => '1.11.0',
 			),
 		);
-		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index                            = new ReflectionProperty( 'WP_Store_Views', 'index' );
 		$index->setAccessible( true );
 		$index->setValue( null, array() );
 
@@ -255,7 +258,7 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 				'Version' => '9.9.9',
 			),
 		);
-		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index                            = new ReflectionProperty( 'WP_Store_Views', 'index' );
 		$index->setAccessible( true );
 		$index->setValue( null, array() );
 

@@ -158,7 +158,7 @@ final class WP_Store_Views {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			$updates  = get_site_transient( 'update_plugins' );
 			$response = is_object( $updates ) && ! empty( $updates->response ) ? (array) $updates->response : array();
-			$plugins = get_plugins();
+			$plugins  = get_plugins();
 			foreach ( $plugins as $file => $data ) {
 				$slug = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 				if ( isset( $map[ $slug ] ) ) {
