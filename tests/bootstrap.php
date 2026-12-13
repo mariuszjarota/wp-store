@@ -595,23 +595,7 @@ function wp_generate_uuid4() {
 	return sprintf( '00000000-0000-4000-8000-%012d', $GLOBALS['wp_store_test_uuid'] );
 }
 
-/**
- * Simulate WordPress JSON responses by throwing an inspectable test exception.
- */
-if ( ! class_exists( 'WP_Store_Test_Json_Response' ) ) {
-	class WP_Store_Test_Json_Response extends RuntimeException {
-		public $success;
-		public $data;
-		public $status;
-
-		public function __construct( $success, $data, $status = 200 ) {
-			parent::__construct( 'WordPress JSON response' );
-			$this->success = (bool) $success;
-			$this->data = $data;
-			$this->status = (int) $status;
-		}
-	}
-}
+require __DIR__ . '/class-wp-store-test-json-response.php';
 
 /**
  * Send a successful JSON response in tests.
