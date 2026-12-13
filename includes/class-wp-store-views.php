@@ -144,7 +144,18 @@ final class WP_Store_Views {
 	}
 
 	/**
-	 * Lookup of installed resources by slug.
+	 * Build the stable index key for one configured GitHub repository.
+	 *
+	 * @param string $source_id Source identifier.
+	 * @param string $repo_full_name Canonical owner/repository.
+	 * @return string
+	 */
+	private static function repository_index_key( $source_id, $repo_full_name ) {
+		return '__wp_store_repo_' . md5( strtolower( trim( (string) $source_id ) . '|' . trim( (string) $repo_full_name ) ) );
+	}
+
+	/**
+	 * Lookup of installed resources by slug and canonical source identity.
 	 *
 	 * @param string $type Plugin or theme.
 	 * @return array
@@ -153,7 +164,8 @@ final class WP_Store_Views {
 		if ( isset( self::$index[ $type ] ) ) {
 			return self::$index[ $type ];
 		}
-		$map = array();
+		$map     = array();
+		$plugins = array();
 		if ( 'plugin' === $type ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			$updates  = get_site_transient( 'update_plugins' );
@@ -194,9 +206,9 @@ final class WP_Store_Views {
 				);
 			}
 		}
-		// A manifest links the actual plugin basename/stylesheet to its GitHub
-		// repository. Add the repository slug as an alias so catalog matching does
-		// not depend on the plugin's folder or main PHP filename.
+
+		// Explicit manifest ownership is indexed by the exact source/repository pair.
+		// The repository slug remains a display alias only; it is not proof of ownership.
 		$resource_mappings = WP_Store_Manifest::all();
 		if ( 'plugin' === $type ) {
 			// WP Store has a built-in updater mapping rather than a persisted manifest entry.
@@ -213,13 +225,81 @@ final class WP_Store_Views {
 			if ( '' === $identifier || 2 !== count( $repo_parts ) ) {
 				continue;
 			}
+			$matched_entry = null;
 			foreach ( $map as $entry ) {
-				if ( $entry['file'] === $identifier ) {
-					$repo_slug = sanitize_title( $repo_parts[1] );
+				if ( isset( $entry['file'] ) && $entry['file'] === $identifier ) {
+					$matched_entry = $entry;
+					$repo_slug     = sanitize_title( $repo_parts[1] );
 					if ( ! isset( $map[ $repo_slug ] ) || $map[ $repo_slug ]['file'] === $identifier ) {
 						$map[ $repo_slug ] = $entry;
 					}
 					break;
+				}
+			}
+			if ( is_array( $matched_entry ) && ! empty( $mapping['source_id'] ) && ! empty( $mapping['repo_full_name'] ) ) {
+				$map[ self::repository_index_key( $mapping['source_id'], $mapping['repo_full_name'] ) ] = array_merge(
+					$matched_entry,
+					array( 'source_pinned' => true )
+				);
+			}
+		}
+
+		// Reuse the repository discovery rules for unassigned installations. This
+		// index is built once per request, so catalog rows do not rescan every plugin.
+		if ( 'plugin' === $type ) {
+			foreach ( $plugins as $file => $data ) {
+				$entry = array(
+					'file'    => $file,
+					'active'  => is_plugin_active( $file ),
+					'update'  => isset( $response[ $file ] ),
+					'version' => isset( $data['Version'] ) ? $data['Version'] : '',
+				);
+				$mapping = WP_Store_Manifest::by_file( $file );
+				foreach ( WP_Store_Sources::plugin_candidates( $file, $data ) as $candidate ) {
+					if ( empty( $candidate['source_id'] ) || empty( $candidate['full'] ) ) {
+						continue;
+					}
+					$repo_key = self::repository_index_key( $candidate['source_id'], $candidate['full'] );
+					if ( is_array( $mapping ) ) {
+						$is_current_mapping = isset( $mapping['source_id'], $mapping['repo_full_name'] )
+							&& $mapping['source_id'] === $candidate['source_id']
+							&& 0 === strcasecmp( $mapping['repo_full_name'], $candidate['full'] );
+						if ( $is_current_mapping ) {
+							$candidate_entry = array_merge( $entry, array( 'source_pinned' => true ) );
+						} elseif ( isset( $mapping['source_id'] ) && 'wordpress.org' === $mapping['source_id'] ) {
+							// An administrator may explicitly move a WordPress.org install to GitHub.
+							$candidate_entry = array_merge( $entry, array( 'source_candidate' => true ) );
+						} else {
+							$candidate_entry = array_merge( $entry, array( 'source_conflict' => true ) );
+						}
+					} else {
+						$candidate_entry = array_merge( $entry, array( 'source_candidate' => true ) );
+					}
+					if ( ! isset( $map[ $repo_key ] ) ) {
+						$map[ $repo_key ] = $candidate_entry;
+						continue;
+					}
+					if ( isset( $map[ $repo_key ]['file'] ) && $map[ $repo_key ]['file'] === $file ) {
+						if ( ! empty( $candidate_entry['source_pinned'] ) ) {
+							$map[ $repo_key ] = $candidate_entry;
+						}
+						continue;
+					}
+					// A persisted mapping is authoritative over another discovered candidate.
+					if ( ! empty( $map[ $repo_key ]['source_pinned'] ) ) {
+						continue;
+					}
+					if ( ! empty( $candidate_entry['source_pinned'] ) ) {
+						$map[ $repo_key ] = $candidate_entry;
+						continue;
+					}
+					$map[ $repo_key ] = array(
+						'file'             => '',
+						'active'           => false,
+						'update'           => false,
+						'version'          => '',
+					'source_ambiguous' => true,
+				);
 				}
 			}
 		}
@@ -227,7 +307,6 @@ final class WP_Store_Views {
 		self::$index[ $type ] = $map;
 		return $map;
 	}
-
 	/**
 	 * Render the whole WP Store application.
 	 *
@@ -586,6 +665,9 @@ final class WP_Store_Views {
 	/**
 	 * Install state of a catalog item.
 	 *
+	 * GitHub plugins are matched by exact source/repository identity and the
+	 * repository discovery rules, not by a potentially colliding directory slug.
+	 *
 	 * @param array  $item Catalog item.
 	 * @param string $type Resource type.
 	 * @return array installed, file, active, update.
@@ -611,12 +693,19 @@ final class WP_Store_Views {
 			);
 		}
 
-		if ( isset( $index[ $slug ] ) ) {
-			$entry = $index[ $slug ];
-			// The synthetic self alias must not make a different GitHub repository
-			// appear installed merely because both repositories use the "wp-store" slug.
-			if ( 'plugin' === $type && 'wp-store' === $slug && isset( $entry['file'] )
-				&& WP_Store_Updater::self_mapping()['plugin_file'] === $entry['file']
+		if ( 'plugin' === $type && ! empty( $item['source'] ) && 'wordpress.org' !== $item['source'] && ! empty( $item['repo'] ) ) {
+			$repo_key = self::repository_index_key( $item['source'], $item['repo'] );
+			if ( isset( $index[ $repo_key ] ) ) {
+				$entry = $index[ $repo_key ];
+				if ( ! empty( $entry['source_ambiguous'] ) ) {
+					return array_merge( array( 'installed' => false ), $entry );
+				}
+				return array_merge( array( 'installed' => true ), $entry );
+			}
+			// Preserve the exact self-repository guard: a different GitHub
+			// repository must not inherit WP Store's built-in updater installation.
+			if ( 'wp-store' === $slug && isset( $index[ $slug ]['file'] )
+				&& WP_Store_Updater::self_mapping()['plugin_file'] === $index[ $slug ]['file']
 			) {
 				return array(
 					'installed' => false,
@@ -625,6 +714,35 @@ final class WP_Store_Views {
 					'update'    => false,
 					'version'   => '',
 				);
+			}
+			// A same-slug installation without matching identity is a collision,
+			// not permission to install a second copy over an unrelated plugin.
+			if ( isset( $index[ $slug ] ) ) {
+				return array(
+					'installed'      => false,
+					'file'           => $index[ $slug ]['file'],
+					'active'         => false,
+					'update'         => false,
+					'version'        => isset( $index[ $slug ]['version'] ) ? $index[ $slug ]['version'] : '',
+					'slug_conflict' => true,
+				);
+			}
+			return array(
+				'installed' => false,
+				'file'      => '',
+				'active'    => false,
+				'update'    => false,
+				'version'   => '',
+			);
+		}
+
+		if ( isset( $index[ $slug ] ) ) {
+			$entry = $index[ $slug ];
+			if ( 'plugin' === $type && 'wordpress.org' === ( isset( $item['source'] ) ? $item['source'] : '' ) ) {
+				$mapping = WP_Store_Manifest::by_file( $entry['file'] );
+				if ( is_array( $mapping ) && isset( $mapping['source_id'] ) && 'wordpress.org' !== $mapping['source_id'] ) {
+					return array_merge( array( 'installed' => true, 'source_conflict' => true ), $entry );
+				}
 			}
 			return array_merge( array( 'installed' => true ), $entry );
 		}
@@ -636,7 +754,6 @@ final class WP_Store_Views {
 			'version'   => '',
 		);
 	}
-
 	/**
 	 * Primary action control of an item.
 	 *
@@ -646,7 +763,37 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function action( $item, $type, $state ) {
+		if ( ! empty( $state['source_ambiguous'] ) ) {
+			echo '<span class="wps-state" data-wps-primary>' . esc_html__( 'Niejednoznaczna instalacja — sprawdź Zainstalowane', 'wp-store' ) . '</span>';
+			return;
+		}
+		if ( ! empty( $state['source_conflict'] ) ) {
+			echo '<span class="wps-state" data-wps-primary>' . esc_html__( 'Zainstalowana z innego źródła', 'wp-store' ) . '</span>';
+			return;
+		}
+		if ( ! empty( $state['slug_conflict'] ) ) {
+			echo '<span class="wps-state" data-wps-primary>' . esc_html__( 'Konflikt identyfikacji — sprawdź Zainstalowane', 'wp-store' ) . '</span>';
+			return;
+		}
+		if ( ! empty( $state['source_candidate'] ) ) {
+			if ( ! current_user_can( 'manage_options' ) ) {
+				echo '<span class="wps-state" data-wps-primary>' . esc_html__( 'Zainstalowana', 'wp-store' ) . '</span>';
+				return;
+			}
+			echo '<form class="wps-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="plugin"><input type="hidden" name="plugin_file" value="' . esc_attr( $state['file'] ) . '"><input type="hidden" name="target" value="' . esc_attr( $item['source'] . '|' . $item['repo'] ) . '">';
+			wp_nonce_field( 'wp_store_pin_source' );
+			echo '<button type="submit" class="wps-btn wps-btn--soft" data-wps-primary>' . esc_html__( 'Przypisz źródło aktualizacji', 'wp-store' ) . '</button></form>';
+			return;
+		}
 		if ( $state['installed'] ) {
+			if ( ! empty( $state['source_pinned'] ) && isset( $item['version_status'] ) && 'available' === $item['version_status'] && empty( $state['update'] ) ) {
+				if ( current_user_can( 'update_plugins' ) && current_user_can( 'update_themes' ) ) {
+					echo '<button type="button" class="wps-btn wps-btn--soft wps-check-updates" data-wps-primary>' . esc_html__( 'Sprawdź aktualizacje', 'wp-store' ) . '</button>';
+				} else {
+					echo '<span class="wps-state" data-wps-primary>' . esc_html__( 'Dostępna aktualizacja — sprawdź w Aktualizacje', 'wp-store' ) . '</span>';
+				}
+				return;
+			}
 			$data = ' data-type="' . esc_attr( $type ) . '" data-file="' . esc_attr( $state['file'] ) . '"';
 			if ( $state['update'] ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-primary data-wps-action="update"' . $data . '>' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $data is built from escaped attributes above.
@@ -734,8 +881,9 @@ final class WP_Store_Views {
 		}
 
 		$is_self_repository = isset( $item['repo'] ) && 0 === strcasecmp( trim( (string) $item['repo'] ), 'mariuszjarota/wp-store' );
-		$needs_refresh      = $is_self_repository || '' === $catalog_version
-			|| version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>' );
+		$normalized_installed = WP_Store_Release_Parser::normalize_version( $installed_version );
+		$normalized_catalog   = WP_Store_Release_Parser::normalize_version( $catalog_version );
+		$needs_refresh        = $is_self_repository || '' === $catalog_version || $normalized_installed !== $normalized_catalog;
 		if ( $needs_refresh ) {
 			if ( $is_self_repository ) {
 				// Reconcile self metadata even when it equals the installed version,

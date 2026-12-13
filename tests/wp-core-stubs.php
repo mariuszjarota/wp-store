@@ -35,6 +35,42 @@ if ( ! function_exists( 'is_multisite' ) ) {
 		return false;
 	}
 }
+if ( ! function_exists( 'esc_url' ) ) {
+	/**
+	 * Preserve URLs in rendered markup assertions.
+	 *
+	 * @param string $url URL.
+	 * @return string
+	 */
+	function esc_url( $url ) {
+		return (string) $url;
+	}
+}
+if ( ! function_exists( 'esc_attr' ) ) {
+	/**
+	 * Preserve attribute values in rendered markup assertions.
+	 *
+	 * @param string $text Attribute value.
+	 * @return string
+	 */
+	function esc_attr( $text ) {
+		return (string) $text;
+	}
+}
+if ( ! function_exists( 'esc_html__' ) ) {
+	/**
+	 * Return untranslated labels in rendered markup assertions.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Translation domain.
+	 * @return string
+	 */
+	function esc_html__( $text, $domain = 'default' ) {
+		unset( $domain );
+		return (string) $text;
+	}
+}
+
 if ( ! function_exists( 'do_action' ) ) {
 	/**
 	 * Ignore actions in tests.

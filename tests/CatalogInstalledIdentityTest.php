@@ -1,0 +1,438 @@
+<?php
+/**
+ * GitHub catalog installed-plugin identity regression tests (#117).
+ *
+ * @package WP_Store
+ */
+
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/wp-core-stubs.php';
+
+/**
+ * Catalog identity must use canonical repository and verified plugin identity.
+ */
+final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
+	/**
+	 * Configured source used by the catalog fixtures.
+	 *
+	 * @var array
+	 */
+	private $source;
+
+	/**
+	 * Reset installed plugins, caches and the request-local index.
+	 *
+	 * @return void
+	 */
+	protected function setUp(): void {
+		$GLOBALS['wp_store_test_options']         = array(
+			'active_plugins' => array( 'custom-dir/wp-security.php' ),
+		);
+		$GLOBALS['wp_store_test_transients']      = array();
+		$GLOBALS['wp_store_test_site_transients'] = array();
+		$GLOBALS['wp_store_test_option_updates']  = array();
+		$GLOBALS['wp_store_test_plugins']         = array(
+			'custom-dir/wp-security.php' => array(
+				'Name'    => 'WP Security',
+				'Author'  => 'Mariusz Jarota',
+				'Version' => '1.5.14',
+			),
+		);
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.5.17' );
+		$GLOBALS['wp_store_test_latest_version_force'] = false;
+		$GLOBALS['wp_store_test_release_calls']       = 0;
+
+		$this->source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $this->source['id'] ) ] = array(
+			array(
+				'source_id'       => $this->source['id'],
+				'owner'           => 'ExampleOrg',
+				'repo'            => 'wp-security',
+				'full'            => 'ExampleOrg/wp-security',
+				'type'            => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'plugin_file'     => 'wp-security.php',
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'version'         => '1.5.17',
+			),
+		);
+
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+	}
+
+	/**
+	 * Invoke a private catalog method for focused integration assertions.
+	 *
+	 * @param string $method Method name.
+	 * @param array  $args   Method arguments.
+	 * @return mixed
+	 */
+	private function invoke_view( $method, $args ) {
+		$reflection = new ReflectionMethod( 'WP_Store_Views', $method );
+		$reflection->setAccessible( true );
+		return $reflection->invokeArgs( null, $args );
+	}
+
+	/**
+	 * Build the WP Security catalog row.
+	 *
+	 * @return array
+	 */
+	private function item() {
+		return array(
+			'name'        => 'WP Security',
+			'slug'        => 'wp-security',
+			'author'      => 'Mariusz Jarota',
+			'version'     => '1.5.17',
+			'description' => 'WordPress security plugin.',
+			'image'       => '',
+			'tags'        => array(),
+			'source'      => $this->source['id'],
+			'repo'        => 'ExampleOrg/wp-security',
+			'private'     => false,
+			'url'         => 'https://github.com/ExampleOrg/wp-security',
+		);
+	}
+
+	/**
+	 * Match a plugin whose installed folder differs from the repository slug.
+	 *
+	 * @return void
+	 */
+	public function test_catalog_recognizes_unassigned_plugin_by_exact_header_identity() {
+		$item  = $this->item();
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertTrue( $state['source_candidate'] );
+		$this->assertSame( 'custom-dir/wp-security.php', $state['file'] );
+		$this->assertSame( '1.5.14', $state['version'] );
+
+		$item = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+		$this->assertSame( '1.5.17', $item['version'] );
+		$this->assertSame( 'available', $item['version_status'] );
+		$this->assertTrue( $GLOBALS['wp_store_test_latest_version_force'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $item, 'plugin', $state ) );
+		$action = ob_get_clean();
+
+		$this->assertStringContainsString( 'wp_store_pin_source', $action );
+		$this->assertStringContainsString( 'custom-dir/wp-security.php', $action );
+		$this->assertStringContainsString( 'Przypisz źródło aktualizacji', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+
+	/**
+	 * A catalog version below the installed version is never shown as an update.
+	 *
+	 * @return void
+	 */
+	public function test_catalog_never_offers_a_downgrade_for_a_matched_plugin() {
+		$GLOBALS['wp_store_test_plugins']['custom-dir/wp-security.php']['Version'] = '1.5.18';
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$item  = $this->item();
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+
+		$this->assertSame( '1.5.18', $item['version'] );
+		$this->assertSame( 'installed', $item['version_status'] );
+		$this->assertSame( '1.5.18', $state['version'] );
+	}
+
+	/**
+	 * A persisted exact source mapping remains authoritative and enables updates.
+	 *
+	 * @return void
+	 */
+	public function test_exact_manifest_mapping_uses_the_canonical_repository_identity() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $this->source['id'],
+					'repo_full_name'         => 'ExampleOrg/wp-security',
+					'type'                   => 'plugin',
+					'slug'                   => 'wp-security',
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => 'wp-security.php',
+				)
+			)
+		);
+		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
+			'response' => array(
+				'custom-dir/wp-security.php' => (object) array( 'new_version' => '1.5.17' ),
+			),
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$state = $this->invoke_view( 'state', array( $this->item(), 'plugin' ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertTrue( $state['source_pinned'] );
+		$this->assertTrue( $state['update'] );
+		$this->assertSame( 'custom-dir/wp-security.php', $state['file'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $this->item(), 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'Aktualizuj', $action );
+		$this->assertStringContainsString( 'data-type="plugin"', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+	}
+
+	/**
+	 * A plugin already assigned to another repository is never silently reassigned.
+	 *
+	 * @return void
+	 */
+	public function test_existing_different_source_mapping_blocks_catalog_installation() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => $this->source['id'],
+					'repo_full_name' => 'ExampleOrg/other-security',
+					'type'           => 'plugin',
+					'slug'           => 'other-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$state = $this->invoke_view( 'state', array( $this->item(), 'plugin' ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertTrue( $state['source_conflict'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $this->item(), 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'Zainstalowana z innego źródła', $action );
+		$this->assertStringNotContainsString( 'wp_store_pin_source', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+	}
+
+	/**
+	 * Multiple installed matches are treated as ambiguous, never as a fresh install.
+	 *
+	 * @return void
+	 */
+	public function test_ambiguous_installed_matches_do_not_offer_download() {
+		$GLOBALS['wp_store_test_plugins']['second-dir/wp-security.php'] = array(
+			'Name'    => 'WP Security',
+			'Author'  => 'Mariusz Jarota',
+			'Version' => '1.5.14',
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$state = $this->invoke_view( 'state', array( $this->item(), 'plugin' ) );
+
+		$this->assertFalse( $state['installed'] );
+		$this->assertTrue( $state['source_ambiguous'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $this->item(), 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'Niejednoznaczna instalacja', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+
+	/**
+	 * A slug collision without verified identity must not be treated as installed.
+	 *
+	 * @return void
+	 */
+	public function test_same_slug_without_matching_header_is_blocked_as_a_collision() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-security/wp-security.php' => array(
+				'Name'    => 'Unrelated plugin',
+				'Author'  => 'Another Author',
+				'Version' => '9.9.9',
+			),
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$state = $this->invoke_view( 'state', array( $this->item(), 'plugin' ) );
+
+		$this->assertFalse( $state['installed'] );
+		$this->assertTrue( $state['slug_conflict'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $this->item(), 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'Konflikt identyfikacji', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+	/**
+	 * A WordPress.org-owned plugin can be explicitly reassigned to its GitHub candidate.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_mapping_can_be_explicitly_assigned_to_matching_github_repo() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'wordpress.org',
+					'repo_full_name' => 'WordPress/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$state = $this->invoke_view( 'state', array( $this->item(), 'plugin' ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertTrue( $state['source_candidate'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $this->item(), 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'wp_store_pin_source', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+	}
+
+	/**
+	 * An exact installed/catalog version match is up to date, not a duplicate download.
+	 *
+	 * @return void
+	 */
+	public function test_exact_version_match_is_rendered_as_installed_and_up_to_date() {
+		$GLOBALS['wp_store_test_plugins']['custom-dir/wp-security.php']['Version'] = '1.5.17';
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $this->source['id'],
+					'repo_full_name'         => 'ExampleOrg/wp-security',
+					'type'                   => 'plugin',
+					'slug'                   => 'wp-security',
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => 'wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$item  = $this->item();
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertSame( '1.5.17', $item['version'] );
+		$this->assertSame( 'installed', $item['version_status'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $item, 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'Aktywna', $action );
+		$this->assertStringNotContainsString( 'Aktualizuj', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+
+	/**
+	 * A newer pinned release requests the native update check before offering upgrade.
+	 *
+	 * @return void
+	 */
+	public function test_pinned_newer_release_requests_native_update_check_when_offer_is_missing() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $this->source['id'],
+					'repo_full_name'         => 'ExampleOrg/wp-security',
+					'type'                   => 'plugin',
+					'slug'                   => 'wp-security',
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => 'wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$item  = $this->item();
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+
+		$this->assertTrue( $state['source_pinned'] );
+		$this->assertSame( 'available', $item['version_status'] );
+		$this->assertFalse( $state['update'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $item, 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'wps-check-updates', $action );
+		$this->assertStringContainsString( 'Sprawdź aktualizacje', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+
+
+	/**
+	 * A GitHub-owned installation is not offered again as a WordPress.org download.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_catalog_does_not_offer_a_github_owned_install_again() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $this->source['id'],
+					'repo_full_name'         => 'ExampleOrg/wp-security',
+					'type'                   => 'plugin',
+					'slug'                   => 'wp-security',
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => 'wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$item           = $this->item();
+		$item['source'] = 'wordpress.org';
+		unset( $item['repo'] );
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertTrue( $state['source_conflict'] );
+		$this->assertSame( 'custom-dir/wp-security.php', $state['file'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $item, 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'Zainstalowana z innego źródła', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+
+
+
+}
