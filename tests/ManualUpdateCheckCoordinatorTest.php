@@ -12,11 +12,19 @@ use PHPUnit\Framework\TestCase;
  */
 final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 	/**
+	 * Previously configured database global.
+	 *
+	 * @var mixed
+	 */
+	private $previous_wpdb;
+
+	/**
 	 * Reset coordinator state between tests.
 	 *
 	 * @return void
 	 */
 	protected function setUp(): void {
+		$this->previous_wpdb = isset( $GLOBALS['wpdb'] ) ? $GLOBALS['wpdb'] : null;
 		$GLOBALS['wp_store_test_options']    = array();
 		$GLOBALS['wp_store_test_transients'] = array();
 		$GLOBALS['wp_store_test_filters']    = array();
@@ -24,7 +32,55 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$GLOBALS['wp_store_test_uuid']       = 0;
 		$GLOBALS['wp_store_test_option_updates'] = array();
 		$GLOBALS['wp_store_test_update_data_exception'] = false;
+		$GLOBALS['wpdb'] = new class() {
+			public $options       = 'wp_options';
+			public $before_delete = null;
+
+			/**
+			 * Conditionally delete an option row in the test store.
+			 *
+			 * @param string $table Database table.
+			 * @param array  $where Where conditions.
+		 * @param array  $format Value formats.
+		 * @return int|false Number of deleted rows.
+		 */
+			public function delete( $table, $where, $format = null ) {
+				unset( $format );
+				if ( is_callable( $this->before_delete ) ) {
+					$callback           = $this->before_delete;
+					$this->before_delete = null;
+					call_user_func( $callback );
+				}
+				if ( 'wp_options' !== $table || ! isset( $where['option_name'], $where['option_value'] ) ) {
+					return false;
+				}
+				$option_name = $where['option_name'];
+				if ( ! array_key_exists( $option_name, $GLOBALS['wp_store_test_options'] ) ) {
+					return 0;
+				}
+				$current_value = $GLOBALS['wp_store_test_options'][ $option_name ];
+				$stored_value  = is_array( $current_value ) || is_object( $current_value ) ? serialize( $current_value ) : $current_value;
+				if ( $stored_value !== $where['option_value'] ) {
+					return 0;
+				}
+				unset( $GLOBALS['wp_store_test_options'][ $option_name ] );
+				return 1;
+			}
+		};
 		$_POST = array();
+	}
+
+	/**
+	 * Restore the database global after this test.
+	 *
+	 * @return void
+	 */
+	protected function tearDown(): void {
+		if ( null === $this->previous_wpdb ) {
+			unset( $GLOBALS['wpdb'] );
+		} else {
+			$GLOBALS['wpdb'] = $this->previous_wpdb;
+		}
 	}
 
 	/**
@@ -126,6 +182,40 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$this->assertSame( 'incomplete', get_option( 'wp_store_last_check_result' ) );
 		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt' ) );
 		$this->assertSame( 12345, get_option( 'wp_store_last_check' ) );
+	}
+
+	/**
+	 * A stale cleanup race must not delete a newer job inserted after the initial read.
+	 *
+	 * @return void
+	 */
+	public function test_stale_recovery_does_not_delete_a_replaced_job(): void {
+		$stale_job = array(
+			'id'      => 'job-stale',
+			'user_id' => 1,
+			'created' => time() - 181,
+			'updated' => time() - 181,
+			'stage'   => 'github',
+		);
+		$new_job   = array(
+			'id'      => 'job-new',
+			'user_id' => 1,
+			'created' => time(),
+			'updated' => time(),
+			'stage'   => 'plugins',
+		);
+		add_option( 'wp_store_manual_check_job', $stale_job, '', false );
+		$GLOBALS['wpdb']->before_delete = static function () use ( $new_job ) {
+			$GLOBALS['wp_store_test_options']['wp_store_manual_check_job'] = $new_job;
+		};
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_ajax' ) );
+
+		$this->assertTrue( $response->success );
+		$this->assertSame( 'job-new', $response->data['job_id'] );
+		$this->assertSame( $new_job, get_option( 'wp_store_manual_check_job' ) );
+		$this->assertFalse( get_option( 'wp_store_last_check_attempt', false ) );
+		$this->assertFalse( get_option( 'wp_store_last_check_result', false ) );
 	}
 
 	/**
