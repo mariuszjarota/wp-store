@@ -740,7 +740,7 @@ final class WP_Store_Sources {
 	public static function is_valid_plugin_entry( $content ) {
 		$full_content = (string) $content;
 		$content      = substr( $full_content, 0, 8192 );
-		$headers = self::parse_headers( $content, 'plugin' );
+		$headers      = self::parse_headers( $content, 'plugin' );
 		if ( ! preg_match( '/^(?:\xEF\xBB\xBF)?\s*<\?php\b/i', $content )
 			|| empty( $headers['name'] )
 		) {
@@ -1141,7 +1141,7 @@ final class WP_Store_Sources {
 			);
 			return new WP_Error( 'wp_store_repository_unsupported', __( 'This repository does not contain a validated WordPress plugin or theme.', 'wp-store' ) );
 		}
-		$headers        = self::parse_headers( 'theme' === $type ? $style_content : $plugin_content, $type );
+		$headers = self::parse_headers( 'theme' === $type ? $style_content : $plugin_content, $type );
 
 		$candidates = 'theme' === $type
 			? array( 'screenshot.png', 'screenshot.jpg', 'assets/icon.svg', 'assets/icon.png', 'assets/logo.svg', 'assets/logo.png' )
@@ -1459,27 +1459,27 @@ final class WP_Store_Sources {
 				continue;
 			}
 			$output[] = array(
-				'source_id'      => $id,
+				'source_id'       => $id,
 				'metadata_schema' => self::META_SCHEMA,
-				'owner'          => $source['owner'],
-				'repo'           => $repository['name'],
-				'full'           => $source['owner'] . '/' . $repository['name'],
-				'private'        => ! empty( $repository['private'] ),
-				'description'    => $metadata['description'],
-				'url'            => $repository['html_url'],
-				'type'           => $metadata['type'],
-				'version'        => WP_Store_GitHub::latest_version( $source, $source['owner'] . '/' . $repository['name'] ),
-				'image'          => $metadata['image'],
-				'image_asset'    => isset( $metadata['image_asset'] ) ? $metadata['image_asset'] : '',
-				'image_revision' => isset( $metadata['image_revision'] ) ? $metadata['image_revision'] : '',
-				'label'          => isset( $metadata['name'] ) ? $metadata['name'] : '',
-				'author'         => isset( $metadata['author'] ) ? $metadata['author'] : '',
-				'plugin_file'    => isset( $metadata['plugin_file'] ) ? $metadata['plugin_file'] : '',
-				'requires'       => isset( $metadata['requires'] ) ? $metadata['requires'] : '',
-				'tags'           => $metadata['tags'],
-				'updated_at'     => $repository['pushed_at'],
+				'owner'           => $source['owner'],
+				'repo'            => $repository['name'],
+				'full'            => $source['owner'] . '/' . $repository['name'],
+				'private'         => ! empty( $repository['private'] ),
+				'description'     => $metadata['description'],
+				'url'             => $repository['html_url'],
+				'type'            => $metadata['type'],
+				'version'         => WP_Store_GitHub::latest_version( $source, $source['owner'] . '/' . $repository['name'] ),
+				'image'           => $metadata['image'],
+				'image_asset'     => isset( $metadata['image_asset'] ) ? $metadata['image_asset'] : '',
+				'image_revision'  => isset( $metadata['image_revision'] ) ? $metadata['image_revision'] : '',
+				'label'           => isset( $metadata['name'] ) ? $metadata['name'] : '',
+				'author'          => isset( $metadata['author'] ) ? $metadata['author'] : '',
+				'plugin_file'     => isset( $metadata['plugin_file'] ) ? $metadata['plugin_file'] : '',
+				'requires'        => isset( $metadata['requires'] ) ? $metadata['requires'] : '',
+				'tags'            => $metadata['tags'],
+				'updated_at'      => $repository['pushed_at'],
 				// Repository lists cached before stars were kept have no count; treat that as unknown.
-				'stars'          => isset( $repository['stars'] ) ? absint( $repository['stars'] ) : 0,
+				'stars'           => isset( $repository['stars'] ) ? absint( $repository['stars'] ) : 0,
 			);
 			++$processed;
 		}

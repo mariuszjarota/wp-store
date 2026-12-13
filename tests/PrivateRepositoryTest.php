@@ -759,7 +759,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$files  = array();
 		$routes = array();
 		foreach ( array( 'one.php', 'two.php', 'three.php', 'four.php', 'five.php', 'six.php', 'seven.php', 'repo-main.php' ) as $file ) {
-			$files[ $file ] = 'file';
+			$files[ $file ]                               = 'file';
 			$routes[ '/contents/' . $file . '?ref=main' ] = $this->file(
 				'repo-main.php' === $file
 					? "<?php\n/*\nPlugin Name: Discovered Plugin\nAuthor: Example Author\n*/\n"
@@ -767,7 +767,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			);
 		}
 		$routes['/contents?ref=main'] = $this->listing( $files );
-		$source = $this->source_with(
+		$source                       = $this->source_with(
 			array(
 				'large-plugin' => array(
 					'repo'   => $this->repo( 'large-plugin' ),
@@ -814,5 +814,4 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$this->assertSame( 'Nested Block Theme', $themes[0]['label'] );
 		$this->assertSame( 'theme', $themes[0]['type'] );
 	}
-
 }

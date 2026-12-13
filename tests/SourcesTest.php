@@ -49,20 +49,20 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$cached = array(
 			array(
-				'source_id'   => $source['id'],
-				'owner'       => 'ExampleOrg',
-				'repo'        => 'cached-plugin',
-				'full'        => 'ExampleOrg/cached-plugin',
-				'private'     => false,
-				'description' => 'Cached description',
-				'url'         => 'https://github.com/ExampleOrg/cached-plugin',
-				'type'        => 'plugin',
+				'source_id'       => $source['id'],
+				'owner'           => 'ExampleOrg',
+				'repo'            => 'cached-plugin',
+				'full'            => 'ExampleOrg/cached-plugin',
+				'private'         => false,
+				'description'     => 'Cached description',
+				'url'             => 'https://github.com/ExampleOrg/cached-plugin',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'plugin_file' => 'cached-plugin.php',
-				'label'       => 'Cached Plugin',
-				'version'     => '1.2.3',
-				'image'       => '',
-				'tags'        => array(),
+				'plugin_file'     => 'cached-plugin.php',
+				'label'           => 'Cached Plugin',
+				'version'         => '1.2.3',
+				'image'           => '',
+				'tags'            => array(),
 			),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = $cached;
@@ -72,12 +72,12 @@ final class WP_Store_Sources_Test extends TestCase {
 
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) . '_stale' ] = array(
 			array(
-				'source_id' => $source['id'],
-				'repo' => 'stale-generic',
-				'full' => 'ExampleOrg/stale-generic',
-				'type' => 'plugin',
-				'label' => 'Stale generic',
-				'plugin_file' => '',
+				'source_id'       => $source['id'],
+				'repo'            => 'stale-generic',
+				'full'            => 'ExampleOrg/stale-generic',
+				'type'            => 'plugin',
+				'label'           => 'Stale generic',
+				'plugin_file'     => '',
 				'metadata_schema' => 4,
 			),
 		);
@@ -114,9 +114,9 @@ final class WP_Store_Sources_Test extends TestCase {
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key ] = array(
 			array(
-				'source_id' => $source['id'],
-				'repo'      => 'sample-plugin',
-				'type'      => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'sample-plugin',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 			),
 		);
@@ -156,9 +156,9 @@ final class WP_Store_Sources_Test extends TestCase {
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key ] = array(
 			array(
-				'source_id' => $source['id'],
-				'repo'      => 'sample-plugin',
-				'type'      => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'sample-plugin',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 			),
 		);
@@ -278,7 +278,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ), array( 'index.php' => 'file' ), array(), "/*\nTheme Name: Example Theme\n*/" ) );
 		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array( 'templates/index.html' => 'file' ), array(), "/*\nTheme Name: Block Theme\n*/" ) );
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array( 'index.php' => 'file' ), array(), "/*\nTheme Name:\n*/" ) );
-		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array( 'index.php' => 'file' ), array(), "Theme Name: Not a stylesheet header" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array( 'index.php' => 'file' ), array(), 'Theme Name: Not a stylesheet header' ) );
 	}
 
 	/**
@@ -300,8 +300,24 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_generic_repository_is_excluded_from_both_catalog_types() {
-		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'name' => 'selfhosted-runner-kit', 'description' => 'Containerized GitHub Actions self-hosted runner toolkit' ) ) );
-		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'name' => 'generic-tooling', 'topics' => array( 'wordpress-plugin' ) ) ) );
+		$this->assertSame(
+			'',
+			WP_Store_Sources::classify_repository(
+				array(
+					'name'        => 'selfhosted-runner-kit',
+					'description' => 'Containerized GitHub Actions self-hosted runner toolkit',
+				)
+			)
+		);
+		$this->assertSame(
+			'',
+			WP_Store_Sources::classify_repository(
+				array(
+					'name'   => 'generic-tooling',
+					'topics' => array( 'wordpress-plugin' ),
+				)
+			)
+		);
 	}
 
 	/**
@@ -561,15 +577,15 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
-				'source_id'   => $source['id'],
-				'owner'       => 'ExampleOrg',
-				'repo'        => 'security-suite',
-				'full'        => 'ExampleOrg/security-suite',
-				'type'        => 'plugin',
+				'source_id'       => $source['id'],
+				'owner'           => 'ExampleOrg',
+				'repo'            => 'security-suite',
+				'full'            => 'ExampleOrg/security-suite',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'label'       => 'WP Security',
-				'author'      => 'Mariusz Jarota',
-				'plugin_file' => 'wp-security.php',
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'plugin_file'     => 'wp-security.php',
 			),
 		);
 		$candidates = WP_Store_Sources::plugin_candidates(
@@ -592,42 +608,42 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
-				'source_id'   => $source['id'],
-				'repo'        => 'wp-security',
-				'full'        => 'ExampleOrg/wp-security',
-				'type'        => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'wp-security',
+				'full'            => 'ExampleOrg/wp-security',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'label'       => 'WP Security',
-				'author'      => 'Mariusz Jarota',
-				'plugin_file' => 'wp-security.php',
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'plugin_file'     => 'wp-security.php',
 			),
 			array(
-				'source_id'   => $source['id'],
-				'repo'        => 'security-backup',
-				'full'        => 'ExampleOrg/security-backup',
-				'type'        => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'security-backup',
+				'full'            => 'ExampleOrg/security-backup',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'label'       => 'WP Security',
-				'author'      => 'Mariusz Jarota',
-				'plugin_file' => 'repo-main.php',
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'plugin_file'     => 'repo-main.php',
 			),
 			array(
-				'source_id' => $source['id'],
-				'repo'      => 'wp-security',
-				'full'      => 'ExampleOrg/wp-security',
-				'type'      => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'wp-security',
+				'full'            => 'ExampleOrg/wp-security',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'label'     => 'Completely Different Plugin',
-				'author'    => 'Someone Else',
+				'label'           => 'Completely Different Plugin',
+				'author'          => 'Someone Else',
 			),
 			array(
-				'source_id' => $source['id'],
-				'repo'      => 'wp-security',
-				'full'      => 'ExampleOrg/wp-security-old-cache',
-				'type'      => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'wp-security',
+				'full'            => 'ExampleOrg/wp-security-old-cache',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'label'     => 'WP Security',
-				'author'    => 'Mariusz Jarota',
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
 			),
 		);
 		$candidates = WP_Store_Sources::plugin_candidates(
@@ -653,14 +669,14 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
-				'source_id'   => $source['id'],
-				'repo'        => 'wp-security',
-				'full'        => 'ExampleOrg/wp-security',
-				'type'        => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'wp-security',
+				'full'            => 'ExampleOrg/wp-security',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'label'       => 'Security Toolkit',
-				'author'      => 'Another Author',
-				'plugin_file' => 'different/different.php',
+				'label'           => 'Security Toolkit',
+				'author'          => 'Another Author',
+				'plugin_file'     => 'different/different.php',
 			),
 		);
 		$this->assertSame(
@@ -715,14 +731,14 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
-				'source_id'   => $source['id'],
-				'repo'        => 'security-suite',
-				'full'        => 'ExampleOrg/security-suite',
-				'type'        => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'security-suite',
+				'full'            => 'ExampleOrg/security-suite',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'label'       => 'WP Security',
-				'author'      => 'Mariusz Jarota',
-				'plugin_file' => 'repo-main.php',
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'plugin_file'     => 'repo-main.php',
 			),
 		);
 		$candidates = WP_Store_Sources::plugin_candidates(
@@ -779,14 +795,14 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
-				'source_id'   => $source['id'],
-				'repo'        => 'security-suite',
-				'full'        => 'ExampleOrg/security-suite',
-				'type'        => 'plugin',
+				'source_id'       => $source['id'],
+				'repo'            => 'security-suite',
+				'full'            => 'ExampleOrg/security-suite',
+				'type'            => 'plugin',
 				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
-				'label'       => 'WP Security',
-				'author'      => 'Mariusz Jarota',
-				'plugin_file' => 'repo-main.php',
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'plugin_file'     => 'repo-main.php',
 			),
 		);
 		$plugin_data = array(

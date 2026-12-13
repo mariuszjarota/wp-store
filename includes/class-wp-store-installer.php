@@ -198,9 +198,9 @@ final class WP_Store_Installer {
 		set_transient(
 			'wps_pending',
 			array(
-				'source_id'      => $source_id,
-				'repo_full_name' => $repo,
-				'type'           => $type,
+				'source_id'              => $source_id,
+				'repo_full_name'         => $repo,
+				'type'                   => $type,
 				'slug'                   => $slug,
 				'version'                => $tag,
 				'repository_plugin_file' => $repository_plugin_file,
