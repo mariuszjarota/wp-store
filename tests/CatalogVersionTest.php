@@ -51,15 +51,17 @@ final class WP_Store_Catalog_Version_Test extends TestCase {
 	}
 
 	/**
-	 * A newer repository version remains visible when it exceeds the installed version.
+	 * A freshly revalidated GitHub release newer than the installed version remains visible.
 	 *
 	 * @return void
 	 */
-	public function test_catalog_keeps_a_newer_repository_version_visible() {
+	public function test_catalog_displays_a_newer_revalidated_github_release() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.5.15' );
 		$item = array(
-			'source'  => 'wordpress.org',
-			'repo'    => '',
-			'version' => '1.5.15',
+			'source'  => $source['id'],
+			'repo'    => 'ExampleOrg/wp-security',
+			'version' => '1.5.13',
 		);
 		$state = array(
 			'installed' => true,
