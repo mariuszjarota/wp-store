@@ -348,10 +348,10 @@ final class WP_Store_GitHub {
 	 */
 	private static function public_release( $record ) {
 		return array(
-			'tag_name'     => isset( $record['tag_name'] ) ? $record['tag_name'] : '',
-			'html_url'     => isset( $record['html_url'] ) ? $record['html_url'] : '',
-			'assets'       => isset( $record['assets'] ) && is_array( $record['assets'] ) ? $record['assets'] : array(),
-			'via'          => isset( $record['via'] ) ? $record['via'] : '',
+			'tag_name'      => isset( $record['tag_name'] ) ? $record['tag_name'] : '',
+			'html_url'      => isset( $record['html_url'] ) ? $record['html_url'] : '',
+			'assets'        => isset( $record['assets'] ) && is_array( $record['assets'] ) ? $record['assets'] : array(),
+			'via'           => isset( $record['via'] ) ? $record['via'] : '',
 			'published_at'  => isset( $record['published_at'] ) ? $record['published_at'] : '',
 			'notes'         => isset( $record['notes'] ) ? $record['notes'] : '',
 			'private'       => isset( $record['visibility'] ) && 'private' === $record['visibility'],
