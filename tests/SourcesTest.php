@@ -212,12 +212,19 @@ final class WP_Store_Sources_Test extends TestCase {
 					'priority' => 999,
 					'enabled'  => true,
 				),
+				'github-mariuszjarota' => array(
+					'id'       => 'github-mariuszjarota',
+					'owner'    => 'mariuszjarota',
+					'priority' => 10,
+					'enabled'  => true,
+				),
 			),
 			false
 		);
 
 		$sources = WP_Store_Sources::all();
 
+		$this->assertSame( array( 'github-mariuszjarota', 'github-exampleorg' ), array_keys( $sources ) );
 		$this->assertArrayNotHasKey( 'priority', $sources['github-exampleorg'] );
 		$this->assertArrayNotHasKey( 'priority', get_option( WP_Store_Sources::OPT )['github-exampleorg'] );
 	}
