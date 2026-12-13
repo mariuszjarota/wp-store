@@ -1137,13 +1137,10 @@ final class WP_Store_Views {
 		echo '</form>';
 
 		echo '<ol class="wps-sources" data-wps-reorder>';
-		$position = 0;
 		foreach ( $sources as $source ) {
-			++$position;
-			self::source_card( $source, $position );
+			self::source_card( $source );
 		}
-		++$position;
-		self::wordpress_org_source_card( $position );
+		self::wordpress_org_source_card();
 		echo '</ol>';
 		echo '<p class="wps-footnote">' . esc_html__( 'Kolejność źródeł GitHub jest zapisywana automatycznie. WordPress.org pozostaje na końcu listy, aby nie przejmować identycznych slugów projektów GitHub.', 'wp-store' ) . '</p>';
 
@@ -1160,16 +1157,15 @@ final class WP_Store_Views {
 	/**
 	 * WordPress.org provider row in the unified source list.
 	 *
-	 * @param int $position Display position.
 	 * @return void
 	 */
-	private static function wordpress_org_source_card( $position ) {
+	private static function wordpress_org_source_card() {
 		$settings = get_option( 'wp_store_settings', array() );
 		$enabled  = ! array_key_exists( 'wporg', (array) $settings ) || ! empty( $settings['wporg'] );
 		$post     = esc_url( admin_url( 'admin-post.php' ) );
 		echo '<li class="wps-source' . ( $enabled ? '' : ' is-disabled' ) . ' is-fixed" data-id="wordpress.org"><div class="wps-source-main"><span class="wps-source-lock">';
 		self::icon( 'lock' );
-		echo '</span><span class="wps-rank">' . esc_html( (string) $position ) . '</span><span class="wps-icon wps-icon--sm wps-icon--plain">';
+		echo '</span><span class="wps-icon wps-icon--sm wps-icon--plain">';
 		self::icon( 'WordPress' );
 		echo '</span><div class="wps-source-title"><strong>WordPress.org</strong><span>' . esc_html__( 'Oficjalny katalog wtyczek i motywów', 'wp-store' ) . '</span></div>';
 		echo '<form class="wps-inline-form" method="post" action="' . $post . '"><input type="hidden" name="action" value="wp_store_toggle_source"><input type="hidden" name="source_id" value="wordpress.org">';
@@ -1181,10 +1177,9 @@ final class WP_Store_Views {
 	 * One source in the sortable list.
 	 *
 	 * @param array $source   Source.
-	 * @param int   $position Rank in the list.
 	 * @return void
 	 */
-	private static function source_card( $source, $position ) {
+	private static function source_card( $source ) {
 		$id       = $source['id'];
 		$enabled  = ! empty( $source['enabled'] );
 		$has_key  = ! empty( $source['token'] );
@@ -1197,7 +1192,6 @@ final class WP_Store_Views {
 		echo '<li class="wps-source' . ( $enabled ? '' : ' is-disabled' ) . '" data-id="' . esc_attr( $id ) . '"><div class="wps-source-main">';
 		echo '<span class="wps-source-grip" data-wps-grip title="' . esc_attr__( 'Przeciągnij, aby zmienić kolejność', 'wp-store' ) . '">';
 		self::icon( 'grip' );
-		echo '</span><span class="wps-rank">' . esc_html( (string) $position ) . '</span>';
 		self::app_icon( $source['owner'], '', 'wps-icon--sm' );
 		echo '<div class="wps-source-title"><strong>' . esc_html( $source['owner'] ) . '</strong><span>';
 		echo esc_html( 'selected' === $scope ? sprintf( /* translators: %d: number of selected repositories. */ _n( 'Wybrane repozytorium: %d', 'Wybrane repozytoria: %d', count( (array) $source['include'] ), 'wp-store' ), count( (array) $source['include'] ) ) : __( 'Wszystkie repozytoria', 'wp-store' ) );
