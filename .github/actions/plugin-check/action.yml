@@ -40,5 +40,6 @@ runs:
         wp plugin activate wp-store --allow-root
         # GitHub-only distribution: the custom updater is a required feature, and the WP-branded slug is not submitted to WordPress.org.
         wp plugin check wp-store --format=json --ignore-codes=plugin_updater_detected,update_modification_detected,trademarked_term --allow-root > "$RUNNER_TEMP/plugin-check.json"
+        cat "$RUNNER_TEMP/plugin-check.json"
         # Classify every finding against the reviewed baseline; any error that is not baselined fails the job.
         python3 "$GITHUB_ACTION_PATH/classify.py" "$RUNNER_TEMP/plugin-check.json" "$GITHUB_ACTION_PATH/baseline.json"

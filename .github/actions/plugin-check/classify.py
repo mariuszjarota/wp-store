@@ -12,12 +12,26 @@ import sys
 
 
 def load_results(path):
+    """Return (file, parsed-json) segments; the CLI prints a "FILE: <path>" header before each block."""
     text = open(path, encoding="utf-8").read()
-    start = min((i for i in (text.find("["), text.find("{")) if i >= 0), default=-1)
-    if start < 0:
-        return []
-    data, _ = json.JSONDecoder().raw_decode(text[start:])
-    return data
+    segments = []
+    current = None
+    chunk = []
+    for line in text.splitlines():
+        if line.startswith("FILE: "):
+            segments.append((current, "\n".join(chunk)))
+            current, chunk = line[len("FILE: "):].strip(), []
+        else:
+            chunk.append(line)
+    segments.append((current, "\n".join(chunk)))
+    results = []
+    for file, body in segments:
+        positions = [i for i in (body.find("["), body.find("{")) if i >= 0]
+        if not positions:
+            continue
+        data, _ = json.JSONDecoder().raw_decode(body[min(positions):])
+        results.append((file, data))
+    return results
 
 
 def findings(node, current_file=None):
@@ -48,9 +62,11 @@ def main():
     seen = {}
     new = []
     warnings = 0
-    for file, item in findings(load_results(results_path)):
-        kind = str(item.get("type", "")).upper()
-        if kind != "ERROR":
+    items = []
+    for block_file, data in load_results(results_path):
+        items.extend(findings(data, block_file))
+    for file, item in items:
+        if str(item.get("type", "")).upper() != "ERROR":
             warnings += 1
             continue
         key = (item.get("code", ""), normalize(file))
@@ -68,7 +84,7 @@ def main():
     for key in allowed:
         if key not in seen:
             print("::notice::Baseline entry no longer reported, remove it: %s %s" % key)
-    print("Plugin Check: %d accepted baseline, %d new error(s), %d warning(s)." % (sum(seen.values()) - len(new), len(new), warnings))
+    print("Plugin Check: %d accepted baseline, %d new error(s), %d warning(s)." % (sum(seen.values()) - len([n for n in new if n.get('code')]) , len(new), warnings))
     return 1 if new else 0
 
 
