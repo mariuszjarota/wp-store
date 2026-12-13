@@ -443,7 +443,7 @@ final class WP_Store_GitHub {
 				$base['visibility']    = 'public';
 				$base['visibility_at'] = $now;
 				if ( '' !== $tag && $tag === $base['tag_name'] ) {
-					$needs_details = ! $light && empty( $base['assets_loaded'] ) && $now - (int) ( isset( $base['details_attempt_at'] ) ? $base['details_attempt_at'] : 0 ) > 30;
+					$needs_details = ! $light && ! WP_Store_Release_Parser::release_is_ready( $base ) && $now - (int) ( isset( $base['details_attempt_at'] ) ? $base['details_attempt_at'] : 0 ) > 30;
 					if ( ! $needs_details ) {
 						return $base;
 					}
@@ -564,7 +564,7 @@ final class WP_Store_GitHub {
 		}
 		$ttl     = (int) apply_filters( 'wp_store_release_ttl', 10 * MINUTE_IN_SECONDS, $full_name );
 		$fresh   = ! $force && ! empty( $record['tag_name'] ) && time() - (int) ( isset( $record['checked_at'] ) ? $record['checked_at'] : 0 ) < $ttl;
-		$pending = isset( $record['visibility'] ) && 'public' === $record['visibility'] && empty( $record['assets_loaded'] );
+		$pending = isset( $record['visibility'] ) && 'public' === $record['visibility'] && ! WP_Store_Release_Parser::release_is_ready( self::public_release( $record ) );
 		$recent  = time() - (int) ( isset( $record['details_attempt_at'] ) ? $record['details_attempt_at'] : 0 ) < 30;
 		if ( $fresh && ( $light || ! $pending || $recent ) ) {
 			return self::public_release( $record );
