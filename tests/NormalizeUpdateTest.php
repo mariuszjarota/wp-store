@@ -109,7 +109,7 @@ final class WP_Store_Normalize_Update_Test extends TestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Disposable fixture.
 		mkdir( $source, 0777, true );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Disposable fixture.
-		file_put_contents( $source . '/repo-main.php', "<?php\\n/* Plugin Name: WP Security */\\n" );
+		file_put_contents( $source . '/repo-main.php', "<?php\n/* Plugin Name: WP Security */\n" );
 		WP_Store_Manifest::put(
 			array(
 				'source_id'              => 'github-exampleorg',

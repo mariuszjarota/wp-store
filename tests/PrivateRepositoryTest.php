@@ -715,7 +715,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_plugin_discovery_excludes_private_repositories_without_contents_access() {
-		$header = "<?php\\n/*\\nPlugin Name: WP Security\\nAuthor: Mariusz Jarota\\nVersion: 1.5.14\\n*/\\n";
+		$header = "<?php\n/*\nPlugin Name: WP Security\nAuthor: Mariusz Jarota\nVersion: 1.5.14\n*/\n";
 		$source = $this->source_with(
 			array(
 				'security-suite' => array(
