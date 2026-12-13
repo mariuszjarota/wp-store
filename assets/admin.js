@@ -762,7 +762,7 @@
 							function () {
 								var dir = parseInt( b.dataset.wpsMove, 10 );
 								var sib = dir < 0 ? li.previousElementSibling : li.nextElementSibling;
-								if ( ! sib) {
+								if ( ! sib || sib.classList.contains( 'is-fixed' )) {
 									return; }
 								list.insertBefore( li, dir < 0 ? sib : sib.nextSibling );
 								save();
