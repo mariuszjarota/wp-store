@@ -126,6 +126,7 @@ function get_option( $key, $default_value = false ) {
  */
 function update_option( $key, $value, $autoload = null ) {
 	unset( $autoload );
+	$GLOBALS['wp_store_test_option_updates'][] = array( $key, $value );
 	$GLOBALS['wp_store_test_options'][ $key ] = $value;
 	return true;
 }
