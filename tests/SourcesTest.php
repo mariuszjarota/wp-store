@@ -82,10 +82,10 @@ final class WP_Store_Sources_Test extends TestCase {
 				'version' => '1.5.13',
 			),
 		);
-		$key = 'wps_catalog_' . md5( $source['id'] );
-		$GLOBALS['wp_store_test_transients'][ $key ]        = $catalog;
+		$key                                              = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key ]     = $catalog;
 		$GLOBALS['wp_store_test_transients'][ $key . '_stale' ] = $catalog;
-		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.5.14' );
+		$GLOBALS['wp_store_test_release']                 = array( 'tag_name' => 'v1.5.14' );
 
 		$this->assertSame( '1.5.14', WP_Store_Sources::refresh_repository_version( $source['id'], 'ExampleOrg/sample-plugin', true ) );
 		$this->assertSame( '1.5.14', $GLOBALS['wp_store_test_transients'][ $key ][0]['version'] );
