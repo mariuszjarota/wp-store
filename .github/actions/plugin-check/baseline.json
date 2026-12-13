@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PluginCheck.CodeAnalysis.Offloading.OffloadedContent",
+    "file": "includes/class-wp-store-github.php",
+    "max": 1,
+    "reason": "Reads files of public GitHub repositories through raw.githubusercontent.com (request URL, not loaded into admin pages). GitHub is the product's core source; the plugin is distributed through GitHub Releases, not WordPress.org."
+  },
+  {
+    "code": "PluginCheck.CodeAnalysis.Offloading.OffloadedContent",
+    "file": "includes/class-wp-store-sources.php",
+    "max": 1,
+    "reason": "Catalog icon of a GitHub-hosted plugin or theme, taken from the repository the user configured as a source. The image is the publisher's own asset and cannot be bundled."
+  }
+]
