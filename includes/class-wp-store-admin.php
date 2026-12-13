@@ -694,8 +694,10 @@ final class WP_Store_Admin {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
 		}
 
-		$active_job = get_option( 'wp_store_manual_check_job', array() );
-		if ( is_array( $active_job ) && ! empty( $active_job['id'] ) && isset( $active_job['user_id'], $active_job['updated'] ) && (int) $active_job['user_id'] === get_current_user_id() && 180 >= time() - absint( $active_job['updated'] ) && get_option( 'wp_store_manual_check_lock' ) === $active_job['id'] ) {
+		$active_job       = get_option( 'wp_store_manual_check_job', array() );
+		$active_user_id   = get_current_user_id();
+		$active_lock_owner = get_option( 'wp_store_manual_check_lock' );
+		if ( is_array( $active_job ) && ! empty( $active_job['id'] ) && isset( $active_job['user_id'], $active_job['updated'] ) && (int) $active_job['user_id'] === $active_user_id && 180 >= time() - absint( $active_job['updated'] ) && $active_lock_owner === $active_job['id'] ) {
 			wp_send_json_success( array( 'job_id' => $active_job['id'], 'stage' => $active_job['stage'] ) );
 		}
 
@@ -775,14 +777,16 @@ final class WP_Store_Admin {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
 		}
 
-		$job_id = isset( $_POST['job_id'] ) ? sanitize_text_field( wp_unslash( $_POST['job_id'] ) ) : '';
-		$job    = get_option( 'wp_store_manual_check_job', array() );
-		if ( '' === $job_id || ! is_array( $job ) || empty( $job['id'] ) || ! hash_equals( (string) $job['id'], $job_id ) || (int) $job['user_id'] !== get_current_user_id() ) {
+		$job_id         = isset( $_POST['job_id'] ) ? sanitize_text_field( wp_unslash( $_POST['job_id'] ) ) : '';
+		$job            = get_option( 'wp_store_manual_check_job', array() );
+		$current_user_id = get_current_user_id();
+		if ( '' === $job_id || ! is_array( $job ) || empty( $job['id'] ) || ! isset( $job['user_id'] ) || ! hash_equals( (string) $job['id'], $job_id ) || (int) $job['user_id'] !== $current_user_id ) {
 			wp_send_json_error( array( 'code' => 'wp_store_check_job_invalid', 'message' => __( 'Kontrola aktualizacji wygasła lub należy do innego użytkownika. Uruchom ją ponownie.', 'wp-store' ) ), 404 );
 		}
 
-		$lock_key = 'wp_store_manual_check_lock';
-		if ( get_option( $lock_key ) !== $job_id ) {
+		$lock_key       = 'wp_store_manual_check_lock';
+		$current_lock_owner = get_option( $lock_key );
+		if ( $current_lock_owner !== $job_id ) {
 			wp_send_json_error( array( 'code' => 'wp_store_check_lock_lost', 'message' => __( 'Utracono blokadę kontroli aktualizacji. Uruchom sprawdzanie ponownie.', 'wp-store' ) ), 409 );
 		}
 
@@ -869,7 +873,8 @@ final class WP_Store_Admin {
 			if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
 				delete_option( $step_lock_key );
 			}
-			if ( get_option( $lock_key ) === $job_id ) {
+			$current_lock_owner = get_option( $lock_key );
+			if ( $current_lock_owner === $job_id ) {
 				delete_option( $lock_key );
 			}
 
