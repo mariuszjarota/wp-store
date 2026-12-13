@@ -17,6 +17,7 @@ define( 'DAY_IN_SECONDS', 86400 );
 
 $GLOBALS['wp_store_test_options']         = array();
 $GLOBALS['wp_store_test_transients']      = array();
+$GLOBALS['wp_store_test_site_transients'] = array();
 $GLOBALS['wp_store_test_filters']         = array();
 $GLOBALS['wp_store_test_admin_menu']      = array();
 $GLOBALS['wp_store_test_github_response'] = null;
@@ -200,6 +201,16 @@ function get_transient( $key ) {
 }
 
 /**
+ * Read a test site transient.
+ *
+ * @param string $key Transient key.
+ * @return mixed
+ */
+function get_site_transient( $key ) {
+	return isset( $GLOBALS['wp_store_test_site_transients'][ $key ] ) ? $GLOBALS['wp_store_test_site_transients'][ $key ] : false;
+}
+
+/**
  * Store a test transient.
  *
  * @param string $key Transient key.
@@ -352,6 +363,7 @@ require __DIR__ . '/class-wp-store-github.php';
 
 require dirname( __DIR__ ) . '/includes/class-wp-store-updater.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-catalog.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-installer.php';
 
 /**
  * Stub removal of a top-level admin menu.
