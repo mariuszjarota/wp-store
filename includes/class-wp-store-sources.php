@@ -1680,6 +1680,11 @@ final class WP_Store_Sources {
 			if ( ! is_array( $catalog ) ) {
 				return true;
 			}
+			foreach ( $catalog as $repository ) {
+				if ( ! isset( $repository['metadata_schema'] ) || self::META_SCHEMA !== (int) $repository['metadata_schema'] ) {
+					return true;
+				}
+			}
 
 			$last_refresh = get_transient( 'wps_catalog_refreshed_' . md5( $id ) );
 			if ( ! is_numeric( $last_refresh ) || (int) $last_refresh <= time() - 12 * HOUR_IN_SECONDS ) {
