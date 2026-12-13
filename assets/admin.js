@@ -81,12 +81,12 @@
 			kind = 'info';
 		}
 
-		var icons = {
+		var icons    = {
 			success: '✓',
 			info:    'i',
 			error:   '!'
 		};
-		var labels = {
+		var labels   = {
 			success: t.notificationSuccess || 'Sukces',
 			info:    t.notificationInfo || 'Informacja',
 			error:   t.notificationError || 'Błąd'
@@ -104,11 +104,11 @@
 		el.setAttribute( 'aria-atomic', 'true' );
 		icon.className = 'wps-toast__icon';
 		icon.setAttribute( 'aria-hidden', 'true' );
-		icon.textContent = icons[kind];
-		content.className = 'wps-toast__content';
-		title.className = 'wps-toast__title';
-		title.textContent = labels[kind];
-		detail.className = 'wps-toast__message';
+		icon.textContent   = icons[kind];
+		content.className  = 'wps-toast__content';
+		title.className    = 'wps-toast__title';
+		title.textContent  = labels[kind];
+		detail.className   = 'wps-toast__message';
 		detail.textContent = String( text );
 		content.appendChild( title );
 		content.appendChild( detail );
@@ -135,7 +135,7 @@
 				220
 			);
 		};
-		var timer = window.setTimeout( remove, duration );
+		var timer  = window.setTimeout( remove, duration );
 		el.addEventListener(
 			'mouseenter',
 			function () {
