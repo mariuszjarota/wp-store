@@ -594,7 +594,8 @@
 			};
 
 			var runSteps = function (jobId) {
-				var retries = 0;
+				var retries       = 0;
+				var retryDeadline = Date.now() + 180000;
 				var advance = function () {
 					post( 'wp_store_check_updates_step', { job_id: jobId } ).then( function (res) {
 						var data = res && res.data ? res.data : {};
@@ -611,15 +612,18 @@
 
 						var code = data.code || '';
 						var retryable = res.transport || code === 'wp_store_check_step_in_progress' || code === 'wp_store_check_step_lock_lost';
-						if ( retryable && retries < 8 ) {
+						if ( retryable && Date.now() < retryDeadline ) {
 							retries += 1;
-							var wait = Math.max( 1, parseInt( data.retry_after, 10 ) || Math.min( 15, Math.pow( 2, retries - 1 ) ) );
-							window.setTimeout( advance, Math.min( 15000, wait * 1000 ) );
+							var wait      = Math.max( 1, parseInt( data.retry_after, 10 ) || Math.min( 15, Math.pow( 2, Math.min( 4, retries - 1 ) ) ) );
+							var jitter    = Math.floor( Math.random() * 250 );
+							var remaining = Math.max( 250, retryDeadline - Date.now() );
+							window.setTimeout( advance, Math.min( 15000, wait * 1000 + jitter, remaining ) );
 							return;
 						}
-						if ( code === 'wp_store_check_job_invalid' || code === 'wp_store_check_job_expired' || code === 'wp_store_check_lock_lost' || res.transport ) {
+						if ( retryable || code === 'wp_store_check_job_invalid' || code === 'wp_store_check_job_expired' || code === 'wp_store_check_lock_lost' ) {
 							if ( recoveries < 2 ) {
 								recoveries += 1;
+								startAttempts = 0;
 								startCheck();
 								return;
 							}
