@@ -164,7 +164,6 @@ final class WP_Store_Admin {
 					'version'       => __( 'Wersja', 'wp-store' ),
 					'author'        => __( 'Autor', 'wp-store' ),
 					'source'        => __( 'Źródło', 'wp-store' ),
-					'priority'      => __( 'Priorytet', 'wp-store' ),
 					'installs'      => __( 'Instalacje', 'wp-store' ),
 					'rating'        => __( 'Ocena', 'wp-store' ),
 					'tested'        => __( 'Testowane do', 'wp-store' ),
@@ -810,20 +809,20 @@ final class WP_Store_Admin {
 	}
 
 	/**
-	 * Save numeric priorities for configured sources.
+	 * Save the configured source order.
 	 *
 	 * @return void
 	 */
 	public static function priorities() {
 		self::guard();
 		check_admin_referer( 'wp_store_priorities' );
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.NonceVerification.Missing -- Values are normalized with absint in update_priorities(); nonce verified above.
-		$priorities = isset( $_POST['priorities'] ) && is_array( $_POST['priorities'] ) ? wp_unslash( $_POST['priorities'] ) : array();
-		WP_Store_Sources::update_priorities( $priorities );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.NonceVerification.Missing -- IDs are sanitized by reorder(); nonce verified above.
+		$source_order = isset( $_POST['source_order'] ) && is_array( $_POST['source_order'] ) ? wp_unslash( $_POST['source_order'] ) : array();
+		WP_Store_Sources::reorder( $source_order );
 		if ( wp_doing_ajax() ) {
 			wp_send_json_success();
 		}
-		self::go( 'sources', __( 'Zapisano priorytety.', 'wp-store' ) );
+		self::go( 'sources', __( 'Zapisano kolejność źródeł.', 'wp-store' ) );
 	}
 
 	/**
@@ -954,11 +953,12 @@ final class WP_Store_Admin {
 		if ( ! in_array( $interval, array( 10, 15, 30, 60 ), true ) ) {
 			$interval = 15;
 		}
+		$existing_settings = get_option( 'wp_store_settings', array() );
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified above; checkbox presence only.
 		update_option(
 			'wp_store_settings',
 			array(
-				'wporg'                   => isset( $_POST['wporg'] ),
+				'wporg'                   => ! array_key_exists( 'wporg', (array) $existing_settings ) || ! empty( $existing_settings['wporg'] ),
 				'core_auto_updates'       => isset( $_POST['core_auto_updates'] ),
 				'core_major_auto_updates' => isset( $_POST['core_major_auto_updates'] ),
 				'core_dev_auto_updates'   => isset( $_POST['core_dev_auto_updates'] ),
