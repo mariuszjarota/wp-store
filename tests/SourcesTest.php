@@ -88,6 +88,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_release']                 = array( 'tag_name' => 'v1.5.14' );
 
 		$this->assertSame( '1.5.14', WP_Store_Sources::refresh_repository_version( $source['id'], 'ExampleOrg/sample-plugin', true ) );
+		$this->assertTrue( $GLOBALS['wp_store_test_latest_version_force'] );
 		$this->assertSame( '1.5.14', $GLOBALS['wp_store_test_transients'][ $key ][0]['version'] );
 		$this->assertSame( '1.5.14', $GLOBALS['wp_store_test_transients'][ $key . '_stale' ][0]['version'] );
 	}
