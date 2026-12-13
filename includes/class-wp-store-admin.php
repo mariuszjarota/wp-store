@@ -23,7 +23,8 @@ final class WP_Store_Admin {
 
 		$ajax = array(
 			'install'       => 'install_ajax',
-			'update'        => 'update_ajax',
+			'update'          => 'update_ajax',
+			'refresh_updates' => 'refresh_updates_ajax',
 			'activate'      => 'activate_ajax',
 			'verify_token'  => 'verify_token_ajax',
 			'check_updates' => 'check_updates_ajax',
@@ -147,6 +148,7 @@ final class WP_Store_Admin {
 					'active'      => __( 'Aktywna', 'wp-store' ),
 					'updating'    => __( 'Aktualizowanie…', 'wp-store' ),
 					'updated'     => __( 'Zaktualizowano', 'wp-store' ),
+					'refreshFailed' => __( 'Aktualizacja zakończyła się, ale nie udało się odświeżyć listy i licznika. Odśwież ekran ręcznie.', 'wp-store' ),
 					'update'      => __( 'Aktualizuj', 'wp-store' ),
 					'checking'    => __( 'Sprawdzanie…', 'wp-store' ),
 					'checked'     => __( 'Sprawdzanie zakończone.', 'wp-store' ),
@@ -531,6 +533,27 @@ final class WP_Store_Admin {
 				'file'    => $file,
 			)
 		);
+	}
+
+	/**
+	 * Refresh update transients and return the current Updates screen markup.
+	 *
+	 * @return void
+	 */
+	public static function refresh_updates_ajax() {
+		check_ajax_referer( 'wp_store_ajax', 'nonce' );
+		if ( ! current_user_can( 'update_plugins' ) && ! current_user_can( 'update_themes' ) && ! current_user_can( 'update_core' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do odświeżania aktualizacji.', 'wp-store' ) ), 403 );
+		}
+
+		WP_Store_Updater::refresh_after_update();
+		ob_start();
+		WP_Store_Views::render( 'updates', '' );
+		$html = ob_get_clean();
+		if ( ! is_string( $html ) || false === strpos( $html, 'id="wps-root"' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Nie udało się odświeżyć widoku aktualizacji.', 'wp-store' ) ), 500 );
+		}
+		wp_send_json_success( array( 'html' => $html ) );
 	}
 
 	/**
