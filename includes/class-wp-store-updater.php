@@ -448,15 +448,15 @@ final class WP_Store_Updater {
 			unset( $transient->response[ $mapping['plugin_file'] ] );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['plugin_file'] ], '>' ) ) {
 				$entry = array(
-					'slug'        => $mapping['slug'],
-					'plugin'      => $mapping['plugin_file'],
-					'new_version'           => $offer['version'],
-					'url'                    => $offer['url'],
-					'package'                => $offer['package'],
-					'_wp_store_source_id'    => $offer['source_id'],
-					'_wp_store_repository'   => $offer['repository'],
-					'_wp_store_release_tag'  => $offer['tag'],
-					'_wp_store_release_id'   => $offer['release_id'],
+					'slug'                    => $mapping['slug'],
+					'plugin'                  => $mapping['plugin_file'],
+					'new_version'             => $offer['version'],
+					'url'                     => $offer['url'],
+					'package'                 => $offer['package'],
+					'_wp_store_source_id'     => $offer['source_id'],
+					'_wp_store_repository'    => $offer['repository'],
+					'_wp_store_release_tag'   => $offer['tag'],
+					'_wp_store_release_id'    => $offer['release_id'],
 					'_wp_store_offer_version' => $offer['version'],
 				);
 				if ( '__self' !== $mapping['source_id'] ) {
@@ -497,9 +497,9 @@ final class WP_Store_Updater {
 			unset( $transient->response[ $mapping['stylesheet'] ] );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['stylesheet'] ], '>' ) ) {
 				$transient->response[ $mapping['stylesheet'] ] = array(
-					'theme'            => $mapping['stylesheet'],
-					'new_version'      => $offer['version'],
-					'url'              => $offer['url'],
+					'theme'                   => $mapping['stylesheet'],
+					'new_version'             => $offer['version'],
+					'url'                     => $offer['url'],
 					'package'                 => $offer['package'],
 					'_wp_store_source'        => true,
 					'_wp_store_source_id'     => $offer['source_id'],
