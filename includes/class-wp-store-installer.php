@@ -161,6 +161,27 @@ final class WP_Store_Installer {
 		if ( '' === $slug ) {
 			return new WP_Error( 'wp_store_install_slug', __( 'The destination slug is invalid.', 'wp-store' ) );
 		}
+
+		// Resolve the exact repository and resource type against the validated
+		// catalog. A forged form submission cannot install an arbitrary project.
+		$repository = null;
+		foreach ( WP_Store_Sources::all_repos( $type ) as $candidate ) {
+			if ( isset( $candidate['source_id'], $candidate['full'], $candidate['repo'] )
+				&& $candidate['source_id'] === $source_id
+				&& 0 === strcasecmp( $repo, $candidate['full'] )
+				&& sanitize_title( $candidate['repo'] ) === $slug
+			) {
+				$repository = $candidate;
+				break;
+			}
+		}
+		if ( ! is_array( $repository ) ) {
+			return new WP_Error( 'wp_store_install_repository_invalid', __( 'This GitHub repository is not a validated WordPress plugin or theme in the selected source. Refresh the catalog and try again.', 'wp-store' ) );
+		}
+		$repository_plugin_file = 'plugin' === $type && ! empty( $repository['plugin_file'] ) ? $repository['plugin_file'] : '';
+		if ( 'plugin' === $type && ( '' === $repository_plugin_file || 0 !== validate_file( $repository_plugin_file ) ) ) {
+			return new WP_Error( 'wp_store_install_plugin_file', __( 'The validated repository plugin entry file is missing or invalid. Refresh the catalog and try again.', 'wp-store' ) );
+		}
 		$mapping = WP_Store_Sources::add_repo( $source_id, $repo, $type );
 		if ( is_wp_error( $mapping ) ) {
 			return $mapping;
@@ -169,7 +190,7 @@ final class WP_Store_Installer {
 		if ( is_wp_error( $package ) ) {
 			return $package;
 		}
-		$temp_file = WP_Store_GitHub::download( $package, $source, $type, $slug, isset( $mapping['plugin_file'] ) ? $mapping['plugin_file'] : '' );
+		$temp_file = WP_Store_GitHub::download( $package, $source, $type, $slug, $repository_plugin_file );
 		if ( is_wp_error( $temp_file ) ) {
 			return $temp_file;
 		}
@@ -180,8 +201,9 @@ final class WP_Store_Installer {
 				'source_id'      => $source_id,
 				'repo_full_name' => $repo,
 				'type'           => $type,
-				'slug'           => $slug,
-				'version'        => $tag,
+				'slug'                   => $slug,
+				'version'                => $tag,
+				'repository_plugin_file' => $repository_plugin_file,
 			),
 			15 * MINUTE_IN_SECONDS
 		);

@@ -219,10 +219,12 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 						'/contents?ref=main'           => $this->listing(
 							array(
 								'style.css'      => 'file',
+								'index.php'      => 'file',
 								'screenshot.png' => 'file',
 							)
 						),
 						'/contents/style.css?ref=main' => $this->file( $style ),
+						'/contents/index.php?ref=main' => $this->file( "<?php\n// Theme entry point.\n" ),
 						'/contents/screenshot.png?ref=main' => $this->file( 'PNGDATA' ),
 					),
 				),
@@ -303,7 +305,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 
 		$this->assertArrayHasKey( 'de-ok', $items );
 		$this->assertSame( 'OK', $items['de-ok']['label'] );
-		$this->assertArrayHasKey( 'de-denied', $items, 'the repository stays listed' );
+		$this->assertArrayNotHasKey( 'de-denied', $items, 'a repository that cannot be validated must not remain an install offer' );
 		$this->assertArrayHasKey( 'de-denied', $diagnostics );
 		$this->assertStringContainsString( 'Contents: read', $diagnostics['de-denied'] );
 		$this->assertArrayNotHasKey( 'de-ok', $diagnostics );
@@ -331,8 +333,8 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	}
 
 	/**
-	 * Fixing the token takes effect soon: a failed inspection is cached briefly
-	 * and the warning disappears once the repository can be read.
+	 * Fixing the token takes effect on the next sync because failed inspections
+	 * are not cached as usable repository metadata.
 	 *
 	 * @return void
 	 */
@@ -349,7 +351,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		);
 		$this->catalog( $source );
 		$key = 'wps_repo_meta_' . md5( 'exampleorg/de-fix' );
-		$this->assertSame( 15 * MINUTE_IN_SECONDS, $GLOBALS['wp_store_test_transient_ttl'][ $key ], 'a failed inspection must not be cached for long' );
+		$this->assertArrayNotHasKey( $key, $GLOBALS['wp_store_test_transients'], 'failed inspections must not cache stale metadata' );
 		$this->assertNotEmpty( WP_Store_Sources::diagnostics( $source['id'] ) );
 
 		// The administrator grants Contents: read; the short cache expires.
@@ -649,11 +651,12 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			)
 		);
 		$repository              = $this->repo( 'de-img' );
-		$old_signature           = $repository['pushed_at'] . '|' . $repository['updated_at'] . '||' . $repository['description'];
+		$old_signature           = $repository['pushed_at'] . '|' . $repository['updated_at'] . '|' . $repository['default_branch'] . '|' . implode( ',', $repository['topics'] ) . '|' . $repository['description'];
 		$repository['pushed_at'] = '2026-01-02T00:00:00Z';
 		$old_revision            = str_repeat( 'a', 40 );
 		$old_metadata            = array(
-			'schema'         => 3,
+			'schema'         => WP_Store_Sources::META_SCHEMA,
+			'valid'          => true,
 			'signature'      => $old_signature,
 			'type'           => 'plugin',
 			'image'          => '',
@@ -747,4 +750,69 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$this->assertSame( 'ExampleOrg/security-suite', $candidates[0]['full'] );
 		$this->assertSame( 'repo-main.php', $candidates[0]['plugin_file'] );
 	}
+	/**
+	 * Discover a valid plugin entry file beyond the first six root PHP files.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_discovery_scans_all_root_php_files() {
+		$files  = array();
+		$routes = array();
+		foreach ( array( 'one.php', 'two.php', 'three.php', 'four.php', 'five.php', 'six.php', 'seven.php', 'repo-main.php' ) as $file ) {
+			$files[ $file ] = 'file';
+			$routes[ '/contents/' . $file . '?ref=main' ] = $this->file(
+				'repo-main.php' === $file
+					? "<?php\n/*\nPlugin Name: Discovered Plugin\nAuthor: Example Author\n*/\n"
+					: "<?php\n// Internal library file.\n"
+			);
+		}
+		$routes['/contents?ref=main'] = $this->listing( $files );
+		$source = $this->source_with(
+			array(
+				'large-plugin' => array(
+					'repo'   => $this->repo( 'large-plugin' ),
+					'routes' => $routes,
+				),
+			)
+		);
+		$this->catalog( $source );
+
+		$repositories = WP_Store_Sources::all_repos( 'plugin' );
+		$this->assertCount( 1, $repositories );
+		$this->assertSame( 'repo-main.php', $repositories[0]['plugin_file'] );
+		$this->assertSame( 'Discovered Plugin', $repositories[0]['label'] );
+	}
+
+	/**
+	 * Discover a block theme through its nested templates/index.html entry point.
+	 *
+	 * @return void
+	 */
+	public function test_block_theme_discovery_reads_nested_template_entry_point() {
+		$routes = array(
+			'/contents?ref=main'           => $this->listing(
+				array(
+					'style.css' => 'file',
+					'templates' => 'dir',
+				)
+			),
+			'/contents/style.css?ref=main' => $this->file( "/*\nTheme Name: Nested Block Theme\n*/\n" ),
+			'/contents/templates?ref=main' => $this->listing( array( 'index.html' => 'file' ) ),
+		);
+		$source = $this->source_with(
+			array(
+				'block-theme' => array(
+					'repo'   => $this->repo( 'block-theme' ),
+					'routes' => $routes,
+				),
+			)
+		);
+		$this->catalog( $source );
+
+		$themes = WP_Store_Sources::all_repos( 'theme' );
+		$this->assertCount( 1, $themes );
+		$this->assertSame( 'Nested Block Theme', $themes[0]['label'] );
+		$this->assertSame( 'theme', $themes[0]['type'] );
+	}
+
 }

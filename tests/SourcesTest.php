@@ -57,6 +57,9 @@ final class WP_Store_Sources_Test extends TestCase {
 				'description' => 'Cached description',
 				'url'         => 'https://github.com/ExampleOrg/cached-plugin',
 				'type'        => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'plugin_file' => 'cached-plugin.php',
+				'label'       => 'Cached Plugin',
 				'version'     => '1.2.3',
 				'image'       => '',
 				'tags'        => array(),
@@ -66,6 +69,20 @@ final class WP_Store_Sources_Test extends TestCase {
 
 		$this->assertSame( $cached, WP_Store_Sources::all_repos( 'plugin' ) );
 		$this->assertSame( array(), WP_Store_Sources::all_repos( 'theme' ) );
+
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) . '_stale' ] = array(
+			array(
+				'source_id' => $source['id'],
+				'repo' => 'stale-generic',
+				'full' => 'ExampleOrg/stale-generic',
+				'type' => 'plugin',
+				'label' => 'Stale generic',
+				'plugin_file' => '',
+				'metadata_schema' => 4,
+			),
+		);
+		unset( $GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] );
+		$this->assertSame( array(), WP_Store_Sources::all_repos( 'plugin' ) );
 	}
 
 	/**
@@ -100,11 +117,33 @@ final class WP_Store_Sources_Test extends TestCase {
 				'source_id' => $source['id'],
 				'repo'      => 'sample-plugin',
 				'type'      => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 			),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time();
 
 		$this->assertFalse( WP_Store_Sources::needs_catalog_sync() );
+	}
+
+	/**
+	 * Catalogs created before the current validation schema are rebuilt immediately.
+	 *
+	 * @return void
+	 */
+	public function test_old_catalog_schema_needs_sync_even_when_recent() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$key    = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'repo'            => 'stale-plugin',
+				'type'            => 'plugin',
+				'metadata_schema' => 4,
+			),
+		);
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time();
+
+		$this->assertTrue( WP_Store_Sources::needs_catalog_sync() );
 	}
 
 	/**
@@ -120,6 +159,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'source_id' => $source['id'],
 				'repo'      => 'sample-plugin',
 				'type'      => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 			),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time() - 12 * HOUR_IN_SECONDS - 1;
@@ -216,24 +256,29 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
-	 * Use an explicit manifest as the authoritative resource type.
+	 * A manifest declaration cannot replace valid WordPress files.
 	 *
 	 * @return void
 	 */
-	public function test_repository_manifest_classifies_theme_and_plugin() {
-		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array(), array( 'type' => 'theme' ) ) );
-		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array( 'type' => 'plugin' ) ) );
+	public function test_repository_manifest_is_only_a_hint_and_requires_valid_files() {
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array( 'type' => 'theme' ) ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array( 'type' => 'plugin' ) ) );
+		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array( 'type' => 'plugin' ), '', "<?php\n/*\nPlugin Name: Example Plugin\n*/\n" ) );
+		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array( 'index.php' => 'file' ), array( 'type' => 'theme' ), "/*\nTheme Name: Example Theme\n*/" ) );
 	}
 
 	/**
-	 * Recognize WordPress repository topics and theme headers.
+	 * Topics alone cannot classify repositories; theme metadata and structure are required.
 	 *
 	 * @return void
 	 */
-	public function test_repository_topics_and_theme_header_classify_resources() {
-		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ) ) );
-		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-plugin' ) ) ) );
-		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\nTheme Name: Example Theme\n*/" ) );
+	public function test_repository_topics_do_not_substitute_for_wordpress_metadata() {
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ) ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-plugin' ) ) ) );
+		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ), array( 'index.php' => 'file' ), array(), "/*\nTheme Name: Example Theme\n*/" ) );
+		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array( 'templates/index.html' => 'file' ), array(), "/*\nTheme Name: Block Theme\n*/" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array( 'index.php' => 'file' ), array(), "/*\nTheme Name:\n*/" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array( 'index.php' => 'file' ), array(), "Theme Name: Not a stylesheet header" ) );
 	}
 
 	/**
@@ -243,15 +288,20 @@ final class WP_Store_Sources_Test extends TestCase {
 	 */
 	public function test_repository_plugin_header_classifies_plugin() {
 		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\nTheme Name: Conflicting Theme\n*/", "<?php\n/*\nPlugin Name: Example Plugin\n*/" ) );
+		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n// Plugin Name: Line Comment Plugin\n" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n\$label = 'Plugin Name: Not a header';\n" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n/* Plugin Name:    */\n" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n/* Plugin Name: Invalid Syntax\n*/\nfunction (\n" ) );
 	}
 
 	/**
-	 * Ambiguous GitHub repositories must never appear in the Themes view.
+	 * Generic GitHub projects must not appear in either WordPress catalog.
 	 *
 	 * @return void
 	 */
-	public function test_ambiguous_repository_defaults_to_plugin() {
-		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array( 'name' => 'wp-store' ) ) );
+	public function test_generic_repository_is_excluded_from_both_catalog_types() {
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'name' => 'selfhosted-runner-kit', 'description' => 'Containerized GitHub Actions self-hosted runner toolkit' ) ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'name' => 'generic-tooling', 'topics' => array( 'wordpress-plugin' ) ) ) );
 	}
 
 	/**
@@ -516,6 +566,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo'        => 'security-suite',
 				'full'        => 'ExampleOrg/security-suite',
 				'type'        => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 				'label'       => 'WP Security',
 				'author'      => 'Mariusz Jarota',
 				'plugin_file' => 'wp-security.php',
@@ -545,6 +596,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo'        => 'wp-security',
 				'full'        => 'ExampleOrg/wp-security',
 				'type'        => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 				'label'       => 'WP Security',
 				'author'      => 'Mariusz Jarota',
 				'plugin_file' => 'wp-security.php',
@@ -554,6 +606,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo'        => 'security-backup',
 				'full'        => 'ExampleOrg/security-backup',
 				'type'        => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 				'label'       => 'WP Security',
 				'author'      => 'Mariusz Jarota',
 				'plugin_file' => 'repo-main.php',
@@ -563,6 +616,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo'      => 'wp-security',
 				'full'      => 'ExampleOrg/wp-security',
 				'type'      => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 				'label'     => 'Completely Different Plugin',
 				'author'    => 'Someone Else',
 			),
@@ -571,6 +625,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo'      => 'wp-security',
 				'full'      => 'ExampleOrg/wp-security-old-cache',
 				'type'      => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 				'label'     => 'WP Security',
 				'author'    => 'Mariusz Jarota',
 			),
@@ -602,6 +657,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo'        => 'wp-security',
 				'full'        => 'ExampleOrg/wp-security',
 				'type'        => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 				'label'       => 'Security Toolkit',
 				'author'      => 'Another Author',
 				'plugin_file' => 'different/different.php',
@@ -663,6 +719,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo'        => 'security-suite',
 				'full'        => 'ExampleOrg/security-suite',
 				'type'        => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 				'label'       => 'WP Security',
 				'author'      => 'Mariusz Jarota',
 				'plugin_file' => 'repo-main.php',
@@ -726,6 +783,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo'        => 'security-suite',
 				'full'        => 'ExampleOrg/security-suite',
 				'type'        => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 				'label'       => 'WP Security',
 				'author'      => 'Mariusz Jarota',
 				'plugin_file' => 'repo-main.php',
