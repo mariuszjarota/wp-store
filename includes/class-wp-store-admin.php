@@ -702,7 +702,7 @@ final class WP_Store_Admin {
 		// response reconnects to that row instead of creating parallel work.
 		if ( is_array( $job ) && ! empty( $job['id'] ) && isset( $job['user_id'], $job['updated'] ) ) {
 			$age = max( 0, $now - absint( $job['updated'] ) );
-			if ( $age <= 180 && (int) $job['user_id'] === get_current_user_id() ) {
+			if ( $age <= 180 && get_current_user_id() === (int) $job['user_id'] ) {
 				wp_send_json_success(
 					array(
 						'job_id' => (string) $job['id'],
@@ -781,7 +781,7 @@ final class WP_Store_Admin {
 		// starter can reserve the job key; the other callers re-read that job.
 		if ( ! add_option( $job_key, $job, '', false ) ) {
 			$existing_job = get_option( $job_key, false );
-			if ( is_array( $existing_job ) && ! empty( $existing_job['id'] ) && isset( $existing_job['user_id'] ) && (int) $existing_job['user_id'] === get_current_user_id() ) {
+			if ( is_array( $existing_job ) && ! empty( $existing_job['id'] ) && isset( $existing_job['user_id'] ) && get_current_user_id() === (int) $existing_job['user_id'] ) {
 				wp_send_json_success(
 					array(
 						'job_id' => (string) $existing_job['id'],
