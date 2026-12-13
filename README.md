@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.11.2 -->
+<!-- WP_STORE_VERSION=1.11.3 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,11 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.11.3
+
+- Make manual update checks resumable across bounded AJAX requests, with ownership-safe job locks and stale-job recovery.
+- Preserve the last successful check state when a source fails; expose sanitized errors and retry transient gateway/step-lock failures.
 
 ## What's new in 1.11.2
 
