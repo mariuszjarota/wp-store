@@ -38,9 +38,10 @@ final class WP_Store_Zip {
 	 * @param string $file ZIP file path.
 	 * @param string $type Resource type.
 	 * @param string $expected_slug Optional expected directory slug.
+	 * @param string $expected_plugin_file Optional installed plugin entry file basename.
 	 * @return string|WP_Error Root directory name or error.
 	 */
-	public static function validate( $file, $type = 'plugin', $expected_slug = '' ) {
+	public static function validate( $file, $type = 'plugin', $expected_slug = '', $expected_plugin_file = '' ) {
 		if ( ! class_exists( 'ZipArchive' ) || ! is_file( $file ) || ! is_readable( $file ) || filesize( $file ) > self::MAX_ARCHIVE_SIZE ) {
 			return new WP_Error( 'wp_store_zip_unavailable', __( 'A readable ZIP archive and ZipArchive are required.', 'wp-store' ) );
 		}
@@ -165,12 +166,15 @@ final class WP_Store_Zip {
 			return $error;
 		}
 
-		$valid_metadata = false;
-		$manifest       = null;
+		$valid_metadata        = false;
+		$expected_plugin_file  = '' !== $expected_plugin_file ? basename( $expected_plugin_file ) : '';
+		$expected_plugin_path  = '' !== $expected_plugin_file ? $root . '/' . $expected_plugin_file : '';
+		$manifest              = null;
 		foreach ( $files as $name => $index ) {
 			if ( 'plugin' === $type && 1 === substr_count( $name, '/' ) && preg_match( '/^[^\/]+\.php$/i', substr( $name, strlen( $root ) + 1 ) ) ) {
 				$contents = $archive->getFromIndex( $index );
-				if ( is_string( $contents ) && preg_match( '/^[\s\xEF\xBB\xBF]*<\?php[\s\S]{0,8192}?Plugin Name\s*:/mi', $contents ) ) {
+				$expected = '' === $expected_plugin_path || $expected_plugin_path === $name;
+				if ( $expected && is_string( $contents ) && preg_match( '/^[\s\xEF\xBB\xBF]*<\?php[\s\S]{0,8192}?Plugin Name\s*:/mi', $contents ) ) {
 					$valid_metadata = true;
 				}
 			}
@@ -200,6 +204,16 @@ final class WP_Store_Zip {
 			return $error;
 		}
 		if ( ! $valid_metadata ) {
+			if ( 'plugin' === $type && '' !== $expected_plugin_file ) {
+				return new WP_Error(
+					'wp_store_zip_plugin_file',
+					sprintf(
+						/* translators: %s: installed plugin entry file. */
+						__( 'The archive does not contain the installed plugin entry file (%s) with a valid Plugin Name header.', 'wp-store' ),
+						$expected_plugin_file
+					)
+				);
+			}
 			return new WP_Error( 'wp_store_zip_metadata', __( 'The archive does not contain a valid plugin header or theme style.css.', 'wp-store' ) );
 		}
 		if ( is_array( $manifest ) ) {
