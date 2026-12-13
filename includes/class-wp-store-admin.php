@@ -836,7 +836,7 @@ final class WP_Store_Admin {
 			if ( empty( $errors ) ) {
 				update_option( 'wp_store_last_check', time(), false );
 			}
-			delete_option( $job_key = 'wp_store_manual_check_job' );
+			delete_option( 'wp_store_manual_check_job' );
 			if ( get_option( $lock_key ) === $job_id ) {
 				delete_option( $lock_key );
 			}
