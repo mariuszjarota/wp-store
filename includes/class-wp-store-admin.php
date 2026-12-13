@@ -703,6 +703,7 @@ final class WP_Store_Admin {
 		if ( is_array( $job ) && ! empty( $job['id'] ) && isset( $job['user_id'], $job['updated'] ) ) {
 			$age = max( 0, $now - absint( $job['updated'] ) );
 			if ( $age <= 180 && get_current_user_id() === (int) $job['user_id'] ) {
+				$response_sent = true;
 				wp_send_json_success(
 					array(
 						'job_id' => (string) $job['id'],
@@ -879,6 +880,7 @@ final class WP_Store_Admin {
 			return $args;
 		};
 		add_filter( 'http_request_args', $timer, 999 );
+		$response_sent = false;
 
 		try {
 			if ( 'github' === $stage ) {
@@ -911,6 +913,7 @@ final class WP_Store_Admin {
 
 			$held_step_lock = get_option( $step_lock_key, array() );
 			if ( ! is_array( $held_step_lock ) || ! isset( $held_step_lock['token'] ) || ! hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
+				$response_sent = true;
 				wp_send_json_error(
 					array(
 						'code'        => 'wp_store_check_step_lock_lost',
@@ -956,7 +959,6 @@ final class WP_Store_Admin {
 				delete_option( $job_key );
 			}
 			delete_option( 'wp_store_manual_check_lock' );
-			delete_transient( 'wps_manual_check' );
 
 			$response = array(
 				'done'      => true,
@@ -981,15 +983,21 @@ final class WP_Store_Admin {
 					__( 'Kontrola zakończona z błędami źródeł: %s. Poprawne wyniki zostały zachowane; sprawdź konfigurację źródeł i limity API.', 'wp-store' ),
 					implode( ', ', array_slice( array_unique( $failed_sources ), 0, 5 ) )
 				);
+				$response_sent = true;
 				wp_send_json_success( $response );
 			}
+			$response_sent = true;
 			wp_send_json_success( $response );
 		} catch ( Throwable $exception ) {
+			// WordPress terminates after sending JSON. Test doubles may throw to
+			// capture that response; never mistake response delivery for a stage failure.
+			if ( $response_sent ) {
+				throw $exception;
+			}
 			error_log( '[WP Store] Manual update-check stage ' . sanitize_key( $stage ) . ' failed: ' . get_class( $exception ) );
 			$held_step_lock = get_option( $step_lock_key, array() );
 			$owns_step_lock = is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] );
 			if ( $owns_step_lock ) {
-				delete_transient( 'wps_manual_check' );
 				delete_option( $step_lock_key );
 				$latest_job = get_option( $job_key, false );
 				if ( is_array( $latest_job ) && isset( $latest_job['id'] ) && $latest_job['id'] === $job_id ) {
