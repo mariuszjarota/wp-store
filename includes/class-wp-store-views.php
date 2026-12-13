@@ -1296,6 +1296,7 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function settings() {
+		$settings = get_option( 'wp_store_settings', array() );
 		self::head( __( 'Ustawienia', 'wp-store' ), __( 'Zarządzaj katalogami i sprawdzaniem aktualizacji.', 'wp-store' ) );
 
 		echo '<form class="wps-settings" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_settings">';
