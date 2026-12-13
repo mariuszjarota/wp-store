@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.9.1 -->
+<!-- WP_STORE_VERSION=1.9.2 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.9.2
+
+- **Plugins stay active after updates** – an active plugin is switched back on after every update, including failed ones, and WP Store's own update always lands in its installed directory. Missing files are reported clearly and update steps can be traced with `WP_DEBUG_LOG`.
 
 ## What's new in 1.9.1
 

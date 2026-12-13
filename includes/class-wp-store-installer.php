@@ -180,28 +180,101 @@ final class WP_Store_Installer {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/update.php';
 
-		$skin = new Automatic_Upgrader_Skin();
+		$skin           = new Automatic_Upgrader_Skin();
+		$was_active     = false;
+		$network_active = false;
 		if ( 'plugin' === $type ) {
-			$was_active = is_plugin_active( $identifier );
-			$upgrader   = new Plugin_Upgrader( $skin );
+			$was_active     = is_plugin_active( $identifier );
+			$network_active = is_multisite() && is_plugin_active_for_network( $identifier );
+			$upgrader       = new Plugin_Upgrader( $skin );
 		} else {
-			$was_active = false;
-			$upgrader   = new Theme_Upgrader( $skin );
+			$upgrader = new Theme_Upgrader( $skin );
 		}
+		self::log( 'update_start', $type, $identifier, $was_active ? 'active' : 'inactive' );
 		$result = $upgrader->upgrade( $identifier );
+
+		// The core upgrader deactivates an active plugin before replacing its files and
+		// never reactivates it for a non-interactive skin. Restore the state on every
+		// outcome, including failed updates, so a plugin is not left switched off.
+		$reactivation = true;
+		if ( 'plugin' === $type && $was_active ) {
+			$reactivation = self::restore_activation( $identifier, $network_active );
+		}
+
 		if ( is_wp_error( $result ) ) {
+			self::log( 'update_failed', $type, $identifier, $result->get_error_code() );
 			return $result;
 		}
 		if ( ! $result ) {
 			$errors = $skin->get_errors();
+			self::log( 'update_failed', $type, $identifier, 'upgrade_returned_false' );
 			return is_wp_error( $errors ) && $errors->has_errors() ? $errors : new WP_Error( 'wp_store_update_failed', __( 'WordPress could not update the package.', 'wp-store' ) );
 		}
-		if ( 'plugin' === $type && $was_active && ! is_plugin_active( $identifier ) ) {
-			$activated = activate_plugin( $identifier, '', false, true );
-			if ( is_wp_error( $activated ) ) {
-				return $activated;
-			}
+		if ( is_wp_error( $reactivation ) ) {
+			return $reactivation;
 		}
+		self::log( 'update_done', $type, $identifier, 'ok' );
 		return true;
+	}
+
+	/**
+	 * Put a plugin back into the active state it had before an update.
+	 *
+	 * Verifies that the plugin entry file is present and valid first, so a missing
+	 * file is reported clearly instead of surfacing as a generic WordPress error.
+	 *
+	 * @param string $plugin_file    Plugin basename.
+	 * @param bool   $network_active Whether it was network-activated.
+	 * @return true|WP_Error
+	 */
+	private static function restore_activation( $plugin_file, $network_active ) {
+		if ( is_plugin_active( $plugin_file ) ) {
+			return true;
+		}
+		if ( function_exists( 'wp_clean_plugins_cache' ) ) {
+			wp_clean_plugins_cache( false );
+		}
+		$valid = validate_plugin( $plugin_file );
+		if ( is_wp_error( $valid ) ) {
+			self::log( 'reactivate_missing', 'plugin', $plugin_file, $valid->get_error_code() );
+			return new WP_Error(
+				'wp_store_update_missing_files',
+				__( 'The plugin files are missing or invalid after the update, so it could not be reactivated. Reinstall the plugin from its latest release.', 'wp-store' )
+			);
+		}
+		$activated = activate_plugin( $plugin_file, '', $network_active, true );
+		if ( is_wp_error( $activated ) ) {
+			self::log( 'reactivate_failed', 'plugin', $plugin_file, $activated->get_error_code() );
+			return $activated;
+		}
+		self::log( 'reactivated', 'plugin', $plugin_file, 'ok' );
+		return true;
+	}
+
+	/**
+	 * Record an update lifecycle event for diagnosing intermittent failures.
+	 *
+	 * Fires an action and, with WP_DEBUG_LOG enabled, writes to the debug log.
+	 *
+	 * @param string $event      Event name.
+	 * @param string $type       Plugin or theme.
+	 * @param string $identifier Plugin basename or theme stylesheet.
+	 * @param string $detail     Short detail without secrets.
+	 * @return void
+	 */
+	private static function log( $event, $type, $identifier, $detail ) {
+		/**
+		 * Fires for each step of a WP Store update.
+		 *
+		 * @param string $event      Event name.
+		 * @param string $type       Plugin or theme.
+		 * @param string $identifier Plugin basename or theme stylesheet.
+		 * @param string $detail     Short detail.
+		 */
+		do_action( 'wp_store_update_event', $event, $type, $identifier, $detail );
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Opt-in diagnostics behind WP_DEBUG_LOG.
+			error_log( sprintf( 'WP Store update: %s %s %s (%s)', $event, $type, $identifier, $detail ) );
+		}
 	}
 }
