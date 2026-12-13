@@ -398,6 +398,26 @@ function themes_api( $action, $args ) {
 }
 
 /**
+ * Escape an HTML attribute in tests.
+ *
+ * @param string $value Input.
+ * @return string
+ */
+function esc_attr( $value ) {
+	return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' );
+}
+
+/**
+ * Escape HTML text in tests.
+ *
+ * @param string $value Input.
+ * @return string
+ */
+function esc_html( $value ) {
+	return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' );
+}
+
+/**
  * Return a translated test string.
  *
  * @param string $text Source text.
