@@ -943,7 +943,7 @@ final class WP_Store_Admin {
 			$errors = isset( $job['errors'] ) && is_array( $job['errors'] ) ? $job['errors'] : array();
 			$finished_at = time();
 			update_option( 'wp_store_last_check_attempt', $finished_at, false );
-			update_option( 'wp_store_last_check_result', empty( $errors ) ? 'success' : 'failed', false );
+			update_option( 'wp_store_last_check_result', empty( $errors ) ? 'success' : 'partial', false );
 			if ( empty( $errors ) ) {
 				update_option( 'wp_store_last_check', $finished_at, false );
 			}
