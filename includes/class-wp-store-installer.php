@@ -169,7 +169,7 @@ final class WP_Store_Installer {
 			if ( isset( $candidate['source_id'], $candidate['full'], $candidate['repo'] )
 				&& $candidate['source_id'] === $source_id
 				&& 0 === strcasecmp( $repo, $candidate['full'] )
-				&& $slug === sanitize_title( $candidate['repo'] )
+				&& sanitize_title( $candidate['repo'] ) === $slug
 			) {
 				$repository = $candidate;
 				break;
