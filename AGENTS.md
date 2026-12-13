@@ -25,11 +25,13 @@ Use SemVer `MAJOR.MINOR.PATCH` with three numeric components and no leading zero
 
 Before merge and before release, run PHP syntax, WPCS, PHPStan, PHPUnit, Gitleaks, and the official WordPress Plugin Check (`wp plugin check wp-store`). The release pipeline must also build the clean ZIP and scan that exact archive using ClamAV. Never suppress a real finding merely to get a green badge; fix it or document a narrowly justified exception.
 
-## Source priority and ownership
+## Source ordering and ownership
 
-- GitHub sources have numeric priorities: lower values win. `mariuszjarota` defaults to 10, other owners to 100 and WordPress.org is always last (9999).
-- The combined catalog must render only the highest-priority source for a duplicate plugin/theme slug. A source-specific filter may intentionally show that source's own entry.
-- Installed GitHub-managed resources can be explicitly pinned to a matching configured source. The manifest's `source_id` and `repo_full_name` are authoritative for update delivery; do not silently change them during discovery.
+- Manage GitHub publishers and WordPress.org from the single Sources screen. Numeric priority values and fixed numeric priority defaults are not part of the source model.
+- Preserve the configured GitHub source order as the deterministic tie-breaker when multiple repositories expose the same plugin/theme slug. The combined catalog renders only the first matching entry; a source-specific filter may intentionally show that source's own entry. WordPress.org remains the final fallback provider.
+- Source enablement controls catalog discovery. Disabling a provider must not break updates for resources already installed from that provider.
+- An installed resource's origin must never be guessed from a matching slug, directory name, title, or another provider's catalog. Only explicit installation/pinning metadata may create or change ownership.
+- The manifest's `source_id` and `repo_full_name` are authoritative for GitHub update checks and package downloads. Never replace a mapped GitHub offer with a WordPress.org offer, or vice versa, and never silently change the mapping during discovery.
 - WordPress.org API records must be normalized for both plugin and theme response shapes before rendering. Add regression tests for icons/screenshots, title, author, version, description and tags.
 
 ## Packaging
