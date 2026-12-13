@@ -277,6 +277,8 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-plugin' ) ) ) );
 		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ), array( 'index.php' => 'file' ), array(), "/*\nTheme Name: Example Theme\n*/" ) );
 		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array( 'templates/index.html' => 'file' ), array(), "/*\nTheme Name: Block Theme\n*/" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array( 'index.php' => 'file' ), array(), "/*\nTheme Name:\n*/" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array( 'index.php' => 'file' ), array(), "Theme Name: Not a stylesheet header" ) );
 	}
 
 	/**
