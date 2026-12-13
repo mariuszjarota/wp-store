@@ -47,13 +47,13 @@
 					return r.json().catch(
 						function () {
 							// Not JSON: a PHP fatal, a proxy timeout or a login redirect. Say which.
-							return { success: false, data: { message: t.failed + ' (HTTP ' + r.status + ')' } }; }
+							return { success: false, transport: true, data: { message: t.failed + ' (HTTP ' + r.status + ')' } }; }
 					);
 				}
 			)
 			.catch(
 				function (e) {
-					return { success: false, data: { message: t.failed + ' (' + (e && e.message ? e.message : 'network') + ')' } }; }
+					return { success: false, transport: true, data: { message: t.failed + ' (' + (e && e.message ? e.message : 'network') + ')' } }; }
 			);
 	}
 
@@ -576,20 +576,22 @@
 			if ( ! check) {
 				return; }
 			busy( check, true );
-			post( 'wp_store_check_updates', {} ).then(
-				function (started) {
+			var startCheck = function (attempt) {
+				post( 'wp_store_check_updates', {} ).then( function (started) {
 					if ( ! started.success || ! started.data || ! started.data.job_id) {
+						if (started.transport && attempt < 3) {
+							window.setTimeout( function () { startCheck( attempt + 1 ); }, 1000 * ( attempt + 1 ) );
+							return;
+						}
 						busy( check, false );
 						toast( message( started ), true );
 						return;
 					}
-
 					var jobId = started.data.job_id;
 					var retries = 0;
 					var advance = function () {
-						post( 'wp_store_check_updates_step', { job_id: jobId } ).then(
-							function (res) {
-								if (res.success && res.data && res.data.done) {
+						post( 'wp_store_check_updates_step', { job_id: jobId } ).then( function (res) {
+							if (res.success && res.data && res.data.done) {
 								busy( check, false );
 								toast( t.checked );
 								window.setTimeout( function () { window.location.reload(); }, 600 );
@@ -607,19 +609,19 @@
 								window.setTimeout( function () { window.location.reload(); }, 900 );
 								return;
 							}
-							if ( ! res.data || ! res.data.code || retries >= 2) {
-								busy( check, false );
-								toast( message( res ), true );
+							if ( ( res.transport || ( res.data && 'wp_store_check_step_in_progress' === res.data.code ) ) && retries < 3) {
+								retries += 1;
+								window.setTimeout( advance, 1000 * retries );
 								return;
 							}
-							retries += 1;
-							window.setTimeout( advance, 1000 * retries );
-							}
-						);
+							busy( check, false );
+							toast( message( res ), true );
+						} );
 					};
 					advance();
-				}
-			);
+				} );
+			};
+			startCheck( 0 );
 		}
 	);
 
