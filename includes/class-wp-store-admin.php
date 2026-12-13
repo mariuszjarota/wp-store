@@ -458,7 +458,7 @@ final class WP_Store_Admin {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 		$step = isset( $_POST['step'] ) ? absint( $_POST['step'] ) : 0;
-		if ( $step > 0 && ! WP_Store_Sources::needs_initial_catalog_sync() ) {
+		if ( $step > 0 && ! WP_Store_Sources::needs_catalog_sync() ) {
 			wp_send_json_success(
 				array(
 					'done'      => true,
