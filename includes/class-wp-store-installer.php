@@ -35,7 +35,13 @@ final class WP_Store_Installer {
 		$transient      = get_site_transient( $transient_name );
 		$offers         = is_object( $transient ) && isset( $transient->response ) ? $transient->response : array();
 		$offer          = isset( $offers[ $identifier ] ) ? (array) $offers[ $identifier ] : array();
-		if ( empty( $offer['package'] ) || ! hash_equals( (string) $offer['package'], (string) $package ) ) {
+		$required       = array( 'package', 'new_version', '_wp_store_source_id', '_wp_store_repository', '_wp_store_release_tag', '_wp_store_offer_version' );
+		foreach ( $required as $field ) {
+			if ( empty( $offer[ $field ] ) ) {
+				return new WP_Error( 'wp_store_update_offer_legacy', __( 'This update entry is missing its release reference. Check for updates again before installing.', 'wp-store' ) );
+			}
+		}
+		if ( ! hash_equals( (string) $offer['package'], (string) $package ) ) {
 			return new WP_Error( 'wp_store_update_offer_changed', __( 'The update offer changed or expired before the package download started. Check for updates again and retry.', 'wp-store' ) );
 		}
 		if ( isset( $offer['_wp_store_source_id'] ) && (string) $offer['_wp_store_source_id'] !== (string) $mapping['source_id'] ) {
