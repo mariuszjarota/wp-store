@@ -645,6 +645,9 @@ function wp_unslash( $value ) {
  * @return array
  */
 function wp_get_update_data() {
+	if ( ! empty( $GLOBALS['wp_store_test_update_data_exception'] ) ) {
+		throw new RuntimeException( 'Simulated update-count failure.' );
+	}
 	return array(
 		'counts' => array(
 			'plugins' => 0,
