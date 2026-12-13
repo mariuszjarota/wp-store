@@ -44,6 +44,46 @@ class WP_Store_Release_Readiness_Test extends TestCase {
 	}
 
 	/**
+	 * The cached offer records the same immutable release reference used for its package.
+	 *
+	 * @return void
+	 */
+	public function test_update_offer_keeps_version_tag_source_and_package_in_sync() {
+		$GLOBALS['wp_store_test_release'] = array(
+			'tag_name'      => 'v2.4.0',
+			'release_id'    => 240,
+			'html_url'      => 'https://github.com/mariuszjarota/wp-store/releases/tag/v2.4.0',
+			'assets'        => array(),
+			'assets_loaded' => true,
+			'notes'         => '',
+		);
+		$cache_key = 'wps_update_offer_' . md5( '__self|mariuszjarota/wp-store|wp-store|plugin' );
+		unset( $GLOBALS['wp_store_test_transients'][ $cache_key ], $GLOBALS['wp_store_test_transients'][ $cache_key . '_stale' ] );
+
+		$method = new ReflectionMethod( 'WP_Store_Updater', 'offer' );
+		$method->setAccessible( true );
+		$offer = $method->invoke(
+			null,
+			array(
+				'source_id'      => '__self',
+				'repo_full_name' => 'mariuszjarota/wp-store',
+				'type'           => 'plugin',
+				'slug'           => 'wp-store',
+				'version'        => '1.9.4',
+			),
+			true,
+			true
+		);
+
+		$this->assertSame( '2.4.0', $offer['version'] );
+		$this->assertSame( 'v2.4.0', $offer['tag'] );
+		$this->assertSame( 240, $offer['release_id'] );
+		$this->assertSame( '__self', $offer['source_id'] );
+		$this->assertSame( 'mariuszjarota/wp-store', $offer['repository'] );
+		$this->assertStringContainsString( '/zipball/v2.4.0', $offer['package'] );
+	}
+
+	/**
 	 * Retry only statuses that may be temporary during release propagation.
 	 *
 	 * @return void
