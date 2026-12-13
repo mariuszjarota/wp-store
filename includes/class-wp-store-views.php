@@ -733,10 +733,13 @@ final class WP_Store_Views {
 			return $item;
 		}
 
-		if ( '' === $catalog_version || version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>' ) ) {
-			$is_self_repository = isset( $item['repo'] ) && 0 === strcasecmp( trim( (string) $item['repo'] ), 'mariuszjarota/wp-store' );
+		$is_self_repository = isset( $item['repo'] ) && 0 === strcasecmp( trim( (string) $item['repo'] ), 'mariuszjarota/wp-store' );
+		$needs_refresh      = $is_self_repository || '' === $catalog_version
+			|| version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>' );
+		if ( $needs_refresh ) {
 			if ( $is_self_repository ) {
-				// The self-update and catalog must use the same public release/tag source.
+				// Reconcile self metadata even when it equals the installed version,
+				// so a newer release cannot remain hidden behind an equal stale cache.
 				$refreshed = WP_Store_Updater::self_release_version();
 			} elseif ( ! empty( $item['source'] ) && 'wordpress.org' !== $item['source'] && ! empty( $item['repo'] ) ) {
 				$refreshed = WP_Store_Sources::refresh_repository_version( $item['source'], $item['repo'] );

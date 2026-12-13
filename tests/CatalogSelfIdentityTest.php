@@ -26,7 +26,8 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 				'Version' => '1.11.0',
 			),
 		);
-		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.9.10' );
+		$GLOBALS['wp_store_test_release']       = array( 'tag_name' => 'v1.9.10' );
+		$GLOBALS['wp_store_test_release_calls'] = 0;
 
 		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
 		$index->setAccessible( true );
@@ -128,6 +129,39 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 
 		$this->assertSame( '1.11.2', $item['version'] );
 		$this->assertSame( 'available', $item['version_status'] );
+	}
+
+	/**
+	 * Revalidate self metadata even when the stale catalog version equals the installed version.
+	 *
+	 * @return void
+	 */
+	public function test_self_catalog_finds_a_newer_release_when_cached_version_equals_installed() {
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.11.2' );
+		$item  = $this->self_item();
+		$item['version'] = '1.11.0';
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+
+		$this->assertSame( '1.11.2', $item['version'] );
+		$this->assertSame( 'available', $item['version_status'] );
+	}
+
+	/**
+	 * A short cooldown reuses the result and does not repeat failed or successful checks.
+	 *
+	 * @return void
+	 */
+	public function test_self_release_version_is_reused_during_the_revalidation_cooldown() {
+		$first = WP_Store_Updater::self_release_version();
+		$this->assertSame( '1.9.10', $first );
+		$this->assertSame( 1, $GLOBALS['wp_store_test_release_calls'] );
+
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.11.2' );
+		$second = WP_Store_Updater::self_release_version();
+
+		$this->assertSame( '1.9.10', $second );
+		$this->assertSame( 1, $GLOBALS['wp_store_test_release_calls'] );
 	}
 
 	/**

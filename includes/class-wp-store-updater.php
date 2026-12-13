@@ -175,12 +175,22 @@ final class WP_Store_Updater {
 		}
 
 		$cooldown_key = 'wps_self_catalog_version_check';
-		if ( ! $force && false !== get_transient( $cooldown_key ) ) {
-			return WP_Store_GitHub::latest_version( $source, $mapping['repo_full_name'] );
+		$cached       = get_transient( $cooldown_key );
+		if ( ! $force && is_array( $cached ) && isset( $cached['version'] ) ) {
+			return (string) $cached['version'];
+		}
+		if ( ! $force && false !== $cached ) {
+			// Another request is already revalidating this repository.
+			return '';
 		}
 
-		set_transient( $cooldown_key, time(), 10 * MINUTE_IN_SECONDS );
-		return WP_Store_GitHub::latest_version( $source, $mapping['repo_full_name'], true );
+		// Set a short-lived lock before contacting GitHub so concurrent catalog
+		// renders cannot create a burst of identical release/tag requests.
+		set_transient( $cooldown_key, array( 'checking' => true ), 10 * MINUTE_IN_SECONDS );
+		$version = WP_Store_GitHub::latest_version( $source, $mapping['repo_full_name'], true );
+		$version = is_string( $version ) ? $version : '';
+		set_transient( $cooldown_key, array( 'version' => $version ), 10 * MINUTE_IN_SECONDS );
+		return $version;
 	}
 
 	/**
