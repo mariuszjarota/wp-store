@@ -281,7 +281,7 @@ final class WP_Store_Sources {
 	 */
 	public static function set_enabled( $id, $enabled ) {
 		$enabled = (bool) $enabled;
-		if ( 'wordpress.org' === sanitize_key( $id ) ) {
+		if ( 'wordpressorg' === sanitize_key( $id ) ) {
 			$settings = get_option( 'wp_store_settings', array() );
 			$settings = is_array( $settings ) ? $settings : array();
 			$settings['wporg'] = $enabled;
