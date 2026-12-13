@@ -44,9 +44,20 @@ final class WP_Store_Manifest {
 			return new WP_Error( 'wp_store_manifest_invalid', __( 'Invalid resource mapping.', 'wp-store' ) );
 		}
 		$mapping['slug'] = sanitize_title( $mapping['slug'] );
-		$key             = $mapping['type'] . ':' . $mapping['slug'];
-		$items           = self::all();
-		$items[ $key ]   = array_merge(
+		$key   = $mapping['type'] . ':' . $mapping['slug'];
+		$items = self::all();
+		if ( isset( $items[ $key ] ) ) {
+			$existing_file = 'plugin' === $mapping['type']
+				? ( isset( $items[ $key ]['plugin_file'] ) ? $items[ $key ]['plugin_file'] : '' )
+				: ( isset( $items[ $key ]['stylesheet'] ) ? $items[ $key ]['stylesheet'] : '' );
+			$new_file = 'plugin' === $mapping['type']
+				? ( isset( $mapping['plugin_file'] ) ? $mapping['plugin_file'] : '' )
+				: ( isset( $mapping['stylesheet'] ) ? $mapping['stylesheet'] : '' );
+			if ( '' !== $existing_file && '' !== $new_file && $existing_file !== $new_file ) {
+				return new WP_Error( 'wp_store_manifest_conflict', __( 'A different installed resource already uses this repository slug.', 'wp-store' ) );
+			}
+		}
+		$items[ $key ] = array_merge(
 			array(
 				'plugin_file'   => '',
 				'stylesheet'    => '',

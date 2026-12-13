@@ -895,11 +895,6 @@ final class WP_Store_Views {
 			if ( $file === $self_file ) {
 				// WP Store updates itself from its own release through a built-in mapping.
 				$source = 'mariuszjarota/wp-store';
-			} elseif ( ! is_array( $mapping ) ) {
-				$preferred = WP_Store_Sources::preferred_repo( $slug, 'plugin' );
-				if ( $preferred ) {
-					$source = $preferred['full'];
-				}
 			}
 			$image = is_array( $mapping ) ? WP_Store_Updater::mapped_icon( $mapping ) : '';
 			if ( ! is_array( $mapping ) ) {
@@ -986,7 +981,13 @@ final class WP_Store_Views {
 		$can_delete = ! $protected && current_user_can( 'plugin' === $type ? 'delete_plugins' : 'delete_themes' );
 		$options    = '';
 		$current    = is_array( $mapping ) ? $mapping : array();
-		if ( empty( $current ) ) {
+		$candidates = array();
+		if ( empty( $current ) && 'plugin' === $type && current_user_can( 'manage_options' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			if ( 0 === validate_file( $file ) && file_exists( WP_PLUGIN_DIR . '/' . $file ) ) {
+				$candidates = WP_Store_Sources::plugin_candidates( $file, get_plugin_data( WP_PLUGIN_DIR . '/' . $file, false, false ) );
+			}
+		} elseif ( empty( $current ) && 'theme' === $type ) {
 			$preferred = WP_Store_Sources::preferred_repo( $slug, $type );
 			if ( $preferred ) {
 				$current = array(
@@ -1000,11 +1001,16 @@ final class WP_Store_Views {
 				if ( sanitize_title( $repository['repo'] ) !== $slug ) {
 					continue;
 				}
-				$options .= '<option value="' . esc_attr( $repository['source_id'] ) . '" data-repo="' . esc_attr( $repository['full'] ) . '" ' . selected( $current['source_id'], $repository['source_id'], false ) . '>' . esc_html( $repository['full'] ) . '</option>';
+				$is_current = isset( $current['source_id'], $current['repo_full_name'] ) && $current['source_id'] === $repository['source_id'] && 0 === strcasecmp( $current['repo_full_name'], $repository['full'] );
+				$options  .= '<option value="' . esc_attr( $repository['source_id'] . '|' . $repository['full'] ) . '" ' . selected( $is_current, true, false ) . '>' . esc_html( $repository['full'] ) . '</option>';
+			}
+		} else {
+			foreach ( $candidates as $repository ) {
+				$options .= '<option value="' . esc_attr( $repository['source_id'] . '|' . $repository['full'] ) . '">' . esc_html( $repository['full'] ) . '</option>';
 			}
 		}
 		$can_block = 'plugin' === $type && ! $protected && current_user_can( 'update_plugins' );
-		if ( '' === $options && ! $can_delete && ! $can_block ) {
+		if ( '' === $options && empty( $candidates ) && ! $can_delete && ! $can_block ) {
 			return;
 		}
 		echo '<details class="wps-menu"><summary aria-label="' . esc_attr__( 'Więcej', 'wp-store' ) . '">';
@@ -1012,11 +1018,15 @@ final class WP_Store_Views {
 		echo '</summary><div class="wps-menu-pop">';
 		if ( '' !== $options ) {
 			$field = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
-			echo '<form class="wps-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><label>' . esc_html__( 'Źródło aktualizacji', 'wp-store' ) . '</label>';
+			echo '<form class="wps-pin-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><label>' . esc_html__( empty( $current ) ? 'Przypisz repozytorium aktualizacji' : 'Źródło aktualizacji', 'wp-store' ) . '</label>';
 			echo '<input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $file ) . '">';
-			echo '<input type="hidden" name="repo" value="' . esc_attr( $current['repo_full_name'] ) . '"><input type="hidden" name="source_id" value="' . esc_attr( $current['source_id'] ) . '">';
 			wp_nonce_field( 'wp_store_pin_source' );
-			echo '<select name="target">' . $options . '</select><button type="submit" class="wps-btn wps-btn--soft">' . esc_html__( 'Przypnij', 'wp-store' ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped when built above.
+			echo '<select name="target" required>' . $options . '</select><button type="submit" class="wps-btn wps-btn--soft">' . esc_html__( empty( $current ) ? 'Przypisz' : 'Zapisz źródło', 'wp-store' ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped when built above.
+		} elseif ( 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' ) ) {
+			echo '<p class="wps-menu-item">' . esc_html__( 'Nie znaleziono pasującego repozytorium GitHub.', 'wp-store' ) . '</p>';
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_discover_plugin"><input type="hidden" name="plugin_file" value="' . esc_attr( $file ) . '">';
+			wp_nonce_field( 'wp_store_discover_plugin' );
+			echo '<button type="submit" class="wps-menu-item">' . esc_html__( 'Ponów wykrywanie repozytoriów', 'wp-store' ) . '</button></form>';
 		}
 		if ( $can_block ) {
 			$is_blocked = in_array( $file, WP_Store_Updater::blocked(), true );
