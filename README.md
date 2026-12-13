@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.10.0 -->
+<!-- WP_STORE_VERSION=1.10.1 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.10.1
+
+- **Revision-aware repository icons** – cache keys and image URLs now identify the exact Git blob revision, including authenticated private-repository assets.
 
 ## What's new in 1.10.0
 

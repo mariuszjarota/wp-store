@@ -23,7 +23,7 @@ final class WP_Store_Sources {
 	 *
 	 * @var int
 	 */
-	const META_SCHEMA = 2;
+	const META_SCHEMA = 3;
 
 	/**
 	 * Register default source and background catalog refresh.
@@ -802,6 +802,27 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Resolve the immutable Git blob identity of a repository image.
+	 *
+	 * @param array  $source     GitHub source.
+	 * @param array  $repository Slim repository record.
+	 * @param string $path       Repository-relative image path.
+	 * @return string|false|WP_Error A Git blob SHA, false when missing, or a request error.
+	 */
+	private static function asset_revision( $source, $repository, $path ) {
+		$url = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/contents/' . implode( '/', array_map( 'rawurlencode', explode( '/', $path ) ) );
+		$branch = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'HEAD';
+		$response = WP_Store_GitHub::get( $url . '?ref=' . rawurlencode( $branch ), $source );
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if ( ! is_array( $response ) || empty( $response['sha'] ) || ! is_string( $response['sha'] ) || 1 !== preg_match( '/^[a-f0-9]{40}$/i', $response['sha'] ) ) {
+			return false;
+		}
+		return strtolower( $response['sha'] );
+	}
+
+	/**
 	 * Read a repository file: public repositories through raw.githubusercontent.com
 	 * (no API quota), private ones through the authenticated contents API.
 	 *
@@ -1055,14 +1076,31 @@ final class WP_Store_Sources {
 		if ( ! empty( $manifest['icon'] ) && is_string( $manifest['icon'] ) && self::is_asset_path( ltrim( $manifest['icon'], '/' ) ) ) {
 			array_unshift( $candidates, ltrim( $manifest['icon'], '/' ) );
 		}
-		$image       = '';
-		$image_asset = '';
+		$image          = '';
+		$image_asset    = '';
+		$image_revision = '';
+		$asset_problem   = false;
 		if ( ! empty( $repository['private'] ) ) {
 			// A private image cannot be loaded by the browser: it is served by an
 			// authenticated endpoint of this plugin, so the token never leaves the server.
 			foreach ( $candidates as $icon_path ) {
 				if ( isset( $inspection['files'][ $icon_path ] ) && 'file' === $inspection['files'][ $icon_path ] ) {
-					$image_asset = $icon_path;
+					$image_revision = self::asset_revision( $source, $repository, $icon_path );
+					if ( is_wp_error( $image_revision ) ) {
+						if ( is_array( $cached ) ) {
+							return $cached;
+						}
+						$asset_problem = true;
+						break;
+					}
+					if ( false !== $image_revision ) {
+						$image_asset = $icon_path;
+						break;
+					}
+					if ( is_array( $cached ) ) {
+						return $cached;
+					}
+					$asset_problem = true;
 					break;
 				}
 			}
@@ -1071,7 +1109,25 @@ final class WP_Store_Sources {
 			foreach ( array_slice( $candidates, 0, 4 ) as $icon_path ) {
 				$found = WP_Store_GitHub::raw( $full_name, $branch, $icon_path, true );
 				if ( true === $found ) {
-					$image = 'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) );
+					$image_revision = self::asset_revision( $source, $repository, $icon_path );
+					if ( is_wp_error( $image_revision ) ) {
+						if ( is_array( $cached ) ) {
+							return $cached;
+						}
+						$asset_problem = true;
+						break;
+					}
+					if ( false !== $image_revision ) {
+						$image = add_query_arg(
+							array( 'v' => $image_revision ),
+							'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) )
+						);
+						break;
+					}
+					if ( is_array( $cached ) ) {
+						return $cached;
+					}
+					$asset_problem = true;
 					break;
 				}
 			}
@@ -1089,6 +1145,7 @@ final class WP_Store_Sources {
 			'type'         => $type,
 			'image'        => $image,
 			'image_asset'  => $image_asset,
+			'image_revision' => $image_revision,
 			'name'         => isset( $headers['name'] ) ? $headers['name'] : '',
 			'author'       => isset( $headers['author'] ) ? $headers['author'] : '',
 			'requires'     => isset( $headers['requires'] ) ? $headers['requires'] : '',
@@ -1098,7 +1155,7 @@ final class WP_Store_Sources {
 			'description'  => sanitize_text_field( $description ),
 			'signature'    => $signature,
 		);
-		set_transient( $cache_key, $metadata, is_wp_error( $problem ) ? 15 * MINUTE_IN_SECONDS : 30 * DAY_IN_SECONDS );
+		set_transient( $cache_key, $metadata, is_wp_error( $problem ) || $asset_problem ? 15 * MINUTE_IN_SECONDS : 30 * DAY_IN_SECONDS );
 		return $metadata;
 	}
 
@@ -1111,9 +1168,10 @@ final class WP_Store_Sources {
 	 * @param string $source_id Source key.
 	 * @param string $repo_name Repository name (without owner).
 	 * @param string $path      Repository-relative image path.
+	 * @param string $revision  Optional Git blob SHA of the selected icon.
 	 * @return array|WP_Error mime and data.
 	 */
-	public static function asset( $source_id, $repo_name, $path ) {
+	public static function asset( $source_id, $repo_name, $path, $revision = '' ) {
 		$source = self::get( $source_id );
 		if ( ! $source ) {
 			return new WP_Error( 'wp_store_asset_source', __( 'GitHub source not found.', 'wp-store' ) );
@@ -1143,9 +1201,33 @@ final class WP_Store_Sources {
 			'webp' => 'image/webp',
 			'svg'  => 'image/svg+xml',
 		);
-		$mime  = $mimes[ strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ];
+		$mime = $mimes[ strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ];
+		$revision = is_string( $revision ) && 1 === preg_match( '/^[a-f0-9]{40}$/i', $revision ) ? strtolower( $revision ) : '';
+		if ( '' !== $revision ) {
+			$catalog = get_transient( 'wps_catalog_' . md5( $source_id ) );
+			if ( ! is_array( $catalog ) ) {
+				$catalog = get_transient( 'wps_catalog_' . md5( $source_id ) . '_stale' );
+			}
+			$revision_is_current = false;
+			if ( is_array( $catalog ) ) {
+				foreach ( $catalog as $catalog_repository ) {
+					if ( isset( $catalog_repository['repo'], $catalog_repository['image_asset'], $catalog_repository['image_revision'] )
+						&& 0 === strcasecmp( (string) $catalog_repository['repo'], $repo_name )
+						&& $catalog_repository['image_asset'] === $path
+						&& is_string( $catalog_repository['image_revision'] )
+						&& hash_equals( $catalog_repository['image_revision'], $revision )
+					) {
+						$revision_is_current = true;
+						break;
+					}
+				}
+			}
+			if ( ! $revision_is_current ) {
+				return new WP_Error( 'wp_store_asset_revision', __( 'The requested image revision is not the current repository icon.', 'wp-store' ) );
+			}
+		}
 
-		$cache_key = 'wps_asset_' . md5( strtolower( $source_id . '|' . $repo_name . '|' . $path . '|' . ( isset( $repository['pushed_at'] ) ? $repository['pushed_at'] : '' ) ) );
+		$cache_key = 'wps_asset_' . md5( strtolower( $source_id . '|' . $repo_name . '|' . $path . '|' . ( '' !== $revision ? $revision : ( isset( $repository['pushed_at'] ) ? $repository['pushed_at'] : '' ) ) ) );
 		$cached    = get_transient( $cache_key );
 		if ( is_string( $cached ) && '' !== $cached ) {
 			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Binary image cached as Base64 so it survives the options table.
@@ -1157,7 +1239,19 @@ final class WP_Store_Sources {
 				);
 			}
 		}
-		$content = self::read_file( $source, $repository, $path );
+		if ( '' !== $revision ) {
+			$blob = WP_Store_GitHub::get( 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/git/blobs/' . $revision, $source );
+			if ( is_wp_error( $blob ) ) {
+				return $blob;
+			}
+			if ( ! is_array( $blob ) || 'base64' !== ( isset( $blob['encoding'] ) ? $blob['encoding'] : '' ) || empty( $blob['content'] ) ) {
+				return new WP_Error( 'wp_store_asset_missing', __( 'The image revision could not be read.', 'wp-store' ) );
+			}
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- GitHub returns binary blob contents as Base64.
+			$content = base64_decode( str_replace( "\n", '', $blob['content'] ), true );
+		} else {
+			$content = self::read_file( $source, $repository, $path );
+		}
 		if ( is_wp_error( $content ) ) {
 			return $content;
 		}
@@ -1180,15 +1274,17 @@ final class WP_Store_Sources {
 	 * @param string $source_id Source key.
 	 * @param string $repo_name Repository name.
 	 * @param string $path      Repository-relative image path.
+	 * @param string $revision  Optional Git blob SHA of the selected icon.
 	 * @return string
 	 */
-	public static function asset_url( $source_id, $repo_name, $path ) {
+	public static function asset_url( $source_id, $repo_name, $path, $revision = '' ) {
 		return add_query_arg(
 			array(
 				'action' => 'wp_store_asset',
 				'source' => $source_id,
 				'repo'   => $repo_name,
 				'path'   => $path,
+				'v'      => $revision,
 			),
 			admin_url( 'admin-ajax.php' )
 		);
@@ -1209,6 +1305,51 @@ final class WP_Store_Sources {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Resolve an image for one explicitly mapped GitHub repository.
+	 *
+	 * The lookup is scoped to the saved source and full repository name. This avoids
+	 * accidentally assigning an icon from another source that happens to use the
+	 * same plugin or theme slug.
+	 *
+	 * @param string $source_id Source identifier.
+	 * @param string $full_name Owner/repository.
+	 * @param string $type      Optional resource type.
+	 * @return string
+	 */
+	public static function repository_image( $source_id, $full_name, $type = '' ) {
+		$source = self::get( $source_id );
+		$parts  = explode( '/', trim( (string) $full_name, '/' ) );
+		if ( ! $source || 2 !== count( $parts ) || 0 !== strcasecmp( $parts[0], $source['owner'] ) || ! in_array( $type, array( '', 'plugin', 'theme' ), true ) ) {
+			return '';
+		}
+
+		$cache_key = 'wps_catalog_' . md5( $source_id );
+		$catalog   = get_transient( $cache_key );
+		if ( ! is_array( $catalog ) ) {
+			$catalog = get_transient( $cache_key . '_stale' );
+		}
+		if ( ! is_array( $catalog ) ) {
+			return '';
+		}
+
+		foreach ( $catalog as $repository ) {
+			if ( empty( $repository['full'] ) || 0 !== strcasecmp( (string) $repository['full'], $full_name ) || ( '' !== $type && ( ! isset( $repository['type'] ) || $type !== $repository['type'] ) ) ) {
+				continue;
+			}
+			if ( ! empty( $repository['image_asset'] ) && ! empty( $repository['repo'] ) ) {
+				return self::asset_url(
+					$source_id,
+					$repository['repo'],
+					$repository['image_asset'],
+					isset( $repository['image_revision'] ) ? $repository['image_revision'] : ''
+				);
+			}
+			return ! empty( $repository['image'] ) && is_string( $repository['image'] ) ? $repository['image'] : '';
+		}
+		return '';
 	}
 
 	/**
@@ -1249,8 +1390,9 @@ final class WP_Store_Sources {
 				'url'         => $repository['html_url'],
 				'type'        => $metadata['type'],
 				'version'     => WP_Store_GitHub::latest_version( $source, $source['owner'] . '/' . $repository['name'] ),
-				'image'       => $metadata['image'],
-				'image_asset' => isset( $metadata['image_asset'] ) ? $metadata['image_asset'] : '',
+				'image'          => $metadata['image'],
+				'image_asset'    => isset( $metadata['image_asset'] ) ? $metadata['image_asset'] : '',
+				'image_revision' => isset( $metadata['image_revision'] ) ? $metadata['image_revision'] : '',
 				'label'       => isset( $metadata['name'] ) ? $metadata['name'] : '',
 				'author'      => isset( $metadata['author'] ) ? $metadata['author'] : '',
 				'requires'    => isset( $metadata['requires'] ) ? $metadata['requires'] : '',
@@ -1503,7 +1645,7 @@ final class WP_Store_Sources {
 			foreach ( $catalog as $repository ) {
 				if ( ! empty( $repository['image_asset'] ) && isset( $repository['repo'] ) ) {
 					// Resolved on read so a changed site address never leaves stale image URLs cached.
-					$repository['image'] = self::asset_url( $id, $repository['repo'], $repository['image_asset'] );
+					$repository['image'] = self::asset_url( $id, $repository['repo'], $repository['image_asset'], isset( $repository['image_revision'] ) ? $repository['image_revision'] : '' );
 				}
 				if ( '' === $type || $type === $repository['type'] ) {
 					$output[] = $repository;
