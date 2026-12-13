@@ -143,6 +143,7 @@ final class WP_Store_Zip_Test extends TestCase {
 		$zip->addFromString( 'sample-theme/index.php', "<?php\\n" );
 		$zip->close();
 		$this->assertSame( 'sample-theme', WP_Store_Zip::validate( $file, 'theme', 'sample-theme' ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary ZIP fixture.
 		unlink( $file );
 
 		$file = tempnam( sys_get_temp_dir(), 'wpstore' );
@@ -152,6 +153,7 @@ final class WP_Store_Zip_Test extends TestCase {
 		$zip->addFromString( 'block-theme/templates/index.html', '<!-- wp:template-part {"slug":"header"} /-->' );
 		$zip->close();
 		$this->assertSame( 'block-theme', WP_Store_Zip::validate( $file, 'theme', 'block-theme' ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary ZIP fixture.
 		unlink( $file );
 	}
 
@@ -170,6 +172,7 @@ final class WP_Store_Zip_Test extends TestCase {
 		$result = WP_Store_Zip::validate( $file, 'theme', 'incomplete-theme' );
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'wp_store_zip_theme_structure', $result->get_error_code() );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary ZIP fixture.
 		unlink( $file );
 	}
 
