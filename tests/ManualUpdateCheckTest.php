@@ -196,7 +196,7 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 */
 	public function test_forced_check_keeps_private_source_credentials_out_of_plaintext() {
 		$source = $this->install_mapping();
-		$token  = 'ghp_' . str_repeat( 'x', 36 );
+		$token  = 'private-test-token-value';
 		$this->assertTrue( WP_Store_Sources::set_token( $source['id'], $token ) );
 
 		$result = WP_Store_Updater::refresh_all( true, 0 );
