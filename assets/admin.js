@@ -682,7 +682,7 @@
 		var save     = function () {
 			var form = document.getElementById( 'wps-source-order-form' );
 			var body = new FormData( form );
-			$( '.wps-source:not(.is-fixed)', list ).forEach(
+			$$( '.wps-source:not(.is-fixed)', list ).forEach(
 				function (li) {
 					body.append( 'source_order[]', li.dataset.id );
 				}
@@ -694,7 +694,7 @@
 			);
 		};
 
-		$( '.wps-source:not(.is-fixed)', list ).forEach(
+		$$( '.wps-source:not(.is-fixed)', list ).forEach(
 			function (li) {
 				var grip = $( '[data-wps-grip]', li );
 				grip.addEventListener(
