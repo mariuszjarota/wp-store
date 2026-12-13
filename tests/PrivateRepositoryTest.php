@@ -503,4 +503,47 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 
 		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png' ) );
 	}
+	/**
+	 * Revisioned private images read the exact Git blob and use revision-scoped caching.
+	 *
+	 * @return void
+	 */
+	public function test_revisioned_private_asset_reads_and_caches_the_exact_blob() {
+		$content  = 'PNG-REVISION-ONE';
+		$revision = sha1( 'blob ' . strlen( $content ) . "\0" . $content );
+		$source   = $this->source_with(
+			array(
+				'de-img' => array(
+					'repo'   => $this->repo( 'de-img' ),
+					'routes' => array(),
+				),
+			)
+		);
+		WP_Store_Sources::repos( $source['id'], true );
+		set_transient(
+			'wps_repo_meta_' . md5( 'exampleorg/de-img' ),
+			array(
+				'image_asset'    => 'assets/icon.png',
+				'image_revision' => $revision,
+			),
+			DAY_IN_SECONDS
+		);
+		$GLOBALS['wp_store_test_github_routes'][ self::API . 'de-img/git/blobs/' . $revision ] = $this->file( $content );
+
+		$asset = WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png', $revision );
+		$this->assertIsArray( $asset );
+		$this->assertSame( $content, $asset['data'] );
+		$calls = count( $GLOBALS['wp_store_test_github_requests'] );
+
+		$again = WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png', $revision );
+		$this->assertSame( $content, $again['data'] );
+		$this->assertSame( $calls, count( $GLOBALS['wp_store_test_github_requests'] ) );
+
+		$this->assertInstanceOf(
+			'WP_Error',
+			WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png', str_repeat( 'a', 40 ) ),
+			'A revision that is not the selected icon must not be served.'
+		);
+	}
+
 }
