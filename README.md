@@ -23,7 +23,7 @@ WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 
 ## What's new in 1.10.1
 
-- **Immutable repository icons** – cache keys and image URLs now identify the exact Git blob revision, including authenticated private-repository assets.
+- **Revision-aware repository icons** – cache keys and image URLs now identify the exact Git blob revision, including authenticated private-repository assets.
 
 ## What's new in 1.10.0
 
