@@ -695,7 +695,7 @@ final class WP_Store_Admin {
 		}
 
 		$active_job = get_option( 'wp_store_manual_check_job', array() );
-		if ( is_array( $active_job ) && ! empty( $active_job['id'] ) && isset( $active_job['user_id'], $active_job['updated'] ) && (int) $active_job['user_id'] === get_current_user_id() && time() - absint( $active_job['updated'] ) <= 180 && get_option( 'wp_store_manual_check_lock' ) === $active_job['id'] ) {
+		if ( is_array( $active_job ) && ! empty( $active_job['id'] ) && isset( $active_job['user_id'], $active_job['updated'] ) && (int) $active_job['user_id'] === get_current_user_id() && 180 >= time() - absint( $active_job['updated'] ) && get_option( 'wp_store_manual_check_lock' ) === $active_job['id'] ) {
 			wp_send_json_success( array( 'job_id' => $active_job['id'], 'stage' => $active_job['stage'] ) );
 		}
 
@@ -723,7 +723,7 @@ final class WP_Store_Admin {
 		if ( false !== $existing ) {
 			$existing_job = get_option( $job_key, array() );
 			$updated      = is_array( $existing_job ) && isset( $existing_job['updated'] ) ? absint( $existing_job['updated'] ) : ( is_array( $existing_job ) && isset( $existing_job['created'] ) ? absint( $existing_job['created'] ) : 0 );
-			if ( $updated > 0 && time() - $updated > 180 ) {
+			if ( 0 < $updated && 180 < time() - $updated ) {
 				delete_option( $lock_key );
 				delete_option( $job_key );
 			} else {
@@ -767,6 +767,7 @@ final class WP_Store_Admin {
 	 * large installation never holds one PHP-FPM worker for the whole scan.
 	 *
 	 * @return void
+	 * @throws RuntimeException When the persisted job contains an unknown stage.
 	 */
 	public static function check_updates_step_ajax() {
 		check_ajax_referer( 'wp_store_ajax', 'nonce' );
@@ -787,7 +788,7 @@ final class WP_Store_Admin {
 
 		$step_lock_key = 'wp_store_manual_check_step_lock';
 		$step_lock     = get_option( $step_lock_key, false );
-		if ( is_array( $step_lock ) && isset( $step_lock['created'] ) && time() - absint( $step_lock['created'] ) > 60 ) {
+		if ( is_array( $step_lock ) && isset( $step_lock['created'] ) && 60 < time() - absint( $step_lock['created'] ) ) {
 			delete_option( $step_lock_key );
 		}
 		$step_token = wp_generate_uuid4();
