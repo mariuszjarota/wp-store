@@ -116,7 +116,17 @@ final class WP_Store_Installer {
 		if ( ! $source ) {
 			return new WP_Error( 'wp_store_update_source', __( 'The GitHub update source is no longer configured.', 'wp-store' ) );
 		}
-		return WP_Store_GitHub::download( $package, $source, $type, $mapping['slug'] );
+		$file = WP_Store_GitHub::download( $package, $source, $type, $mapping['slug'] );
+		if ( is_wp_error( $file ) ) {
+			$error_code = $file->get_error_code();
+			$error_data = $file->get_error_data();
+			$not_found  = 'wp_store_download_failed' === $error_code && is_array( $error_data ) && 404 === ( isset( $error_data['status'] ) ? (int) $error_data['status'] : 0 );
+			$invalid    = in_array( $error_code, array( 'wp_store_download_corrupt', 'wp_store_download_empty' ), true ) || 0 === strpos( $error_code, 'wp_store_zip_' );
+			if ( $not_found || $invalid ) {
+				WP_Store_Updater::invalidate_offer( $mapping );
+			}
+		}
+		return $file;
 	}
 
 	/**
