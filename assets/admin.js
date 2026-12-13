@@ -244,7 +244,6 @@
 			}
 			fact( facts, t.version, versionFact );
 			fact( facts, t.source, app.source );
-			fact( facts, t.priority, app.priority === 9999 ? 'WordPress.org' : String( app.priority ) );
 			fact( facts, t.installs, app.installs ? app.installs.toLocaleString() + '+' : '' );
 			fact( facts, t.rating, app.rating ? (app.rating / 20).toFixed( 1 ) + ' / 5' : '' );
 			fact( facts, t.tested, app.tested );
@@ -675,7 +674,7 @@
 		run();
 	}
 
-	/* Source priorities: drag and drop with autosave -------------------- */
+	/* Source order: drag and drop with autosave -------------------------- */
 	var list = $( '[data-wps-reorder]' );
 	if (list) {
 		var dragged = null;
@@ -684,21 +683,18 @@
 			$$( '.wps-source', list ).forEach(
 				function (li, i) {
 					var rank  = $( '.wps-rank', li );
-					var input = $( '.wps-priority-field input', li );
 					if (rank) {
 						rank.textContent = String( i + 1 ); }
-					if (input) {
-						input.value = String( (i + 1) * 10 ); }
 				}
 			);
 		};
 		var save     = function () {
 			renumber();
-			var form = document.getElementById( 'wps-priority-form' );
+			var form = document.getElementById( 'wps-source-order-form' );
 			var body = new FormData( form );
-			$$( '.wps-source', list ).forEach(
+			$( '.wps-source:not(.is-fixed)', list ).forEach(
 				function (li) {
-					body.append( 'priorities[' + li.dataset.id + ']', $( '.wps-priority-field input', li ).value );
+					body.append( 'source_order[]', li.dataset.id );
 				}
 			);
 			body.set( 'action', 'wp_store_priorities' );
