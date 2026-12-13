@@ -108,29 +108,41 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
-	 * Recover a GitHub update mapping for a plugin installed from a local ZIP.
+	 * Never infer a plugin's installation origin from a matching GitHub slug.
+	 * A WordPress.org update remains intact until an explicit GitHub install/pin
+	 * writes an ownership mapping.
 	 *
 	 * @return void
 	 */
-	public function test_local_plugin_install_is_mapped_to_exact_matching_github_repository() {
-		$source = WP_Store_Sources::add( 'mariuszjarota' );
-		WP_Store_Updater::map_installed_plugins(
+	public function test_matching_github_slug_does_not_claim_wordpress_org_plugin() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'sample/sample.php' => array( 'Version' => '1.0.0' ),
+		);
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
-				'wp-quick-install/wp-quick-install.php' => array( 'Version' => '1.6.0' ),
+				'source_id' => $source['id'],
+				'owner'     => 'ExampleOrg',
+				'repo'      => 'sample',
+				'full'      => 'ExampleOrg/sample',
+				'type'      => 'plugin',
 			),
-			array(
-				array(
-					'source_id' => $source['id'],
-					'full'      => 'mariuszjarota/wp-quick-install',
-					'repo'      => 'wp-quick-install',
-				),
-			)
+		);
+		$wordpress_offer = (object) array(
+			'slug'        => 'sample',
+			'plugin'      => 'sample/sample.php',
+			'new_version' => '2.0.0',
+			'package'     => 'https://downloads.wordpress.org/plugin/sample.2.0.0.zip',
+		);
+		$transient = (object) array(
+			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
+			'response' => array( 'sample/sample.php' => $wordpress_offer ),
 		);
 
-		$mapping = WP_Store_Manifest::by_file( 'wp-quick-install/wp-quick-install.php' );
-		$this->assertIsArray( $mapping );
-		$this->assertSame( 'mariuszjarota/wp-quick-install', $mapping['repo_full_name'] );
-		$this->assertSame( '1.6.0', $mapping['version'] );
+		$result = WP_Store_Updater::plugins( $transient );
+
+		$this->assertNull( WP_Store_Manifest::by_file( 'sample/sample.php' ) );
+		$this->assertSame( $wordpress_offer, $result->response['sample/sample.php'] );
 	}
 
 	/**
