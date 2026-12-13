@@ -779,6 +779,14 @@ final class WP_Store_Admin {
 
 		$job = get_option( $job_key, false );
 		if ( is_array( $job ) && ! empty( $job['id'] ) ) {
+			if ( isset( $job['user_id'], $job['updated'] ) && get_current_user_id() === (int) $job['user_id'] && 180 >= $now - absint( $job['updated'] ) ) {
+				wp_send_json_success(
+					array(
+						'job_id' => (string) $job['id'],
+						'stage'  => isset( $job['stage'] ) ? (string) $job['stage'] : 'github',
+					)
+				);
+			}
 			wp_send_json_error(
 				array(
 					'code'        => 'wp_store_check_in_progress',
