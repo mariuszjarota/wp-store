@@ -353,5 +353,45 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringNotContainsString( 'Pobierz', $action );
 	}
 
+	/**
+	 * A newer pinned release requests the native update check before offering upgrade.
+	 *
+	 * @return void
+	 */
+	public function test_pinned_newer_release_requests_native_update_check_when_offer_is_missing() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $this->source['id'],
+					'repo_full_name'         => 'ExampleOrg/wp-security',
+					'type'                   => 'plugin',
+					'slug'                   => 'wp-security',
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => 'wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$item  = $this->item();
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+		$item  = $this->invoke_view( 'reconcile_item_version', array( $item, $state ) );
+
+		$this->assertTrue( $state['source_pinned'] );
+		$this->assertSame( 'available', $item['version_status'] );
+		$this->assertFalse( $state['update'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $item, 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'wps-check-updates', $action );
+		$this->assertStringContainsString( 'Sprawdź aktualizacje', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+
+
 
 }

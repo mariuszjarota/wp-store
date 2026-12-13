@@ -792,7 +792,15 @@ final class WP_Store_Views {
 			return;
 		}
 		if ( $state['installed'] ) {
-			$data = ' data-type="' . esc_attr( $type ) . '" data-file="' . esc_attr( $state['file'] ) . '"';
+			if ( ! empty( $state['source_pinned'] ) && isset( $item['version_status'] ) && 'available' === $item['version_status'] && empty( $state['update'] ) ) {
+				if ( current_user_can( 'update_plugins' ) && current_user_can( 'update_themes' ) ) {
+					echo '<button type="button" class="wps-btn wps-btn--soft wps-check-updates" data-wps-primary>' . esc_html__( 'Sprawdź aktualizacje', 'wp-store' ) . '</button>';
+				} else {
+					echo '<span class="wps-state" data-wps-primary>' . esc_html__( 'Dostępna aktualizacja — sprawdź w Aktualizacje', 'wp-store' ) . '</span>';
+				}
+				return;
+			}
+			$data = ' data-type=""' . esc_attr( $type ) . '" data-file="' . esc_attr( $state['file'] ) . '"';
 			if ( $state['update'] ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-primary data-wps-action="update"' . $data . '>' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $data is built from escaped attributes above.
 			} elseif ( $state['active'] ) {
