@@ -546,10 +546,14 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$new_content  = 'PNG-REVISION-TWO';
 		$new_revision = sha1( 'blob ' . strlen( $new_content ) . "\0" . $new_content );
 		set_transient(
-			'wps_repo_meta_' . md5( 'exampleorg/de-img' ),
+			'wps_catalog_' . md5( $source['id'] ),
 			array(
-				'image_asset'    => 'assets/icon.png',
-				'image_revision' => $new_revision,
+				array(
+					'repo'            => 'de-img',
+					'full'            => 'ExampleOrg/de-img',
+					'image_asset'     => 'assets/icon.png',
+					'image_revision'  => $new_revision,
+				),
 			),
 			DAY_IN_SECONDS
 		);
