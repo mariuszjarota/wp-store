@@ -812,6 +812,7 @@ final class WP_Store_Admin {
 	 *
 	 * @return void
 	 * @throws RuntimeException When the persisted job contains an unknown stage.
+ * @throws Throwable When the JSON response is emitted by a test transport.
 	 */
 	public static function check_updates_step_ajax() {
 		check_ajax_referer( 'wp_store_ajax', 'nonce' );
