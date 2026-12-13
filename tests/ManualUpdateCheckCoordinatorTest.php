@@ -22,6 +22,7 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$GLOBALS['wp_store_test_filters']    = array();
 		$GLOBALS['wp_store_test_user_id']    = 1;
 		$GLOBALS['wp_store_test_uuid']       = 0;
+		$GLOBALS['wp_store_test_option_updates'] = array();
 		$_POST = array();
 	}
 
@@ -131,6 +132,7 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$this->assertTrue( $response->data['done'] );
 		$this->assertSame( 'partial', $response->data['status'] );
 		$this->assertSame( 12345, get_option( 'wp_store_last_check' ) );
+		$this->assertContains( array( 'wp_store_last_check_result', 'partial' ), $GLOBALS['wp_store_test_option_updates'] );
 		$this->assertSame( 'partial', $GLOBALS['wp_store_test_options']['wp_store_last_check_result'] ?? null );
 		$this->assertSame( 'partial', get_option( 'wp_store_last_check_result' ) );
 		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt' ) );
