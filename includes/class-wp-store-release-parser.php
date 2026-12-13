@@ -200,6 +200,20 @@ final class WP_Store_Release_Parser {
 	}
 
 	/**
+	 * Check that a cached release is ready and matches the exact requested tag.
+	 *
+	 * @param array  $release Cached release record.
+	 * @param string $tag     Tag selected during update discovery.
+	 * @return bool
+	 */
+	public static function release_reference_is_ready( $release, $tag ) {
+		return is_array( $release )
+			&& isset( $release['tag_name'] )
+			&& hash_equals( (string) $release['tag_name'], (string) $tag )
+			&& self::release_is_ready( $release );
+	}
+
+	/**
 	 * HTTP statuses that may be transient while GitHub publishes a release package.
 	 *
 	 * @param int $status HTTP response status.
