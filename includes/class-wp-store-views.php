@@ -701,6 +701,19 @@ final class WP_Store_Views {
 				}
 				return array_merge( array( 'installed' => true ), $entry );
 			}
+			// Preserve the exact self-repository guard: a different GitHub
+			// repository must not inherit WP Store's built-in updater installation.
+			if ( 'wp-store' === $slug && isset( $index[ $slug ]['file'] )
+				&& WP_Store_Updater::self_mapping()['plugin_file'] === $index[ $slug ]['file']
+			) {
+				return array(
+					'installed' => false,
+					'file'      => '',
+					'active'    => false,
+					'update'    => false,
+					'version'   => '',
+				);
+			}
 			// A same-slug installation without matching identity is a collision,
 			// not permission to install a second copy over an unrelated plugin.
 			if ( isset( $index[ $slug ] ) ) {
