@@ -139,12 +139,31 @@ jobs:
           RELEASE_ID_FOUND=false
           [ -n "$RELEASE_ID" ] && RELEASE_ID_FOUND=true
           if [ "$DRAFT" != "false" ] || [ "$PRERELEASE" != "false" ] || [ "$RELEASE_ID_FOUND" != "true" ] || [ "$ASSET_FOUND" != "true" ] || [ "$TAG_ANCESTOR" != "true" ] || [ -n "$PACKAGE_CHANGES" ]; then
-            echo "issue=true" >> "$GITHUB_OUTPUT"
-            echo "detail=main version=$VERSION; release=$TAG; release-id-found=$RELEASE_ID_FOUND; draft=$DRAFT; prerelease=$PRERELEASE; asset-found=$ASSET_FOUND; tag-ancestor=$TAG_ANCESTOR; commits-since-release=$AHEAD; shipped-file-changes=${PACKAGE_CHANGES:-none}; expected asset=wp-store-$VERSION.zip." >> "$GITHUB_OUTPUT"
+            ISSUE_FOUND=true
+            DETAIL="main version=$VERSION; release=$TAG; release-id-found=$RELEASE_ID_FOUND; draft=$DRAFT; prerelease=$PRERELEASE; asset-found=$ASSET_FOUND; tag-ancestor=$TAG_ANCESTOR; commits-since-release=$AHEAD; expected asset=wp-store-$VERSION.zip."
+            if [ -n "$PACKAGE_CHANGES" ]; then
+              DETAIL="$DETAIL Shipped-file changes:"
+              while IFS= read -r path; do
+                [ -n "$path" ] && DETAIL="$DETAIL $path;"
+              done <<< "$PACKAGE_CHANGES"
+            else
+              DETAIL="$DETAIL Shipped-file changes: none."
+            fi
           else
-            echo "issue=false" >> "$GITHUB_OUTPUT"
-            echo "detail=main version=$VERSION; release=$TAG; release-id-found=true; draft=false; prerelease=false; asset-found=true; tag is an ancestor of main; no shipped files changed since release." >> "$GITHUB_OUTPUT"
+            ISSUE_FOUND=false
+            DETAIL="main version=$VERSION; release=$TAG; release-id-found=true; draft=false; prerelease=false; asset-found=true; tag is an ancestor of main; no shipped files changed since release."
           fi
+
+          # GITHUB_OUTPUT accepts one name=value declaration per line. Use a
+          # unique heredoc delimiter so arbitrary file paths cannot become
+          # additional output declarations.
+          OUTPUT_DELIMITER="$(cat /proc/sys/kernel/random/uuid)"
+          {
+            echo "issue=$ISSUE_FOUND"
+            echo "detail<<$OUTPUT_DELIMITER"
+            printf '%s\\n' "$DETAIL"
+            echo "$OUTPUT_DELIMITER"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create or update one health issue
         if: always()
