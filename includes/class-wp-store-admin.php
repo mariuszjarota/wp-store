@@ -715,7 +715,10 @@ final class WP_Store_Admin {
 				// Re-read before expiry cleanup; a newer job must never be deleted.
 				$latest_job = get_option( $job_key, false );
 				if ( is_array( $latest_job ) && $latest_job === $job && 180 < $now - absint( $latest_job['updated'] ) ) {
-					delete_option( $job_key );
+					if ( delete_option( $job_key ) ) {
+						update_option( 'wp_store_last_check_attempt', $now, false );
+						update_option( 'wp_store_last_check_result', 'incomplete', false );
+					}
 					$stale_step = get_option( 'wp_store_manual_check_step_lock', false );
 					if ( is_array( $stale_step ) && isset( $stale_step['job_id'] ) && $stale_step['job_id'] === $job['id'] ) {
 						delete_option( 'wp_store_manual_check_step_lock' );
@@ -999,6 +1002,9 @@ final class WP_Store_Admin {
 			$held_step_lock = get_option( $step_lock_key, array() );
 			$owns_step_lock = is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] );
 			if ( $owns_step_lock ) {
+				$failed_at = time();
+				update_option( 'wp_store_last_check_attempt', $failed_at, false );
+				update_option( 'wp_store_last_check_result', 'failed', false );
 				delete_option( $step_lock_key );
 				$latest_job = get_option( $job_key, false );
 				if ( is_array( $latest_job ) && isset( $latest_job['id'] ) && $latest_job['id'] === $job_id ) {
