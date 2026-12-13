@@ -95,6 +95,23 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 	}
 
 	/**
+	 * A ready cached record must still match the exact discovered tag.
+	 *
+	 * @return void
+	 */
+	public function test_release_reference_requires_the_same_ready_tag() {
+		$release = array(
+			'tag_name'      => 'v2.4.0',
+			'assets'        => array(),
+			'assets_loaded' => true,
+			'via'           => 'tags',
+		);
+
+		$this->assertTrue( WP_Store_Release_Parser::release_reference_is_ready( $release, 'v2.4.0' ) );
+		$this->assertFalse( WP_Store_Release_Parser::release_reference_is_ready( $release, 'v2.5.0' ) );
+	}
+
+	/**
 	 * Extract and verify the tag from supported GitHub package URL forms.
 	 *
 	 * @return void
