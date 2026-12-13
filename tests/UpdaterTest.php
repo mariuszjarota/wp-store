@@ -61,8 +61,8 @@ final class WP_Store_Updater_Test extends TestCase {
 
 		WP_Store_Updater::refresh_after_update();
 
-		$this->assertFalse( get_site_transient( 'update_plugins' ) );
-		$this->assertFalse( get_site_transient( 'update_themes' ) );
+		$this->assertSame( array(), get_site_transient( 'update_plugins' )->response );
+		$this->assertSame( array(), get_site_transient( 'update_themes' )->response );
 		$this->assertSame( array( 'clean_plugins' => 1, 'clean_themes' => 1, 'plugins' => 1, 'themes' => 1 ), $GLOBALS['wp_store_test_update_checks'] );
 	}
 
