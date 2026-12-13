@@ -1375,6 +1375,7 @@ final class WP_Store_Sources {
 			}
 			$result = self::build_source_catalog( $source, $force_list, $deadline );
 			if ( is_wp_error( $result ) ) {
+				$summary['done'] = false;
 				set_transient(
 					'wps_source_status_' . md5( $id ),
 					array(
