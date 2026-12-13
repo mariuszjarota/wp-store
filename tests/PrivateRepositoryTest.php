@@ -332,8 +332,8 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	}
 
 	/**
-	 * Fixing the token takes effect soon: a failed inspection is cached briefly
-	 * and the warning disappears once the repository can be read.
+	 * Fixing the token takes effect on the next sync because failed inspections
+	 * are not cached as usable repository metadata.
 	 *
 	 * @return void
 	 */
