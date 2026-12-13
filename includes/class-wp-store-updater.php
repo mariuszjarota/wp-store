@@ -215,38 +215,47 @@ final class WP_Store_Updater {
 	 * conditional requests, so a pass normally costs no REST API quota at all.
 	 *
 	 * @param bool  $force   Ignore cache lifetimes.
-	 * @param float $budget  Seconds available; 0 for no limit.
+	 * @param float $budget     Seconds available; 0 for no limit.
+	 * @param int   $offset     First watched mapping to process in a resumable batch.
+	 * @param int   $batch_size Maximum mappings to process; 0 processes all mappings.
 	 * @return array Check completion, counts, rate-limit state and sanitized errors.
 	 */
-	public static function refresh_all( $force = false, $budget = 25.0 ) {
+	public static function refresh_all( $force = false, $budget = 25.0, $offset = 0, $batch_size = 0 ) {
 		$deadline = $budget > 0 ? microtime( true ) + $budget : 0.0;
-		$targets  = self::watched();
-		$count    = count( $targets );
-		$cursor   = $count > 0 ? absint( get_option( 'wp_store_watch_cursor', 0 ) ) % $count : 0;
+		$all      = self::watched();
+		$total    = count( $all );
+		$offset   = max( 0, min( $total, absint( $offset ) ) );
+		$batch    = $batch_size > 0 ? array_slice( $all, $offset, absint( $batch_size ) ) : $all;
+		$count    = count( $batch );
+		$cursor   = 0 === $batch_size && $total > 0 ? absint( get_option( 'wp_store_watch_cursor', 0 ) ) % $total : 0;
 		$result   = array(
-			'checked'   => 0,
-			'available' => 0,
-			'limited'   => false,
-			'complete'  => true,
-			'total'     => $count,
-			'errors'    => array(),
+			'checked'     => 0,
+			'available'   => 0,
+			'limited'     => false,
+			'complete'    => true,
+			'total'       => $total,
+			'next_offset' => $offset,
+			'errors'      => array(),
 		);
 
 		for ( $i = 0; $i < $count; $i++ ) {
 			if ( $deadline > 0 && microtime( true ) >= $deadline ) {
-				$result['complete'] = false;
-				$result['errors'][] = array(
-					'code'       => 'wp_store_check_timeout',
-					'repository' => '',
-				);
-				update_option( 'wp_store_watch_cursor', ( $cursor + $i ) % $count, false );
-				if ( $force ) {
-					self::record_check_attempt( $result );
+				$result['complete']    = false;
+				$result['next_offset'] = $offset + $i;
+				if ( 0 === $batch_size ) {
+					$result['errors'][] = array(
+						'code'       => 'wp_store_check_timeout',
+						'repository' => '',
+					);
+					update_option( 'wp_store_watch_cursor', ( $cursor + $i ) % max( 1, $total ), false );
+					if ( $force ) {
+						self::record_check_attempt( $result );
+					}
 				}
 				return $result;
 			}
 
-			$mapping = $targets[ ( $cursor + $i ) % $count ];
+			$mapping = 0 === $batch_size ? $all[ ( $cursor + $i ) % $total ] : $batch[ $i ];
 			$source  = self::source_for( $mapping );
 			$repo    = isset( $mapping['repo_full_name'] ) ? (string) $mapping['repo_full_name'] : '';
 
@@ -288,8 +297,12 @@ final class WP_Store_Updater {
 			}
 		}
 
-		update_option( 'wp_store_watch_cursor', 0, false );
-		if ( $force ) {
+		$result['next_offset'] = $offset + $count;
+		$result['complete']    = 0 === $batch_size || $result['next_offset'] >= $total;
+		if ( 0 === $batch_size ) {
+			update_option( 'wp_store_watch_cursor', 0, false );
+		}
+		if ( $force && 0 === $batch_size ) {
 			self::record_check_attempt( $result );
 			if ( empty( $result['errors'] ) ) {
 				update_option( 'wp_store_last_check', time(), false );
@@ -297,7 +310,6 @@ final class WP_Store_Updater {
 		}
 		return $result;
 	}
-
 	/**
 	 * Persist the outcome of an automatic or manual check without advancing the
 	 * last-successful-check timestamp for failed or incomplete passes.
