@@ -57,6 +57,20 @@ final class WP_Store_Manifest {
 				return new WP_Error( 'wp_store_manifest_conflict', __( 'A different installed resource already uses this repository slug.', 'wp-store' ) );
 			}
 		}
+		foreach ( $items as $existing_key => $existing_mapping ) {
+			if ( ! isset( $existing_mapping['type'] ) || $existing_mapping['type'] !== $mapping['type'] ) {
+				continue;
+			}
+			$existing_resource_file = 'plugin' === $mapping['type']
+				? ( isset( $existing_mapping['plugin_file'] ) ? $existing_mapping['plugin_file'] : '' )
+				: ( isset( $existing_mapping['stylesheet'] ) ? $existing_mapping['stylesheet'] : '' );
+			$new_resource_file = 'plugin' === $mapping['type']
+				? ( isset( $mapping['plugin_file'] ) ? $mapping['plugin_file'] : '' )
+				: ( isset( $mapping['stylesheet'] ) ? $mapping['stylesheet'] : '' );
+			if ( '' !== $new_resource_file && $existing_resource_file === $new_resource_file && $existing_key !== $key ) {
+				unset( $items[ $existing_key ] );
+			}
+		}
 		$items[ $key ] = array_merge(
 			array(
 				'plugin_file'   => '',

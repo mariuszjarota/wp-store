@@ -1668,7 +1668,7 @@ final class WP_Store_Sources {
 	 * @return array Matching normalized repository rows.
 	 */
 	public static function plugin_candidates( $plugin_file, $plugin_data ) {
-		$plugin_file   = ltrim( str_replace( '\\\\', '/', (string) $plugin_file ), '/' );
+		$plugin_file   = ltrim( (string) $plugin_file, '/' );
 		$installed_name = isset( $plugin_data['Name'] ) ? trim( (string) $plugin_data['Name'] ) : '';
 		$installed_author = isset( $plugin_data['Author'] ) ? trim( (string) $plugin_data['Author'] ) : '';
 		$installed_slug = '.' === dirname( $plugin_file )
@@ -1677,7 +1677,7 @@ final class WP_Store_Sources {
 		$candidates = array();
 
 		foreach ( self::all_repos( 'plugin' ) as $repository ) {
-			$repository_file = isset( $repository['plugin_file'] ) ? ltrim( str_replace( '\\\\', '/', (string) $repository['plugin_file'] ), '/' ) : '';
+			$repository_file = isset( $repository['plugin_file'] ) ? ltrim( (string) $repository['plugin_file'], '/' ) : '';
 			$file_match     = '' !== $repository_file && 0 === strcasecmp( $repository_file, $plugin_file );
 			$repository_name = isset( $repository['label'] ) ? trim( (string) $repository['label'] ) : '';
 			$name_match      = '' !== $installed_name && '' !== $repository_name && 0 === strcasecmp( $repository_name, $installed_name );
