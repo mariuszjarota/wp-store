@@ -22,15 +22,15 @@ final class WP_Store_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 
 		$ajax = array(
-			'install'       => 'install_ajax',
+			'install'         => 'install_ajax',
 			'update'          => 'update_ajax',
 			'refresh_updates' => 'refresh_updates_ajax',
-			'activate'      => 'activate_ajax',
-			'verify_token'  => 'verify_token_ajax',
-			'check_updates' => 'check_updates_ajax',
-			'sync_catalog'  => 'sync_catalog_ajax',
-			'priorities'    => 'priorities',
-			'asset'         => 'asset_ajax',
+			'activate'        => 'activate_ajax',
+			'verify_token'    => 'verify_token_ajax',
+			'check_updates'   => 'check_updates_ajax',
+			'sync_catalog'    => 'sync_catalog_ajax',
+			'priorities'      => 'priorities',
+			'asset'            => 'asset_ajax',
 		);
 		foreach ( $ajax as $action => $callback ) {
 			add_action( 'wp_ajax_wp_store_' . $action, array( __CLASS__, $callback ) );
