@@ -925,16 +925,18 @@ final class WP_Store_Admin {
 			if ( 0 !== validate_file( $installed_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $installed_file ) ) {
 				self::go( 'installed', '', __( 'Zainstalowany plik wtyczki nie istnieje.', 'wp-store' ) );
 			}
-			$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
-			$matches     = WP_Store_Sources::plugin_candidates( $installed_file, $plugin_data );
+			$plugin_data        = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
+			$selected_repository = WP_Store_Sources::find_plugin_candidate( $source_id, $repo, $installed_file, $plugin_data );
+			if ( is_wp_error( $selected_repository ) ) {
+				self::go( 'installed', '', $selected_repository->get_error_message() );
+			}
 		} else {
-			$matches = WP_Store_Sources::all_repos( $type );
-		}
-		$selected_repository = null;
-		foreach ( $matches as $candidate ) {
-			if ( $candidate['source_id'] === $source_id && 0 === strcasecmp( $candidate['full'], $repo ) ) {
-				$selected_repository = $candidate;
-				break;
+			$selected_repository = null;
+			foreach ( WP_Store_Sources::all_repos( $type ) as $candidate ) {
+				if ( $candidate['source_id'] === $source_id && 0 === strcasecmp( $candidate['full'], $repo ) ) {
+					$selected_repository = $candidate;
+					break;
+				}
 			}
 		}
 		if ( ! $selected_repository ) {

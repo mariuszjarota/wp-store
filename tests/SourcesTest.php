@@ -699,4 +699,37 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'repo-main.php', $manifest['plugin:security-suite']['repository_plugin_file'] );
 	}
 
+	/**
+	 * Reject tampered source IDs and repository names at the server-side selection boundary.
+	 *
+	 * @return void
+	 */
+	public function test_find_plugin_candidate_rejects_tampered_source_and_repository() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'   => $source['id'],
+				'repo'        => 'security-suite',
+				'full'        => 'ExampleOrg/security-suite',
+				'type'        => 'plugin',
+				'label'       => 'WP Security',
+				'author'      => 'Mariusz Jarota',
+				'plugin_file' => 'repo-main.php',
+			),
+		);
+		$plugin_data = array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' );
+
+		$this->assertIsArray(
+			WP_Store_Sources::find_plugin_candidate( $source['id'], 'ExampleOrg/security-suite', 'wp-security/wp-security.php', $plugin_data )
+		);
+		$this->assertInstanceOf(
+			WP_Error::class,
+			WP_Store_Sources::find_plugin_candidate( $source['id'], 'ExampleOrg/other-repository', 'wp-security/wp-security.php', $plugin_data )
+		);
+		$this->assertInstanceOf(
+			WP_Error::class,
+			WP_Store_Sources::find_plugin_candidate( 'github-someone-else', 'ExampleOrg/security-suite', 'wp-security/wp-security.php', $plugin_data )
+		);
+	}
+
 }

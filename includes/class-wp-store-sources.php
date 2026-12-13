@@ -1695,4 +1695,24 @@ final class WP_Store_Sources {
 		}
 		return $candidates;
 	}
+
+	/**
+	 * Resolve an administrator's selected repository against current plugin identity.
+	 *
+	 * @param string $source_id Source key submitted by the form.
+	 * @param string $repo_full_name Exact owner/repository submitted by the form.
+	 * @param string $plugin_file Installed plugin basename.
+	 * @param array  $plugin_data Installed plugin header data.
+	 * @return array|WP_Error
+	 */
+	public static function find_plugin_candidate( $source_id, $repo_full_name, $plugin_file, $plugin_data ) {
+		$source_id      = sanitize_key( $source_id );
+		$repo_full_name = trim( sanitize_text_field( $repo_full_name ) );
+		foreach ( self::plugin_candidates( $plugin_file, $plugin_data ) as $candidate ) {
+			if ( $candidate['source_id'] === $source_id && 0 === strcasecmp( $candidate['full'], $repo_full_name ) ) {
+				return $candidate;
+			}
+		}
+		return new WP_Error( 'wp_store_plugin_candidate_invalid', __( 'Wybrane repozytorium nie jest już prawidłowym kandydatem dla tej wtyczki.', 'wp-store' ) );
+	}
 }
