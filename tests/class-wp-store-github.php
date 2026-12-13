@@ -84,9 +84,11 @@ class WP_Store_GitHub {
 	 *
 	 * @param array  $source Source.
 	 * @param string $full_name Repository.
+	 * @param bool   $force Force revalidation.
 	 * @return string
 	 */
-	public static function latest_version( $source, $full_name ) {
+	public static function latest_version( $source, $full_name, $force = false ) {
+		$GLOBALS['wp_store_test_latest_version_force'] = (bool) $force;
 		$release = self::release( $source, $full_name );
 		return is_wp_error( $release ) ? '' : ltrim( $release['tag_name'], 'vV' );
 	}

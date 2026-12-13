@@ -1270,6 +1270,74 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Revalidate and update one repository's cached catalog version.
+	 *
+	 * The catalog itself is intentionally refreshed twice daily, but an installed
+	 * resource can be updated between those runs. A newer installed version is a
+	 * strong signal that this one repository's release metadata needs checking.
+	 *
+	 * @param string $source_id Source key.
+	 * @param string $full_name Owner/repository.
+	 * @param bool   $force     Ignore the short revalidation cooldown.
+	 * @return string|false Latest version, or false when it could not be refreshed.
+	 */
+	public static function refresh_repository_version( $source_id, $full_name, $force = false ) {
+		$source = self::get( $source_id );
+		$parts  = explode( '/', trim( (string) $full_name, '/' ) );
+		if ( ! $source || 2 !== count( $parts ) || 0 !== strcasecmp( $parts[0], $source['owner'] ) ) {
+			return false;
+		}
+
+		$cooldown_key = 'wps_catalog_version_check_' . md5( strtolower( $source_id . '|' . $full_name ) );
+		if ( ! $force && false !== get_transient( $cooldown_key ) ) {
+			return false;
+		}
+		set_transient( $cooldown_key, time(), 10 * MINUTE_IN_SECONDS );
+
+		$version = WP_Store_GitHub::latest_version( $source, $full_name, true );
+		if ( ! is_string( $version ) || '' === $version ) {
+			return false;
+		}
+
+		$cache_key = 'wps_catalog_' . md5( $source_id );
+		$catalogs  = array();
+		foreach ( array( $cache_key, $cache_key . '_stale' ) as $key ) {
+			$catalog = get_transient( $key );
+			if ( ! is_array( $catalog ) ) {
+				continue;
+			}
+			foreach ( $catalog as $repository ) {
+				if ( isset( $repository['full'], $repository['version'] ) && 0 === strcasecmp( (string) $repository['full'], $full_name )
+					&& WP_Store_Release_Parser::is_older_stable_tag( $version, (string) $repository['version'] )
+				) {
+					// A forced refresh must not replace a higher version already
+					// verified by an earlier catalog build.
+					$version = (string) $repository['version'];
+				}
+			}
+			$catalogs[ $key ] = $catalog;
+		}
+
+		foreach ( $catalogs as $key => $catalog ) {
+			$changed = false;
+			foreach ( $catalog as &$repository ) {
+				if ( isset( $repository['full'] ) && 0 === strcasecmp( (string) $repository['full'], $full_name )
+					&& ! WP_Store_Release_Parser::is_older_stable_tag( $version, isset( $repository['version'] ) ? (string) $repository['version'] : '' )
+				) {
+					$repository['version'] = $version;
+					$changed               = true;
+				}
+			}
+			unset( $repository );
+			if ( $changed ) {
+				set_transient( $key, $catalog, 30 * DAY_IN_SECONDS );
+			}
+		}
+
+		return $version;
+	}
+
+	/**
 	 * Health summary of a source, for the Sources screen.
 	 *
 	 * @param string $id Source key.

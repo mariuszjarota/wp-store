@@ -365,6 +365,7 @@ require __DIR__ . '/class-wp-store-github.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-updater.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-catalog.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-installer.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-views.php';
 
 /**
  * Stub removal of a top-level admin menu.

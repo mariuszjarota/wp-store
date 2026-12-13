@@ -182,6 +182,31 @@ final class WP_Store_Views {
 				);
 			}
 		}
+		// A manifest links the actual plugin basename/stylesheet to its GitHub
+		// repository. Add the repository slug as an alias so catalog matching does
+		// not depend on the plugin's folder or main PHP filename.
+		foreach ( WP_Store_Manifest::all() as $mapping ) {
+			if ( $type !== $mapping['type'] ) {
+				continue;
+			}
+			$identifier = 'plugin' === $type
+				? ( isset( $mapping['plugin_file'] ) ? $mapping['plugin_file'] : '' )
+				: ( isset( $mapping['stylesheet'] ) ? $mapping['stylesheet'] : '' );
+			$repo_parts = explode( '/', isset( $mapping['repo_full_name'] ) ? $mapping['repo_full_name'] : '' );
+			if ( '' === $identifier || 2 !== count( $repo_parts ) ) {
+				continue;
+			}
+			foreach ( $map as $entry ) {
+				if ( $entry['file'] === $identifier ) {
+					$repo_slug = sanitize_title( $repo_parts[1] );
+					if ( ! isset( $map[ $repo_slug ] ) || $map[ $repo_slug ]['file'] === $identifier ) {
+						$map[ $repo_slug ] = $entry;
+					}
+					break;
+				}
+			}
+		}
+
 		self::$index[ $type ] = $map;
 		return $map;
 	}
@@ -609,11 +634,15 @@ final class WP_Store_Views {
 	 */
 	private static function sheet_data( $item, $type, $state ) {
 		$source_label = 'wordpress.org' === $item['source'] ? 'WordPress.org' : $item['repo'];
-		$payload      = array(
-			'name'        => $item['name'],
-			'author'      => wp_strip_all_tags( (string) $item['author'] ),
-			'version'     => (string) $item['version'],
-			'description' => wp_strip_all_tags( (string) $item['description'] ),
+		$version_status = isset( $item['version_status'] ) ? (string) $item['version_status'] : '';
+		$payload        = array(
+			'name'                => $item['name'],
+			'author'              => wp_strip_all_tags( (string) $item['author'] ),
+			'version'             => (string) $item['version'],
+			'versionStatus'       => $version_status,
+			'versionStatusLabel'  => 'installed' === $version_status ? __( 'Zainstalowana', 'wp-store' ) : ( 'available' === $version_status ? __( 'W repozytorium', 'wp-store' ) : '' ),
+			'installedVersion'    => ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '',
+			'description'         => wp_strip_all_tags( (string) $item['description'] ),
 			'tags'        => array_slice( array_map( 'strval', (array) $item['tags'] ), 0, 8 ),
 			'source'      => $source_label,
 			'priority'    => (int) $item['priority'],
@@ -634,6 +663,43 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Reconcile a catalog version with the installed resource version.
+	 *
+	 * When installed code is newer than cached GitHub metadata, revalidate that
+	 * repository once per cooldown and never render the stale lower version as
+	 * the version available from the catalog.
+	 *
+	 * @param array $item  Catalog item.
+	 * @param array $state Installed resource state.
+	 * @return array
+	 */
+	private static function reconcile_item_version( $item, $state ) {
+		$catalog_version   = isset( $item['version'] ) ? (string) $item['version'] : '';
+		$installed_version = ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '';
+		if ( '' === $installed_version ) {
+			return $item;
+		}
+
+		if ( ( '' === $catalog_version || version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>' ) )
+			&& ! empty( $item['source'] ) && 'wordpress.org' !== $item['source'] && ! empty( $item['repo'] )
+		) {
+			$refreshed = WP_Store_Sources::refresh_repository_version( $item['source'], $item['repo'] );
+			if ( is_string( $refreshed ) && '' !== $refreshed ) {
+				$catalog_version = $refreshed;
+			}
+		}
+
+		if ( '' === $catalog_version || version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>=' ) ) {
+			$item['version']        = $installed_version;
+			$item['version_status'] = 'installed';
+		} else {
+			$item['version']        = $catalog_version;
+			$item['version_status'] = 'available';
+		}
+		return $item;
+	}
+
+	/**
 	 * Featured card.
 	 *
 	 * @param array  $item Catalog item.
@@ -642,6 +708,7 @@ final class WP_Store_Views {
 	 */
 	private static function hero( $item, $type ) {
 		$state = self::state( $item, $type );
+		$item  = self::reconcile_item_version( $item, $state );
 		echo '<section class="wps-hero" style="' . esc_attr( self::palette( $item['name'] ) ) . '" data-wps-app="' . esc_attr( self::sheet_data( $item, $type, $state ) ) . '" tabindex="0" role="button" aria-label="' . esc_attr( $item['name'] ) . '">';
 		echo '<div class="wps-hero-copy"><span class="wps-eyebrow">' . esc_html__( 'Z Twoich źródeł', 'wp-store' ) . '</span><h2>' . esc_html( $item['name'] ) . '</h2>';
 		echo '<p>' . esc_html( wp_trim_words( wp_strip_all_tags( (string) $item['description'] ), 22 ) ) . '</p><div class="wps-hero-action">';
@@ -660,12 +727,18 @@ final class WP_Store_Views {
 	 */
 	private static function row( $item, $type ) {
 		$state = self::state( $item, $type );
+		$item  = self::reconcile_item_version( $item, $state );
 		$meta  = array();
 		if ( '' !== (string) $item['author'] ) {
 			$meta[] = wp_strip_all_tags( (string) $item['author'] );
 		}
 		if ( '' !== (string) $item['version'] ) {
-			$meta[] = 'v' . ltrim( (string) $item['version'], 'vV' );
+			$meta[] = 'v' . WP_Store_Release_Parser::normalize_version( $item['version'] );
+		}
+		if ( isset( $item['version_status'] ) && 'installed' === $item['version_status'] ) {
+			$meta[] = __( 'Zainstalowana', 'wp-store' );
+		} elseif ( isset( $item['version_status'] ) && 'available' === $item['version_status'] ) {
+			$meta[] = __( 'W repozytorium', 'wp-store' );
 		}
 		echo '<article class="wps-row" data-wps-app="' . esc_attr( self::sheet_data( $item, $type, $state ) ) . '" tabindex="0">';
 		self::app_icon( $item['name'], $item['image'] );

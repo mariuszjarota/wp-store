@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.9.4 -->
+<!-- WP_STORE_VERSION=1.9.5 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.9.5
+
+- **No stale GitHub downgrades** – catalog versions are revalidated when installed code is newer, post-update metadata is refreshed, and older stable tags cannot replace a newer known release.
 
 ## What's new in 1.9.4
 

@@ -399,6 +399,20 @@ final class WP_Store_GitHub {
 	 * @return array
 	 */
 	private static function record_from_api( $release, $base, $etag ) {
+		if ( ! empty( $release['draft'] ) || ! empty( $release['prerelease'] ) ) {
+			// Draft and pre-release records are not stable catalog candidates.
+			return $base;
+		}
+
+		$new_tag = isset( $release['tag_name'] ) ? (string) $release['tag_name'] : '';
+		$old_tag = isset( $base['tag_name'] ) ? (string) $base['tag_name'] : '';
+		if ( WP_Store_Release_Parser::is_older_stable_tag( $new_tag, $old_tag ) ) {
+			// A stale "latest" pointer or out-of-order API response must never
+			// replace a previously verified higher stable release.
+			$base['checked_at'] = time();
+			return $base;
+		}
+
 		$assets = array();
 		if ( ! empty( $release['assets'] ) && is_array( $release['assets'] ) ) {
 			foreach ( array_slice( $release['assets'], 0, 30 ) as $asset ) {
@@ -435,10 +449,11 @@ final class WP_Store_GitHub {
 	 * @param array $source Source credentials.
 	 * @param array $parts  Owner and repository.
 	 * @param array $record Previous record (may be empty).
-	 * @param bool  $light  Do not spend an API request on release details for public repositories.
+	 * @param bool  $light       Do not spend an API request on release details for public repositories.
+	 * @param bool  $verify_tags Also compare stable tags when revalidating.
 	 * @return array|WP_Error
 	 */
-	private static function refresh_release( $source, $parts, $record, $light ) {
+	private static function refresh_release( $source, $parts, $record, $light, $verify_tags = false ) {
 		$full_name  = $parts[0] . '/' . $parts[1];
 		$now        = time();
 		$visibility = isset( $record['visibility'] ) ? $record['visibility'] : '';
@@ -459,6 +474,53 @@ final class WP_Store_GitHub {
 		if ( $probe_due ) {
 			$tag = self::probe_latest_tag( $full_name );
 			if ( ! is_wp_error( $tag ) ) {
+				$base['visibility']    = 'public';
+				$base['visibility_at'] = $now;
+
+				// When an installed version proves the catalog stale, compare the
+				// repository's stable tags as well as GitHub's "latest release"
+				// pointer. A newer tag may exist without being marked as latest.
+				if ( $verify_tags ) {
+					$tags_result = self::request( $api_base . '/tags?per_page=100', $source );
+					if ( ! is_wp_error( $tags_result ) && 200 === $tags_result['status'] ) {
+						$names = array();
+						foreach ( (array) $tags_result['body'] as $tag_item ) {
+							if ( isset( $tag_item['name'] ) ) {
+								$names[] = (string) $tag_item['name'];
+							}
+						}
+						$latest_tag = WP_Store_Release_Parser::latest_semver_tag( $names );
+						if ( '' !== $latest_tag && ( '' === $tag || WP_Store_Release_Parser::is_older_stable_tag( $tag, $latest_tag ) )
+							&& ( empty( $base['tag_name'] ) || ! WP_Store_Release_Parser::is_older_stable_tag( $latest_tag, $base['tag_name'] ) )
+						) {
+							$details = self::request( $api_base . '/releases/tags/' . rawurlencode( $latest_tag ), $source );
+							if ( ! is_wp_error( $details ) && 200 === $details['status'] && isset( $details['body']['tag_name'] ) ) {
+								if ( ! empty( $details['body']['draft'] ) || ! empty( $details['body']['prerelease'] ) ) {
+									return $base;
+								}
+								return self::record_from_api( $details['body'], $base, $details['etag'] );
+							}
+							return array_merge(
+								$base,
+								array(
+									'tag_name'      => $latest_tag,
+									'html_url'      => 'https://github.com/' . $full_name . '/releases/tag/' . rawurlencode( $latest_tag ),
+									'assets'        => array(),
+									'notes'         => '',
+									'published_at'  => '',
+									'etag'          => '',
+									'via'           => 'tags',
+									'assets_loaded' => true,
+								)
+							);
+						}
+					}
+				}
+
+				if ( WP_Store_Release_Parser::is_older_stable_tag( $tag, $base['tag_name'] ) ) {
+					// A stale GitHub "latest" redirect must not regress a verified tag.
+					return $base;
+				}
 				$base['visibility']    = 'public';
 				$base['visibility_at'] = $now;
 				if ( '' !== $tag && $tag === $base['tag_name'] ) {
@@ -588,7 +650,7 @@ final class WP_Store_GitHub {
 		if ( $fresh && ( $light || ! $pending || $recent ) ) {
 			return self::public_release( $record );
 		}
-		$updated = self::refresh_release( $source, $parts, $record, $light );
+		$updated = self::refresh_release( $source, $parts, $record, $light, $force );
 		if ( is_wp_error( $updated ) ) {
 			if ( 'wp_store_github_not_found' === $updated->get_error_code() && empty( $record['tag_name'] ) ) {
 				// Remember "nothing to release" so catalog builds do not ask again for every repository.
@@ -607,11 +669,12 @@ final class WP_Store_GitHub {
 	 *
 	 * @param array  $source    Source credentials.
 	 * @param string $full_name Owner/repository.
+	 * @param bool   $force     Revalidate even when the cached release is fresh.
 	 * @return string
 	 */
-	public static function latest_version( $source, $full_name ) {
-		$release = self::release( $source, $full_name, false, true );
-		return is_wp_error( $release ) || empty( $release['tag_name'] ) ? '' : ltrim( (string) $release['tag_name'], 'vV' );
+	public static function latest_version( $source, $full_name, $force = false ) {
+		$release = self::release( $source, $full_name, $force, true );
+		return is_wp_error( $release ) || empty( $release['tag_name'] ) ? '' : WP_Store_Release_Parser::normalize_version( $release['tag_name'] );
 	}
 
 	/**

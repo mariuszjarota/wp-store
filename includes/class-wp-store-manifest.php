@@ -194,6 +194,8 @@ final class WP_Store_Manifest {
 					$mapping['version']    = isset( $header['Version'] ) ? $header['Version'] : $mapping['version'];
 					$mapping['updated_at'] = time();
 					self::put( $mapping );
+					WP_Store_Updater::invalidate_offer( $mapping );
+					WP_Store_Sources::refresh_repository_version( $mapping['source_id'], $mapping['repo_full_name'], true );
 				}
 			}
 		}
@@ -205,6 +207,8 @@ final class WP_Store_Manifest {
 						$mapping['version']    = $theme->get( 'Version' );
 						$mapping['updated_at'] = time();
 						self::put( $mapping );
+						WP_Store_Updater::invalidate_offer( $mapping );
+						WP_Store_Sources::refresh_repository_version( $mapping['source_id'], $mapping['repo_full_name'], true );
 					}
 				}
 			}
