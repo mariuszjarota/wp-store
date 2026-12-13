@@ -124,6 +124,10 @@ final class WP_Store_Installer {
 			$invalid    = in_array( $error_code, array( 'wp_store_download_corrupt', 'wp_store_download_empty' ), true ) || 0 === strpos( $error_code, 'wp_store_zip_' );
 			if ( $not_found || $invalid ) {
 				WP_Store_Updater::invalidate_offer( $mapping );
+				$failed_tag = WP_Store_Release_Parser::tag_from_package_url( $package, $mapping['repo_full_name'] );
+				if ( '' !== $failed_tag ) {
+					WP_Store_GitHub::mark_package_unavailable( $mapping['repo_full_name'], $failed_tag );
+				}
 			}
 		}
 		return $file;
