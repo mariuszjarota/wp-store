@@ -28,6 +28,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		);
 		$GLOBALS['wp_store_test_filters']         = array();
 		$GLOBALS['wp_store_test_release_calls']   = 0;
+		$GLOBALS['wp_store_test_plugins']         = array();
 		$GLOBALS['wp_store_test_release']         = array(
 			'tag_name' => 'v2.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
@@ -143,6 +144,60 @@ final class WP_Store_Updater_Test extends TestCase {
 
 		$this->assertNull( WP_Store_Manifest::by_file( 'sample/sample.php' ) );
 		$this->assertSame( $wordpress_offer, $result->response['sample/sample.php'] );
+	}
+
+	/**
+	 * Persist the original WordPress.org provider when the native installer completes.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_install_records_provider_and_repository() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'sample/sample.php' => array( 'Version' => '1.2.3' ),
+		);
+		$upgrader = (object) array(
+			'skin' => (object) array(
+				'api' => (object) array(
+					'slug'    => 'sample',
+					'version' => '1.2.3',
+				),
+			),
+		);
+
+		WP_Store_Manifest::completed( $upgrader, array( 'action' => 'install', 'type' => 'plugin' ) );
+
+		$mapping = WP_Store_Manifest::by_file( 'sample/sample.php' );
+		$this->assertIsArray( $mapping );
+		$this->assertSame( 'wordpress.org', $mapping['source_id'] );
+		$this->assertSame( 'wordpress.org/sample', $mapping['repo_full_name'] );
+		$this->assertSame( '1.2.3', $mapping['version'] );
+	}
+
+	/**
+	 * Do not block the native WordPress.org update offer for a WordPress.org-owned plugin.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_manifest_keeps_wordpress_org_update_offer() {
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+			)
+		);
+		$offer = (object) array(
+			'plugin'      => 'sample/sample.php',
+			'new_version' => '2.0.0',
+			'package'     => 'https://downloads.wordpress.org/plugin/sample.2.0.0.zip',
+		);
+		$transient = (object) array( 'response' => array( 'sample/sample.php' => $offer ) );
+
+		$result = WP_Store_Updater::guard_plugins( $transient );
+
+		$this->assertSame( $offer, $result->response['sample/sample.php'] );
 	}
 
 	/**
