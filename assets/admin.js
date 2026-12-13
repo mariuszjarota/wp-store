@@ -679,17 +679,7 @@
 	if (list) {
 		var dragged = null;
 
-		var renumber = function () {
-			$$( '.wps-source', list ).forEach(
-				function (li, i) {
-					var rank  = $( '.wps-rank', li );
-					if (rank) {
-						rank.textContent = String( i + 1 ); }
-				}
-			);
-		};
 		var save     = function () {
-			renumber();
 			var form = document.getElementById( 'wps-source-order-form' );
 			var body = new FormData( form );
 			$( '.wps-source:not(.is-fixed)', list ).forEach(
