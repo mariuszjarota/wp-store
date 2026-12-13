@@ -206,7 +206,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		update_option(
 			WP_Store_Sources::OPT,
 			array(
-				'github-exampleorg' => array(
+				'github-exampleorg'    => array(
 					'id'       => 'github-exampleorg',
 					'owner'    => 'ExampleOrg',
 					'priority' => 999,
