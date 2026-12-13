@@ -174,7 +174,7 @@ final class WP_Store_Updater {
 	 *
 	 * @param bool  $force   Ignore cache lifetimes.
 	 * @param float $budget  Seconds available; 0 for no limit.
-	 * @return array checked, available, limited.
+	 * @return array Check completion, counts, rate-limit state and sanitized errors.
 	 */
 	public static function refresh_all( $force = false, $budget = 25.0 ) {
 		$deadline = $budget > 0 ? microtime( true ) + $budget : 0.0;
@@ -225,7 +225,7 @@ final class WP_Store_Updater {
 			}
 
 			$error = null;
-			$offer = self::offer( $mapping, true, $force, $error, true );
+			$offer = self::offer( $mapping, true, $force, $error, (bool) $force );
 			if ( false !== $error ) {
 				$result['errors'][] = array(
 					'code'       => isset( $error['code'] ) ? $error['code'] : 'wp_store_source_check_failed',
@@ -315,6 +315,8 @@ final class WP_Store_Updater {
 	 * @param array $mapping       Resource mapping.
 	 * @param bool  $allow_network Whether GitHub may be contacted; false serves caches only.
 	 * @param bool  $force         Revalidate even when the cached offer is fresh.
+	 * @param array $error        Optional sanitized verification error output.
+	 * @param bool  $strict       Do not fall back to stale data after a verification error.
 	 * @return array|false
 	 */
 	private static function offer( $mapping, $allow_network = true, $force = false, &$error = null, $strict = false ) {
@@ -362,6 +364,10 @@ final class WP_Store_Updater {
 			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'], true );
 			if ( is_wp_error( $package ) ) {
 				$error = array( 'code' => sanitize_key( $package->get_error_code() ) );
+				return ! $strict && self::usable_offer( $stale, $mapping ) ? $stale : false;
+			}
+			if ( ! is_string( $package ) || '' === $package ) {
+				$error = array( 'code' => 'wp_store_package_unavailable' );
 				return ! $strict && self::usable_offer( $stale, $mapping ) ? $stale : false;
 			}
 		}

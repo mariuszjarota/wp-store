@@ -736,7 +736,28 @@ final class WP_Store_Admin {
 		);
 
 		if ( empty( $response['complete'] ) || ! empty( $response['errors'] ) ) {
-			$response['message'] = __( 'Nie udało się zweryfikować wszystkich źródeł GitHub. Lista aktualizacji została odświeżona, ale wynik kontroli jest niepełny lub zawiera błędy.', 'wp-store' );
+			$error_codes = array();
+			foreach ( $response['errors'] as $error ) {
+				if ( isset( $error['code'] ) ) {
+					$error_codes[] = (string) $error['code'];
+				}
+			}
+			$error_codes = array_unique( $error_codes );
+			$reason       = __( 'błąd weryfikacji źródła GitHub', 'wp-store' );
+			if ( array_intersect( array( 'wp_store_github_rate_limit', 'wp_store_github_web_limited', 'wp_store_github_rate_limited' ), $error_codes ) ) {
+				$reason = __( 'limit zapytań GitHub został osiągnięty', 'wp-store' );
+			} elseif ( array_intersect( array( 'wp_store_github_auth', 'wp_store_github_forbidden', 'wp_store_token_decrypt' ), $error_codes ) ) {
+				$reason = __( 'GitHub odrzucił dostęp — sprawdź uprawnienia tokenu', 'wp-store' );
+			} elseif ( in_array( 'wp_store_check_timeout', $error_codes, true ) ) {
+				$reason = __( 'przekroczono limit czasu; nie wszystkie źródła zostały sprawdzone', 'wp-store' );
+			} elseif ( array_intersect( array( 'wp_store_github_http', 'wp_store_github_probe', 'wp_store_github_json', 'wp_store_github_tags_unverified', 'wp_store_github_release_details' ), $error_codes ) ) {
+				$reason = __( 'wystąpił błąd sieci lub odpowiedzi API GitHub', 'wp-store' );
+			}
+			$response['message'] = sprintf(
+				/* translators: %s: sanitized reason why GitHub update verification failed. */
+				__( 'Kontrola aktualizacji nie została zakończona pomyślnie: %s. Lista aktualizacji została odświeżona, ale nie można potwierdzić, że wszystkie źródła są aktualne.', 'wp-store' ),
+				$reason
+			);
 			wp_send_json_error( $response, 502 );
 		}
 

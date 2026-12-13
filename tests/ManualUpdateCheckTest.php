@@ -75,10 +75,22 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_source_error_is_reported_and_does_not_advance_last_success() {
-		$this->install_mapping();
+	public function test_source_error_is_reported_without_using_a_stale_offer_or_advancing_last_success() {
+		$source = $this->install_mapping();
 		update_option( 'wp_store_last_check', 123, false );
 		$GLOBALS['wp_store_test_release'] = new WP_Error( 'wp_store_github_rate_limit', 'Sensitive response details must not be exposed.' );
+		$cache_key = 'wps_update_offer_' . md5( $source['id'] . '|exampleorg/sample|sample|plugin' );
+		set_transient(
+			$cache_key . '_stale',
+			array(
+				'version' => '1.5.0',
+				'tag' => 'v1.5.0',
+				'source_id' => $source['id'],
+				'repository' => 'ExampleOrg/sample',
+				'package' => 'https://api.github.com/repos/ExampleOrg/sample/zipball/v1.5.0',
+			),
+			DAY_IN_SECONDS
+		);
 
 		$result = WP_Store_Updater::refresh_all( true, 0 );
 

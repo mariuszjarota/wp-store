@@ -451,6 +451,7 @@ final class WP_Store_GitHub {
 	 * @param array $record Previous record (may be empty).
 	 * @param bool  $light       Do not spend an API request on release details for public repositories.
 	 * @param bool  $verify_tags Also compare stable tags when revalidating.
+	 * @param bool  $strict     Return verification failures instead of stale data.
 	 * @return array|WP_Error
 	 */
 	private static function refresh_release( $source, $parts, $record, $light, $verify_tags = false, $strict = false ) {
@@ -482,6 +483,12 @@ final class WP_Store_GitHub {
 				// pointer. A newer tag may exist without being marked as latest.
 				if ( $verify_tags ) {
 					$tags_result = self::request( $api_base . '/tags?per_page=100', $source );
+					if ( is_wp_error( $tags_result ) && $strict ) {
+						return $tags_result;
+					}
+					if ( ! is_wp_error( $tags_result ) && 200 !== $tags_result['status'] && $strict ) {
+						return new WP_Error( 'wp_store_github_tags_unverified', __( 'GitHub tags could not be verified.', 'wp-store' ) );
+					}
 					if ( ! is_wp_error( $tags_result ) && 200 === $tags_result['status'] ) {
 						$names = array();
 						foreach ( (array) $tags_result['body'] as $tag_item ) {
@@ -636,6 +643,7 @@ final class WP_Store_GitHub {
 	 * @param string $full_name Owner/repository.
 	 * @param bool   $force     Revalidate even when the record is fresh.
 	 * @param bool   $light     Version only: skip release details for public repositories.
+	 * @param bool   $strict    Return verification failures instead of stale data.
 	 * @return array|WP_Error
 	 */
 	public static function release( $source, $full_name, $force = false, $light = false, $strict = false ) {
