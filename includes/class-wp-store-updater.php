@@ -197,6 +197,27 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Validate a cached offer before it is exposed to WordPress.
+	 *
+	 * Old cache entries without an immutable tag/source reference are deliberately
+	 * rejected so an upgrade cannot fall back to a moving HEAD archive.
+	 *
+	 * @param mixed $offer   Cached offer.
+	 * @param array $mapping Resource mapping.
+	 * @return bool
+	 */
+	private static function usable_offer( $offer, $mapping ) {
+		if ( ! is_array( $offer ) || empty( $offer['version'] ) || empty( $offer['package'] ) || empty( $offer['tag'] ) || empty( $offer['source_id'] ) || empty( $offer['repository'] ) ) {
+			return false;
+		}
+		if ( (string) $offer['source_id'] !== (string) $mapping['source_id'] || 0 !== strcasecmp( (string) $offer['repository'], (string) $mapping['repo_full_name'] ) ) {
+			return false;
+		}
+		$package_tag = WP_Store_Release_Parser::tag_from_package_url( $offer['package'], $mapping['repo_full_name'] );
+		return '' !== $package_tag && hash_equals( (string) $offer['tag'], $package_tag );
+	}
+
+	/**
 	 * Retrieve a valid GitHub release and package URL.
 	 *
 	 * @param array $mapping       Resource mapping.
@@ -217,11 +238,11 @@ final class WP_Store_Updater {
 		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) . '|' . $resource );
 		$cached    = get_transient( $cache_key );
 		$stale     = get_transient( $cache_key . '_stale' );
-		if ( ! $force && is_array( $cached ) && ! empty( $cached['version'] ) && ! empty( $cached['package'] ) ) {
+		if ( ! $force && self::usable_offer( $cached, $mapping ) ) {
 			return $cached;
 		}
 		if ( ! $allow_network ) {
-			return is_array( $stale ) ? $stale : false;
+			return self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$source = self::source_for( $mapping );
 		if ( ! $source ) {
