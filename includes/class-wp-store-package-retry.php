@@ -51,8 +51,8 @@ final class WP_Store_Package_Retry {
 			}
 		}
 		if ( is_wp_error( $result ) ) {
-			$data = method_exists( $result, 'get_error_data' ) ? $result->get_error_data() : null;
-			$data = is_array( $data ) ? $data : array();
+			$data             = method_exists( $result, 'get_error_data' ) ? $result->get_error_data() : null;
+			$data             = is_array( $data ) ? $data : array();
 			$data['attempts'] = $attempts;
 			return new WP_Error(
 				$result->get_error_code(),

@@ -118,9 +118,9 @@ final class WP_Store_Installer {
 		}
 		$file = WP_Store_GitHub::download( $package, $source, $type, $mapping['slug'], 'plugin' === $type ? basename( $hook_extra['plugin'] ) : '' );
 		if ( is_wp_error( $file ) ) {
-			$error_code = $file->get_error_code();
-			$error_data = $file->get_error_data();
-			$not_found  = 'wp_store_download_failed' === $error_code && is_array( $error_data ) && 404 === ( isset( $error_data['status'] ) ? (int) $error_data['status'] : 0 );
+			$error_code  = $file->get_error_code();
+			$error_data  = $file->get_error_data();
+			$not_found   = 'wp_store_download_failed' === $error_code && is_array( $error_data ) && 404 === ( isset( $error_data['status'] ) ? (int) $error_data['status'] : 0 );
 			$zip_invalid = 0 === strpos( $error_code, 'wp_store_zip_' ) && ! in_array( $error_code, array( 'wp_store_zip_unavailable', 'wp_store_zip_type' ), true );
 			$invalid     = in_array( $error_code, array( 'wp_store_download_corrupt', 'wp_store_download_empty' ), true ) || $zip_invalid;
 			if ( $not_found || $invalid ) {

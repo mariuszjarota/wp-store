@@ -268,14 +268,14 @@ final class WP_Store_Updater {
 			}
 		}
 		$offer = array(
-			'version'     => $version,
-			'tag'         => (string) $release['tag_name'],
-			'release_id'  => isset( $release['release_id'] ) ? absint( $release['release_id'] ) : 0,
-			'source_id'   => (string) $mapping['source_id'],
-			'repository'  => (string) $mapping['repo_full_name'],
-			'package'     => $package,
-			'url'         => isset( $release['html_url'] ) ? $release['html_url'] : '',
-			'notes'       => isset( $release['notes'] ) ? $release['notes'] : '',
+			'version'    => $version,
+			'tag'        => (string) $release['tag_name'],
+			'release_id' => isset( $release['release_id'] ) ? absint( $release['release_id'] ) : 0,
+			'source_id'  => (string) $mapping['source_id'],
+			'repository' => (string) $mapping['repo_full_name'],
+			'package'    => $package,
+			'url'        => isset( $release['html_url'] ) ? $release['html_url'] : '',
+			'notes'      => isset( $release['notes'] ) ? $release['notes'] : '',
 		);
 		set_transient( $cache_key, $offer, 5 * MINUTE_IN_SECONDS );
 		set_transient( $cache_key . '_stale', $offer, 7 * DAY_IN_SECONDS );

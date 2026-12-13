@@ -266,7 +266,7 @@ final class WP_Store_Updater_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_invalidate_offer_clears_fresh_and_stale_package_references() {
-		$mapping = array(
+		$mapping   = array(
 			'source_id'      => 'source-123',
 			'repo_full_name' => 'ExampleOrg/sample',
 			'type'           => 'plugin',

@@ -153,8 +153,8 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 	 */
 	public function test_incomplete_release_details_respect_the_thirty_second_cooldown() {
 		$release = array(
-			'tag_name'          => 'v2.4.0',
-			'assets_loaded'     => false,
+			'tag_name'           => 'v2.4.0',
+			'assets_loaded'      => false,
 			'details_attempt_at' => 1000,
 		);
 
@@ -205,7 +205,7 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_update_offer_keeps_version_tag_source_and_package_in_sync() {
-		$previous_release = $GLOBALS['wp_store_test_release'];
+		$previous_release                 = $GLOBALS['wp_store_test_release'];
 		$GLOBALS['wp_store_test_release'] = array(
 			'tag_name'      => 'v2.4.0',
 			'release_id'    => 240,
@@ -214,7 +214,7 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 			'assets_loaded' => true,
 			'notes'         => '',
 		);
-		$cache_key = 'wps_update_offer_' . md5( '__self|mariuszjarota/wp-store|wp-store|plugin' );
+		$cache_key                        = 'wps_update_offer_' . md5( '__self|mariuszjarota/wp-store|wp-store|plugin' );
 		unset( $GLOBALS['wp_store_test_transients'][ $cache_key ], $GLOBALS['wp_store_test_transients'][ $cache_key . '_stale' ] );
 
 		$method = new ReflectionMethod( 'WP_Store_Updater', 'offer' );

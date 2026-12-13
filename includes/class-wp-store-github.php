@@ -384,8 +384,8 @@ final class WP_Store_GitHub {
 		if ( ! is_array( $record ) || empty( $record['tag_name'] ) || ! hash_equals( (string) $record['tag_name'], (string) $tag ) ) {
 			return;
 		}
-		$record['assets']            = array();
-		$record['assets_loaded']     = false;
+		$record['assets']             = array();
+		$record['assets_loaded']      = false;
 		$record['details_attempt_at'] = time();
 		set_transient( $cache_key, $record, 14 * DAY_IN_SECONDS );
 	}
@@ -642,7 +642,7 @@ final class WP_Store_GitHub {
 				// Manual catalog installs may still use the repository's default branch.
 				$tag = 'HEAD';
 			} else {
-				$tag = (string) $release['tag_name'];
+				$tag    = (string) $release['tag_name'];
 				$record = get_transient( self::release_key( $full_name ) );
 				$record = is_array( $record ) ? $record : array();
 			}
@@ -738,16 +738,23 @@ final class WP_Store_GitHub {
 						sprintf(
 							/* translators: %s: transport error. */
 							__( 'GitHub package request failed: %s', 'wp-store' ),
-						$response->get_error_message()
-					),
-					array( 'retryable' => true )
+							$response->get_error_message()
+						),
+						array( 'retryable' => true )
 					);
 				}
 				$status = (int) wp_remote_retrieve_response_code( $response );
 				if ( $status >= 200 && $status < 300 ) {
 					if ( ! is_file( $file ) || filesize( $file ) < 1 ) {
 						wp_delete_file( $file );
-						return new WP_Error( 'wp_store_download_empty', __( 'GitHub returned an empty package response.', 'wp-store' ), array( 'retryable' => true, 'status' => $status ) );
+						return new WP_Error(
+							'wp_store_download_empty',
+							__( 'GitHub returned an empty package response.', 'wp-store' ),
+							array(
+								'retryable' => true,
+								'status'    => $status,
+							)
+						);
 					}
 					if ( in_array( $type, array( 'plugin', 'theme' ), true ) ) {
 						$valid = WP_Store_Zip::validate( $file, $type, $slug, $expected_plugin_file );
@@ -756,7 +763,14 @@ final class WP_Store_GitHub {
 						}
 						wp_delete_file( $file );
 						if ( 'wp_store_zip_invalid' === $valid->get_error_code() ) {
-							return new WP_Error( 'wp_store_download_corrupt', __( 'GitHub returned an incomplete or corrupt ZIP archive.', 'wp-store' ), array( 'retryable' => true, 'status' => $status ) );
+							return new WP_Error(
+								'wp_store_download_corrupt',
+								__( 'GitHub returned an incomplete or corrupt ZIP archive.', 'wp-store' ),
+								array(
+									'retryable' => true,
+									'status'    => $status,
+								)
+							);
 						}
 						return $valid;
 					}
@@ -771,7 +785,7 @@ final class WP_Store_GitHub {
 						$message .= ' ' . sprintf(
 							/* translators: %s: Retry-After header value. */
 							__( 'Retry-After: %s.', 'wp-store' ),
-						$retry_after
+							$retry_after
 						);
 					}
 					return new WP_Error( 'wp_store_download_rate_limited', $message );
@@ -781,9 +795,12 @@ final class WP_Store_GitHub {
 					sprintf(
 						/* translators: %d: HTTP response status code. */
 						__( 'GitHub package download failed (HTTP %d).', 'wp-store' ),
-					$status
+						$status
 					),
-					array( 'retryable' => WP_Store_Release_Parser::retryable_download_status( $status ), 'status' => $status )
+					array(
+						'retryable' => WP_Store_Release_Parser::retryable_download_status( $status ),
+						'status'    => $status,
+					)
 				);
 			},
 			WP_Store_Package_Retry::MAX_ATTEMPTS

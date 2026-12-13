@@ -34,9 +34,9 @@ final class WP_Store_Installer_Offer_Test extends TestCase {
 					'new_version'             => '2.4.0',
 					'_wp_store_source_id'     => 'source-123',
 					'_wp_store_repository'    => 'ExampleOrg/sample',
-				'_wp_store_release_tag'    => 'v2.4.0',
-				'_wp_store_release_id'     => 240,
-				'_wp_store_offer_version'  => '2.4.0',
+					'_wp_store_release_tag'   => 'v2.4.0',
+					'_wp_store_release_id'    => 240,
+					'_wp_store_offer_version' => '2.4.0',
 				),
 			),
 		);
@@ -134,10 +134,10 @@ final class WP_Store_Installer_Offer_Test extends TestCase {
 		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
 			'response' => array(
 				'sample/sample.php' => (object) array(
-					'package'                => $package,
-					'new_version'            => '2.4.0',
-					'_wp_store_source_id'    => 'other-source',
-					'_wp_store_repository'   => 'ExampleOrg/sample',
+					'package'                 => $package,
+					'new_version'             => '2.4.0',
+					'_wp_store_source_id'     => 'other-source',
+					'_wp_store_repository'    => 'ExampleOrg/sample',
 					'_wp_store_release_tag'   => 'v2.4.0',
 					'_wp_store_offer_version' => '2.4.0',
 				),
@@ -159,7 +159,7 @@ final class WP_Store_Installer_Offer_Test extends TestCase {
 		$this->assertInstanceOf( WP_Error::class, $source_error );
 		$this->assertSame( 'wp_store_update_source_mismatch', $source_error->get_error_code() );
 
-		$GLOBALS['wp_store_test_site_transients']['update_plugins']->response['sample/sample.php']->_wp_store_source_id = 'source-123';
+		$GLOBALS['wp_store_test_site_transients']['update_plugins']->response['sample/sample.php']->_wp_store_source_id   = 'source-123';
 		$GLOBALS['wp_store_test_site_transients']['update_plugins']->response['sample/sample.php']->_wp_store_release_tag = 'v2.5.0';
 		$tag_error = $method->invoke(
 			null,
