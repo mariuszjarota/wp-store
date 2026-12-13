@@ -248,7 +248,7 @@ final class WP_Store_Views {
 		// index is built once per request, so catalog rows do not rescan every plugin.
 		if ( 'plugin' === $type ) {
 			foreach ( $plugins as $file => $data ) {
-				$entry = array(
+				$entry   = array(
 					'file'    => $file,
 					'active'  => is_plugin_active( $file ),
 					'update'  => isset( $response[ $file ] ),
@@ -298,8 +298,8 @@ final class WP_Store_Views {
 						'active'           => false,
 						'update'           => false,
 						'version'          => '',
-					'source_ambiguous' => true,
-				);
+						'source_ambiguous' => true,
+					);
 				}
 			}
 		}
@@ -719,11 +719,11 @@ final class WP_Store_Views {
 			// not permission to install a second copy over an unrelated plugin.
 			if ( isset( $index[ $slug ] ) ) {
 				return array(
-					'installed'      => false,
-					'file'           => $index[ $slug ]['file'],
-					'active'         => false,
-					'update'         => false,
-					'version'        => isset( $index[ $slug ]['version'] ) ? $index[ $slug ]['version'] : '',
+					'installed'     => false,
+					'file'          => $index[ $slug ]['file'],
+					'active'        => false,
+					'update'        => false,
+					'version'       => isset( $index[ $slug ]['version'] ) ? $index[ $slug ]['version'] : '',
 					'slug_conflict' => true,
 				);
 			}
@@ -741,7 +741,13 @@ final class WP_Store_Views {
 			if ( 'plugin' === $type && 'wordpress.org' === ( isset( $item['source'] ) ? $item['source'] : '' ) ) {
 				$mapping = WP_Store_Manifest::by_file( $entry['file'] );
 				if ( is_array( $mapping ) && isset( $mapping['source_id'] ) && 'wordpress.org' !== $mapping['source_id'] ) {
-					return array_merge( array( 'installed' => true, 'source_conflict' => true ), $entry );
+					return array_merge(
+						array(
+							'installed'       => true,
+							'source_conflict' => true,
+						),
+						$entry
+					);
 				}
 			}
 			return array_merge( array( 'installed' => true ), $entry );
@@ -880,7 +886,7 @@ final class WP_Store_Views {
 			return $item;
 		}
 
-		$is_self_repository = isset( $item['repo'] ) && 0 === strcasecmp( trim( (string) $item['repo'] ), 'mariuszjarota/wp-store' );
+		$is_self_repository   = isset( $item['repo'] ) && 0 === strcasecmp( trim( (string) $item['repo'] ), 'mariuszjarota/wp-store' );
 		$normalized_installed = WP_Store_Release_Parser::normalize_version( $installed_version );
 		$normalized_catalog   = WP_Store_Release_Parser::normalize_version( $catalog_version );
 		$needs_refresh        = $is_self_repository || '' === $catalog_version || $normalized_installed !== $normalized_catalog;

@@ -26,22 +26,22 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options']         = array(
+		$GLOBALS['wp_store_test_options']              = array(
 			'active_plugins' => array( 'custom-dir/wp-security.php' ),
 		);
-		$GLOBALS['wp_store_test_transients']      = array();
-		$GLOBALS['wp_store_test_site_transients'] = array();
-		$GLOBALS['wp_store_test_option_updates']  = array();
-		$GLOBALS['wp_store_test_plugins']         = array(
+		$GLOBALS['wp_store_test_transients']           = array();
+		$GLOBALS['wp_store_test_site_transients']      = array();
+		$GLOBALS['wp_store_test_option_updates']       = array();
+		$GLOBALS['wp_store_test_plugins']              = array(
 			'custom-dir/wp-security.php' => array(
 				'Name'    => 'WP Security',
 				'Author'  => 'Mariusz Jarota',
 				'Version' => '1.5.14',
 			),
 		);
-		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.5.17' );
+		$GLOBALS['wp_store_test_release']              = array( 'tag_name' => 'v1.5.17' );
 		$GLOBALS['wp_store_test_latest_version_force'] = false;
-		$GLOBALS['wp_store_test_release_calls']       = 0;
+		$GLOBALS['wp_store_test_release_calls']        = 0;
 
 		$this->source = WP_Store_Sources::add( 'ExampleOrg' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $this->source['id'] ) ] = array(
@@ -265,7 +265,7 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 				'Version' => '9.9.9',
 			),
 		);
-		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index                            = new ReflectionProperty( 'WP_Store_Views', 'index' );
 		$index->setAccessible( true );
 		$index->setValue( null, array() );
 
@@ -432,7 +432,4 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringNotContainsString( 'wp_store_install', $action );
 		$this->assertStringNotContainsString( 'Pobierz', $action );
 	}
-
-
-
 }
