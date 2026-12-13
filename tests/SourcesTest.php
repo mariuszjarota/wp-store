@@ -50,7 +50,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$cached = array(
 			array(
 				'source_id'   => $source['id'],
-				'priority'    => 100,
 				'owner'       => 'ExampleOrg',
 				'repo'        => 'cached-plugin',
 				'full'        => 'ExampleOrg/cached-plugin',
@@ -187,36 +186,29 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
-	 * Give the primary owner the default highest priority and WordPress.org last.
+	 * Preserve source insertion order without exposing numeric priorities.
 	 *
 	 * @return void
 	 */
-	public function test_default_source_priorities_and_ordering() {
+	public function test_sources_keep_their_saved_order_without_priority_fields() {
 		$primary = WP_Store_Sources::add( 'mariuszjarota' );
 		$other   = WP_Store_Sources::add( 'ExampleOrg' );
-		$this->assertSame( 10, WP_Store_Sources::priority( $primary['id'] ) );
-		$this->assertSame( 100, WP_Store_Sources::priority( $other['id'] ) );
-		$this->assertSame( 9999, WP_Store_Sources::priority( 'wordpress.org' ) );
-		$this->assertSame( $primary['id'], array_key_first( WP_Store_Sources::ordered() ) );
+		$this->assertSame( array( $primary['id'], $other['id'] ), array_keys( WP_Store_Sources::ordered() ) );
+		$this->assertArrayNotHasKey( 'priority', WP_Store_Sources::get( $primary['id'] ) );
 	}
 
 	/**
-	 * Persist administrator-selected source priorities.
+	 * Reordering changes only the intuitive list order and preserves omitted sources.
 	 *
 	 * @return void
 	 */
-	public function test_source_priorities_can_be_updated() {
-		$primary = WP_Store_Sources::add( 'mariuszjarota' );
-		$other   = WP_Store_Sources::add( 'ExampleOrg' );
-		WP_Store_Sources::update_priorities(
-			array(
-				$primary['id'] => 250,
-				$other['id']   => 5,
-			)
-		);
-		$this->assertSame( 250, WP_Store_Sources::priority( $primary['id'] ) );
-		$this->assertSame( 5, WP_Store_Sources::priority( $other['id'] ) );
-		$this->assertSame( $other['id'], array_key_first( WP_Store_Sources::ordered() ) );
+	public function test_source_order_can_be_reordered_without_numeric_values() {
+		$first  = WP_Store_Sources::add( 'mariuszjarota' );
+		$second = WP_Store_Sources::add( 'ExampleOrg' );
+		$third  = WP_Store_Sources::add( 'ThirdOrg' );
+		WP_Store_Sources::reorder( array( $third['id'], $first['id'], 'unknown' ) );
+		$this->assertSame( array( $third['id'], $first['id'], $second['id'] ), array_keys( WP_Store_Sources::ordered() ) );
+		$this->assertArrayNotHasKey( 'priority', WP_Store_Sources::get( $third['id'] ) );
 	}
 
 
@@ -298,20 +290,20 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::set_scope( $source['id'], 'nope' ) );
 	}
 
+
 	/**
-	 * Drag-and-drop ordering becomes numeric priorities 10, 20, 30.
+	 * WordPress.org enablement is controlled by the unified source registry.
 	 *
 	 * @return void
 	 */
-	public function test_reorder_assigns_sequential_priorities() {
-		$first  = WP_Store_Sources::add( 'mariuszjarota' );
-		$second = WP_Store_Sources::add( 'ExampleOrg' );
-		$third  = WP_Store_Sources::add( 'ThirdOrg' );
-		WP_Store_Sources::reorder( array( $third['id'], $first['id'], 'unknown', $second['id'] ) );
-		$this->assertSame( 10, WP_Store_Sources::priority( $third['id'] ) );
-		$this->assertSame( 20, WP_Store_Sources::priority( $first['id'] ) );
-		$this->assertSame( 30, WP_Store_Sources::priority( $second['id'] ) );
-		$this->assertSame( array( $third['id'], $first['id'], $second['id'] ), array_keys( WP_Store_Sources::ordered() ) );
+	public function test_wordpress_org_source_can_be_enabled_and_disabled_from_sources() {
+		$disabled = WP_Store_Sources::set_enabled( 'wordpress.org', false );
+		$this->assertSame( 'wordpress.org', $disabled['id'] );
+		$this->assertFalse( get_option( 'wp_store_settings', array() )['wporg'] );
+
+		$enabled = WP_Store_Sources::set_enabled( 'wordpress.org', true );
+		$this->assertTrue( $enabled['enabled'] );
+		$this->assertTrue( get_option( 'wp_store_settings', array() )['wporg'] );
 	}
 
 	/**
