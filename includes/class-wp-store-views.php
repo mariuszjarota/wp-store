@@ -164,7 +164,8 @@ final class WP_Store_Views {
 		if ( isset( self::$index[ $type ] ) ) {
 			return self::$index[ $type ];
 		}
-		$map = array();
+		$map     = array();
+		$plugins = array();
 		if ( 'plugin' === $type ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			$updates  = get_site_transient( 'update_plugins' );
