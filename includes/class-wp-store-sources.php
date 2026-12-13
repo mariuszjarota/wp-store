@@ -966,16 +966,24 @@ final class WP_Store_Sources {
 				}
 			}
 			if ( ! $has_plugin_header && null === $result['error'] ) {
+				$read_error = null;
 				foreach ( $result['files'] as $path => $kind ) {
 					if ( 'file' !== $kind || false !== strpos( $path, '/' ) || '.php' !== substr( $path, -4 ) || in_array( $path, array( $main, 'uninstall.php' ), true ) ) {
 						continue;
 					}
 					$content = self::read_file( $source, $repository, $path );
+					if ( is_wp_error( $content ) ) {
+						$read_error = $content;
+						continue;
+					}
 					if ( is_string( $content ) && self::is_valid_plugin_entry( $content ) ) {
 						$result['plugin']      = $content;
 						$result['plugin_file'] = $path;
 						break;
 					}
+				}
+				if ( '' === $result['plugin_file'] && is_wp_error( $read_error ) ) {
+					$result['error'] = $read_error;
 				}
 			}
 		}
