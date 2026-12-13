@@ -543,17 +543,17 @@
 								if ( ! refreshed.ok) {
 									results.filter(
 										function (result) {
-										return result.ok; }
+											return result.ok; }
 									).forEach(
-									function (result) {
-										$$( '.wps-update-row' ).forEach(
-											function (row) {
-											var button = $( '[data-wps-action="update"]', row );
-											if (button && button.dataset.file === result.file && button.dataset.type === result.type) {
-												row.remove(); }
+										function (result) {
+											$$( '.wps-update-row' ).forEach(
+												function (row) {
+													var button = $( '[data-wps-action="update"]', row );
+													if (button && button.dataset.file === result.file && button.dataset.type === result.type) {
+														row.remove(); }
+												}
+											);
 										}
-										);
-									}
 									);
 								}
 								bulkSummary( results );

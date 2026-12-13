@@ -17,13 +17,18 @@ final class WP_Store_Updater_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options']       = array();
-		$GLOBALS['wp_store_test_transients']    = array();
+		$GLOBALS['wp_store_test_options']         = array();
+		$GLOBALS['wp_store_test_transients']      = array();
 		$GLOBALS['wp_store_test_site_transients'] = array();
-		$GLOBALS['wp_store_test_update_checks'] = array( 'clean_plugins' => 0, 'clean_themes' => 0, 'plugins' => 0, 'themes' => 0 );
-		$GLOBALS['wp_store_test_filters']       = array();
-		$GLOBALS['wp_store_test_release_calls'] = 0;
-		$GLOBALS['wp_store_test_release']       = array(
+		$GLOBALS['wp_store_test_update_checks']   = array(
+			'clean_plugins' => 0,
+			'clean_themes'  => 0,
+			'plugins'       => 0,
+			'themes'        => 0,
+		);
+		$GLOBALS['wp_store_test_filters']         = array();
+		$GLOBALS['wp_store_test_release_calls']   = 0;
+		$GLOBALS['wp_store_test_release']         = array(
 			'tag_name' => 'v2.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
 		);
@@ -63,7 +68,15 @@ final class WP_Store_Updater_Test extends TestCase {
 
 		$this->assertSame( array(), get_site_transient( 'update_plugins' )->response );
 		$this->assertSame( array(), get_site_transient( 'update_themes' )->response );
-		$this->assertSame( array( 'clean_plugins' => 1, 'clean_themes' => 1, 'plugins' => 1, 'themes' => 1 ), $GLOBALS['wp_store_test_update_checks'] );
+		$this->assertSame(
+			array(
+				'clean_plugins' => 1,
+				'clean_themes'  => 1,
+				'plugins'       => 1,
+				'themes'        => 1,
+			),
+			$GLOBALS['wp_store_test_update_checks']
+		);
 	}
 
 	/**

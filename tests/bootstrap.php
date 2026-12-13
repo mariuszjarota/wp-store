@@ -18,7 +18,12 @@ define( 'DAY_IN_SECONDS', 86400 );
 $GLOBALS['wp_store_test_options']         = array();
 $GLOBALS['wp_store_test_transients']      = array();
 $GLOBALS['wp_store_test_site_transients'] = array();
-$GLOBALS['wp_store_test_update_checks']  = array( 'clean_plugins' => 0, 'clean_themes' => 0, 'plugins' => 0, 'themes' => 0 );
+$GLOBALS['wp_store_test_update_checks']   = array(
+	'clean_plugins' => 0,
+	'clean_themes'  => 0,
+	'plugins'       => 0,
+	'themes'        => 0,
+);
 $GLOBALS['wp_store_test_filters']         = array();
 $GLOBALS['wp_store_test_admin_menu']      = array();
 $GLOBALS['wp_store_test_github_response'] = null;
@@ -255,7 +260,10 @@ function wp_clean_themes_cache( $clear_update_cache = true ) {
  */
 function wp_update_plugins() {
 	++$GLOBALS['wp_store_test_update_checks']['plugins'];
-	$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array( 'checked' => array(), 'response' => array() );
+	$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
+		'checked'  => array(),
+		'response' => array(),
+	);
 }
 
 /**
@@ -265,7 +273,10 @@ function wp_update_plugins() {
  */
 function wp_update_themes() {
 	++$GLOBALS['wp_store_test_update_checks']['themes'];
-	$GLOBALS['wp_store_test_site_transients']['update_themes'] = (object) array( 'checked' => array(), 'response' => array() );
+	$GLOBALS['wp_store_test_site_transients']['update_themes'] = (object) array(
+		'checked'  => array(),
+		'response' => array(),
+	);
 }
 
 /**
