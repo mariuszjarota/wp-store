@@ -609,9 +609,9 @@ final class WP_Store_GitHub {
 	 * @param string $full_name Owner/repository.
 	 * @return string
 	 */
-	public static function latest_version( $source, $full_name ) {
-		$release = self::release( $source, $full_name, false, true );
-		return is_wp_error( $release ) || empty( $release['tag_name'] ) ? '' : ltrim( (string) $release['tag_name'], 'vV' );
+	public static function latest_version( $source, $full_name, $force = false ) {
+		$release = self::release( $source, $full_name, $force, true );
+		return is_wp_error( $release ) || empty( $release['tag_name'] ) ? '' : WP_Store_Release_Parser::normalize_version( $release['tag_name'] );
 	}
 
 	/**
