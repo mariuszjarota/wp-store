@@ -674,6 +674,8 @@ final class WP_Store_GitHub {
 	 *
 	 * @param string $url    GitHub package URL.
 	 * @param array  $source Source credentials.
+	 * @param string $type   Resource type for ZIP validation.
+	 * @param string $slug   Expected resource slug.
 	 * @return string|WP_Error
 	 */
 	public static function download( $url, $source, $type = '', $slug = '' ) {
