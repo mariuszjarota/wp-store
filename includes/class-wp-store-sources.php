@@ -810,8 +810,8 @@ final class WP_Store_Sources {
 	 * @return string|false|WP_Error A Git blob SHA, false when missing, or a request error.
 	 */
 	private static function asset_revision( $source, $repository, $path ) {
-		$url = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/contents/' . implode( '/', array_map( 'rawurlencode', explode( '/', $path ) ) );
-		$branch = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'HEAD';
+		$url      = 'https://api.github.com/repos/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/contents/' . implode( '/', array_map( 'rawurlencode', explode( '/', $path ) ) );
+		$branch   = ! empty( $repository['default_branch'] ) ? $repository['default_branch'] : 'HEAD';
 		$response = WP_Store_GitHub::get( $url . '?ref=' . rawurlencode( $branch ), $source );
 		if ( is_wp_error( $response ) ) {
 			return $response;
@@ -1079,7 +1079,7 @@ final class WP_Store_Sources {
 		$image          = '';
 		$image_asset    = '';
 		$image_revision = '';
-		$asset_problem   = false;
+		$asset_problem  = false;
 		if ( ! empty( $repository['private'] ) ) {
 			// A private image cannot be loaded by the browser: it is served by an
 			// authenticated endpoint of this plugin, so the token never leaves the server.
@@ -1141,19 +1141,19 @@ final class WP_Store_Sources {
 			$description = $headers['description'];
 		}
 		$metadata = array(
-			'schema'       => self::META_SCHEMA,
-			'type'         => $type,
-			'image'        => $image,
-			'image_asset'  => $image_asset,
+			'schema'         => self::META_SCHEMA,
+			'type'           => $type,
+			'image'          => $image,
+			'image_asset'    => $image_asset,
 			'image_revision' => $image_revision,
-			'name'         => isset( $headers['name'] ) ? $headers['name'] : '',
-			'author'       => isset( $headers['author'] ) ? $headers['author'] : '',
-			'requires'     => isset( $headers['requires'] ) ? $headers['requires'] : '',
-			'requires_php' => isset( $headers['requires_php'] ) ? $headers['requires_php'] : '',
-			'plugin_file'  => $inspection['plugin_file'],
-			'tags'         => array_slice( array_map( 'sanitize_text_field', $repository['topics'] ), 0, 6 ),
-			'description'  => sanitize_text_field( $description ),
-			'signature'    => $signature,
+			'name'           => isset( $headers['name'] ) ? $headers['name'] : '',
+			'author'         => isset( $headers['author'] ) ? $headers['author'] : '',
+			'requires'       => isset( $headers['requires'] ) ? $headers['requires'] : '',
+			'requires_php'   => isset( $headers['requires_php'] ) ? $headers['requires_php'] : '',
+			'plugin_file'    => $inspection['plugin_file'],
+			'tags'           => array_slice( array_map( 'sanitize_text_field', $repository['topics'] ), 0, 6 ),
+			'description'    => sanitize_text_field( $description ),
+			'signature'      => $signature,
 		);
 		set_transient( $cache_key, $metadata, is_wp_error( $problem ) || $asset_problem ? 15 * MINUTE_IN_SECONDS : 30 * DAY_IN_SECONDS );
 		return $metadata;
@@ -1193,7 +1193,7 @@ final class WP_Store_Sources {
 		if ( null === $repository ) {
 			return new WP_Error( 'wp_store_asset_repo', __( 'The repository is not part of this source.', 'wp-store' ) );
 		}
-		$mimes = array(
+		$mimes    = array(
 			'png'  => 'image/png',
 			'jpg'  => 'image/jpeg',
 			'jpeg' => 'image/jpeg',
@@ -1201,7 +1201,7 @@ final class WP_Store_Sources {
 			'webp' => 'image/webp',
 			'svg'  => 'image/svg+xml',
 		);
-		$mime = $mimes[ strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ];
+		$mime     = $mimes[ strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ];
 		$revision = is_string( $revision ) && 1 === preg_match( '/^[a-f0-9]{40}$/i', $revision ) ? strtolower( $revision ) : '';
 		if ( '' !== $revision ) {
 			$catalog = get_transient( 'wps_catalog_' . md5( $source_id ) );
@@ -1381,25 +1381,25 @@ final class WP_Store_Sources {
 			}
 			$metadata = self::repository_metadata( $source, $repository );
 			$output[] = array(
-				'source_id'   => $id,
-				'owner'       => $source['owner'],
-				'repo'        => $repository['name'],
-				'full'        => $source['owner'] . '/' . $repository['name'],
-				'private'     => ! empty( $repository['private'] ),
-				'description' => $metadata['description'],
-				'url'         => $repository['html_url'],
-				'type'        => $metadata['type'],
-				'version'     => WP_Store_GitHub::latest_version( $source, $source['owner'] . '/' . $repository['name'] ),
+				'source_id'      => $id,
+				'owner'          => $source['owner'],
+				'repo'           => $repository['name'],
+				'full'           => $source['owner'] . '/' . $repository['name'],
+				'private'        => ! empty( $repository['private'] ),
+				'description'    => $metadata['description'],
+				'url'            => $repository['html_url'],
+				'type'           => $metadata['type'],
+				'version'        => WP_Store_GitHub::latest_version( $source, $source['owner'] . '/' . $repository['name'] ),
 				'image'          => $metadata['image'],
 				'image_asset'    => isset( $metadata['image_asset'] ) ? $metadata['image_asset'] : '',
 				'image_revision' => isset( $metadata['image_revision'] ) ? $metadata['image_revision'] : '',
-				'label'       => isset( $metadata['name'] ) ? $metadata['name'] : '',
-				'author'      => isset( $metadata['author'] ) ? $metadata['author'] : '',
-				'requires'    => isset( $metadata['requires'] ) ? $metadata['requires'] : '',
-				'tags'        => $metadata['tags'],
-				'updated_at'  => $repository['pushed_at'],
+				'label'          => isset( $metadata['name'] ) ? $metadata['name'] : '',
+				'author'         => isset( $metadata['author'] ) ? $metadata['author'] : '',
+				'requires'       => isset( $metadata['requires'] ) ? $metadata['requires'] : '',
+				'tags'           => $metadata['tags'],
+				'updated_at'     => $repository['pushed_at'],
 				// Repository lists cached before stars were kept have no count; treat that as unknown.
-				'stars'       => isset( $repository['stars'] ) ? absint( $repository['stars'] ) : 0,
+				'stars'          => isset( $repository['stars'] ) ? absint( $repository['stars'] ) : 0,
 			);
 			++$processed;
 		}

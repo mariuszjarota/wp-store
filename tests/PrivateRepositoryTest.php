@@ -524,10 +524,10 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			'wps_catalog_' . md5( $source['id'] ),
 			array(
 				array(
-					'repo'            => 'de-img',
-					'full'            => 'ExampleOrg/de-img',
-					'image_asset'     => 'assets/icon.png',
-					'image_revision'  => $revision,
+					'repo'           => 'de-img',
+					'full'           => 'ExampleOrg/de-img',
+					'image_asset'    => 'assets/icon.png',
+					'image_revision' => $revision,
 				),
 			),
 			DAY_IN_SECONDS
@@ -549,10 +549,10 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			'wps_catalog_' . md5( $source['id'] ),
 			array(
 				array(
-					'repo'            => 'de-img',
-					'full'            => 'ExampleOrg/de-img',
-					'image_asset'     => 'assets/icon.png',
-					'image_revision'  => $new_revision,
+					'repo'           => 'de-img',
+					'full'           => 'ExampleOrg/de-img',
+					'image_asset'    => 'assets/icon.png',
+					'image_revision' => $new_revision,
 				),
 			),
 			DAY_IN_SECONDS
@@ -574,9 +574,9 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_public_icon_revision_changes_only_when_the_repository_changes() {
-		$repo = $this->repo( 'pub-icon', false );
+		$repo                                = $this->repo( 'pub-icon', false );
 		$GLOBALS['wp_store_test_github_raw'] = array(
-			'ExampleOrg/pub-icon/pub-icon.php'  => "<?php\n/* Plugin Name: Public Icon */\n",
+			'ExampleOrg/pub-icon/pub-icon.php'    => "<?php\n/* Plugin Name: Public Icon */\n",
 			'ExampleOrg/pub-icon/assets/icon.svg' => '<svg>one</svg>',
 		);
 		$GLOBALS['wp_store_test_github_routes'][ self::API . 'pub-icon/contents/assets/icon.svg?ref=main' ] = $this->file( '<svg>one</svg>' );
@@ -589,25 +589,35 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			)
 		);
 
-		$first = $this->catalog( $source )['pub-icon'];
+		$first     = $this->catalog( $source )['pub-icon'];
 		$first_sha = sha1( 'blob ' . strlen( '<svg>one</svg>' ) . "\0<svg>one</svg>" );
 		$this->assertStringContainsString( 'v=' . $first_sha, $first['image'] );
 
-		$before = count( array_filter( $GLOBALS['wp_store_test_github_requests'], static function ( $url ) {
-			return false !== strpos( $url, '/contents/assets/icon.svg?ref=main' );
-		} ) );
+		$before = count(
+			array_filter(
+				$GLOBALS['wp_store_test_github_requests'],
+				static function ( $url ) {
+					return false !== strpos( $url, '/contents/assets/icon.svg?ref=main' );
+				}
+			)
+		);
 		$this->catalog( $source );
-		$unchanged = count( array_filter( $GLOBALS['wp_store_test_github_requests'], static function ( $url ) {
-			return false !== strpos( $url, '/contents/assets/icon.svg?ref=main' );
-		} ) );
+		$unchanged = count(
+			array_filter(
+				$GLOBALS['wp_store_test_github_requests'],
+				static function ( $url ) {
+					return false !== strpos( $url, '/contents/assets/icon.svg?ref=main' );
+				}
+			)
+		);
 		$this->assertSame( $before, $unchanged, 'unchanged repository metadata must not re-fetch the icon blob identity' );
 
 		$repo['pushed_at'] = '2026-01-02T00:00:00Z';
-		$GLOBALS['wp_store_test_github_routes'][ self::API . 'pub-icon' ] = $repo;
-		$GLOBALS['wp_store_test_github_raw']['ExampleOrg/pub-icon/assets/icon.svg'] = '<svg>two</svg>';
+		$GLOBALS['wp_store_test_github_routes'][ self::API . 'pub-icon' ]                                   = $repo;
+		$GLOBALS['wp_store_test_github_raw']['ExampleOrg/pub-icon/assets/icon.svg']                         = '<svg>two</svg>';
 		$GLOBALS['wp_store_test_github_routes'][ self::API . 'pub-icon/contents/assets/icon.svg?ref=main' ] = $this->file( '<svg>two</svg>' );
 
-		$updated = $this->catalog( $source )['pub-icon'];
+		$updated     = $this->catalog( $source )['pub-icon'];
 		$updated_sha = sha1( 'blob ' . strlen( '<svg>two</svg>' ) . "\0<svg>two</svg>" );
 		$this->assertNotSame( $first['image'], $updated['image'] );
 		$this->assertStringContainsString( 'v=' . $updated_sha, $updated['image'] );
@@ -619,42 +629,47 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_asset_revision_failure_preserves_last_known_good_metadata() {
-		$header = "<?php\n/* Plugin Name: Cached Icon */\n";
-		$source = $this->source_with(
+		$header                  = "<?php\n/* Plugin Name: Cached Icon */\n";
+		$source                  = $this->source_with(
 			array(
 				'de-img' => array(
 					'repo'   => $this->repo( 'de-img' ),
 					'routes' => array(
-						'/contents?ref=main' => $this->listing( array( 'de-img.php' => 'file', 'assets' => 'dir' ) ),
-						'/contents/assets?ref=main' => $this->listing( array( 'icon.png' => 'file' ) ),
+						'/contents?ref=main'            => $this->listing(
+							array(
+								'de-img.php' => 'file',
+								'assets'     => 'dir',
+							)
+						),
+						'/contents/assets?ref=main'     => $this->listing( array( 'icon.png' => 'file' ) ),
 						'/contents/de-img.php?ref=main' => $this->file( $header ),
 						'/contents/assets/icon.png?ref=main' => new WP_Error( 'wp_store_github_http', 'temporary failure' ),
 					),
 				),
 			)
 		);
-		$repository = $this->repo( 'de-img' );
-		$old_signature = $repository['pushed_at'] . '|' . $repository['updated_at'] . '||' . $repository['description'];
+		$repository              = $this->repo( 'de-img' );
+		$old_signature           = $repository['pushed_at'] . '|' . $repository['updated_at'] . '||' . $repository['description'];
 		$repository['pushed_at'] = '2026-01-02T00:00:00Z';
-		$old_revision = str_repeat( 'a', 40 );
-		$old_metadata = array(
-			'schema'          => 3,
-			'signature'       => $old_signature,
-			'type'            => 'plugin',
-			'image'           => '',
-			'image_asset'     => 'assets/icon.png',
-			'image_revision'  => $old_revision,
-			'name'            => 'Cached Icon',
-			'author'          => '',
-			'requires'        => '',
-			'requires_php'    => '',
-			'plugin_file'     => 'de-img.php',
-			'tags'            => array(),
-			'description'     => '',
+		$old_revision            = str_repeat( 'a', 40 );
+		$old_metadata            = array(
+			'schema'         => 3,
+			'signature'      => $old_signature,
+			'type'           => 'plugin',
+			'image'          => '',
+			'image_asset'    => 'assets/icon.png',
+			'image_revision' => $old_revision,
+			'name'           => 'Cached Icon',
+			'author'         => '',
+			'requires'       => '',
+			'requires_php'   => '',
+			'plugin_file'    => 'de-img.php',
+			'tags'           => array(),
+			'description'    => '',
 		);
 		set_transient( 'wps_repo_meta_' . md5( 'exampleorg/de-img' ), $old_metadata, 30 * DAY_IN_SECONDS );
 
-		$method = new ReflectionMethod( WP_Store_Sources::class, 'repository_metadata' );
+		$method   = new ReflectionMethod( WP_Store_Sources::class, 'repository_metadata' );
 		$metadata = $method->invoke( null, $source, $repository );
 
 		$this->assertSame( $old_revision, $metadata['image_revision'] );
@@ -693,6 +708,4 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			)
 		);
 	}
-
-
 }

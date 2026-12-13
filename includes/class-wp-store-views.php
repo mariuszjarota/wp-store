@@ -1157,7 +1157,7 @@ final class WP_Store_Views {
 				if ( ! $theme->exists() ) {
 					continue;
 				}
-				$offer  = (array) $offer;
+				$offer   = (array) $offer;
 				$mapping = null;
 				foreach ( WP_Store_Manifest::all() as $candidate ) {
 					if ( 'theme' === $candidate['type'] && isset( $candidate['stylesheet'] ) && $stylesheet === $candidate['stylesheet'] ) {

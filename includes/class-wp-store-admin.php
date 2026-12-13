@@ -571,9 +571,9 @@ final class WP_Store_Admin {
 			exit;
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only image request; it changes no state.
-		$source = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : '';
-		$repo   = isset( $_GET['repo'] ) ? sanitize_text_field( wp_unslash( $_GET['repo'] ) ) : '';
-		$path   = isset( $_GET['path'] ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : '';
+		$source   = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : '';
+		$repo     = isset( $_GET['repo'] ) ? sanitize_text_field( wp_unslash( $_GET['repo'] ) ) : '';
+		$path     = isset( $_GET['path'] ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : '';
 		$revision = isset( $_GET['v'] ) ? sanitize_text_field( wp_unslash( $_GET['v'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		$asset = WP_Store_Sources::asset( $source, $repo, $path, $revision );
