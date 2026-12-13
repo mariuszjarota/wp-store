@@ -77,7 +77,11 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key ] = array(
-			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'sample-plugin',
+				'type'      => 'plugin',
+			),
 		);
 
 		$this->assertTrue( WP_Store_Sources::needs_catalog_sync() );
@@ -92,7 +96,11 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key ] = array(
-			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'sample-plugin',
+				'type'      => 'plugin',
+			),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time();
 
@@ -108,7 +116,11 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key ] = array(
-			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'sample-plugin',
+				'type'      => 'plugin',
+			),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time() - 12 * HOUR_IN_SECONDS - 1;
 
@@ -124,9 +136,13 @@ final class WP_Store_Sources_Test extends TestCase {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
 		$GLOBALS['wp_store_test_transients'][ $key . '_stale' ] = array(
-			array( 'source_id' => $source['id'], 'repo' => 'sample-plugin', 'type' => 'plugin' ),
+			array(
+				'source_id' => $source['id'],
+				'repo'      => 'sample-plugin',
+				'type'      => 'plugin',
+			),
 		);
-		$GLOBALS['wp_store_test_github_response'] = new WP_Error( 'wp_store_github_rate_limit', 'rate limited' );
+		$GLOBALS['wp_store_test_github_response']               = new WP_Error( 'wp_store_github_rate_limit', 'rate limited' );
 
 		$result = WP_Store_Sources::refresh_catalogs();
 
