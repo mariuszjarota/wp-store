@@ -700,7 +700,7 @@ final class WP_Store_Sources {
 	 * Classify only repositories whose contents prove a WordPress resource type.
 	 *
 	 * Topics and wp-store.json are hints, never proof. Plugins need a PHP entry
-	 * file with a valid Plugin Name header; themes need style.css and index.php.
+	 * file with a valid Plugin Name header; themes need style.css and a classic or block entry point.
 	 *
 	 * @param array  $repository GitHub repository metadata.
 	 * @param array  $root Root directory entries.
@@ -955,23 +955,27 @@ final class WP_Store_Sources {
 		}
 
 		$has_plugin_header = self::is_valid_plugin_entry( $result['plugin'] );
-		$has_theme_header  = isset( self::parse_headers( $result['style'], 'theme' )['name'] );
+		$has_theme_header  = self::is_valid_theme_stylesheet( $result['style'] );
 		if ( ( ! $has_plugin_header || $has_theme_header ) && null === $result['error'] ) {
 			if ( ! $private ) {
 				$listing = self::list_dir( $source, $repository );
 				if ( is_array( $listing ) ) {
 					$result['files'] = $listing;
+				} elseif ( is_wp_error( $listing ) ) {
+					$result['error'] = $listing;
 				}
 			}
-			foreach ( $result['files'] as $path => $kind ) {
-				if ( 'file' !== $kind || false !== strpos( $path, '/' ) || '.php' !== substr( $path, -4 ) || in_array( $path, array( $main, 'uninstall.php' ), true ) ) {
-					continue;
-				}
-				$content = self::read_file( $source, $repository, $path );
-				if ( is_string( $content ) && self::is_valid_plugin_entry( $content ) ) {
-					$result['plugin']      = $content;
-					$result['plugin_file'] = $path;
-					break;
+			if ( ! $has_plugin_header && null === $result['error'] ) {
+				foreach ( $result['files'] as $path => $kind ) {
+					if ( 'file' !== $kind || false !== strpos( $path, '/' ) || '.php' !== substr( $path, -4 ) || in_array( $path, array( $main, 'uninstall.php' ), true ) ) {
+						continue;
+					}
+					$content = self::read_file( $source, $repository, $path );
+					if ( is_string( $content ) && self::is_valid_plugin_entry( $content ) ) {
+						$result['plugin']      = $content;
+						$result['plugin_file'] = $path;
+						break;
+					}
 				}
 			}
 		}
@@ -981,6 +985,8 @@ final class WP_Store_Sources {
 				foreach ( $templates as $path => $kind ) {
 					$result['files'][ 'templates/' . $path ] = $kind;
 				}
+			} elseif ( is_wp_error( $templates ) && ! isset( $result['files']['index.php'] ) ) {
+				$result['error'] = $templates;
 			}
 		}
 		return $result;
