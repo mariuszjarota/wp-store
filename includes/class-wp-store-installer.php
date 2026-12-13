@@ -22,6 +22,41 @@ final class WP_Store_Installer {
 	}
 
 	/**
+	 * Ensure the upgrader is downloading the exact offer that WordPress selected.
+	 *
+	 * @param string $type       Plugin or theme.
+	 * @param string $identifier Plugin basename or theme stylesheet.
+	 * @param string $package    Package URL passed by WordPress.
+	 * @param array  $mapping    Installed resource mapping.
+	 * @return true|WP_Error
+	 */
+	private static function validate_update_offer( $type, $identifier, $package, $mapping ) {
+		$transient_name = 'plugin' === $type ? 'update_plugins' : 'update_themes';
+		$transient      = get_site_transient( $transient_name );
+		$offers         = is_object( $transient ) && isset( $transient->response ) ? $transient->response : array();
+		$offer          = isset( $offers[ $identifier ] ) ? (array) $offers[ $identifier ] : array();
+		if ( empty( $offer['package'] ) || ! hash_equals( (string) $offer['package'], (string) $package ) ) {
+			return new WP_Error( 'wp_store_update_offer_changed', __( 'The update offer changed or expired before the package download started. Check for updates again and retry.', 'wp-store' ) );
+		}
+		if ( isset( $offer['_wp_store_source_id'] ) && (string) $offer['_wp_store_source_id'] !== (string) $mapping['source_id'] ) {
+			return new WP_Error( 'wp_store_update_source_mismatch', __( 'The update package source no longer matches the installed resource mapping. Check for updates again.', 'wp-store' ) );
+		}
+		if ( isset( $offer['_wp_store_repository'] ) && 0 !== strcasecmp( (string) $offer['_wp_store_repository'], (string) $mapping['repo_full_name'] ) ) {
+			return new WP_Error( 'wp_store_update_repo_mismatch', __( 'The update package repository no longer matches the installed resource mapping.', 'wp-store' ) );
+		}
+		if ( isset( $offer['_wp_store_release_tag'] ) ) {
+			$package_tag = WP_Store_Release_Parser::tag_from_package_url( $package, $mapping['repo_full_name'] );
+			if ( '' === $package_tag || ! hash_equals( (string) $offer['_wp_store_release_tag'], $package_tag ) ) {
+				return new WP_Error( 'wp_store_update_version_mismatch', __( 'The update package does not match the release version selected by WordPress. Check for updates again.', 'wp-store' ) );
+			}
+		}
+		if ( isset( $offer['_wp_store_offer_version'], $offer['new_version'] ) && (string) $offer['_wp_store_offer_version'] !== (string) $offer['new_version'] ) {
+			return new WP_Error( 'wp_store_update_version_mismatch', __( 'The update version metadata is inconsistent. Check for updates again.', 'wp-store' ) );
+		}
+		return true;
+	}
+
+	/**
 	 * Download and validate every mapped GitHub update package.
 	 *
 	 * @param bool|WP_Error $reply Existing pre-download result.
@@ -66,6 +101,10 @@ final class WP_Store_Installer {
 		$repo   = rawurldecode( $parts[ $offset ] ) . '/' . rawurldecode( $parts[ $offset + 1 ] );
 		if ( strtolower( $repo ) !== strtolower( $mapping['repo_full_name'] ) ) {
 			return new WP_Error( 'wp_store_update_repo', __( 'The update package repository does not match the installed resource manifest.', 'wp-store' ) );
+		}
+		$offer_valid = self::validate_update_offer( $type, 'plugin' === $type ? $hook_extra['plugin'] : $hook_extra['theme'], $package, $mapping );
+		if ( is_wp_error( $offer_valid ) ) {
+			return $offer_valid;
 		}
 		$source = WP_Store_Sources::get( $mapping['source_id'] );
 		if ( ! $source ) {
