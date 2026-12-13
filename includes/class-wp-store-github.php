@@ -399,6 +399,17 @@ final class WP_Store_GitHub {
 	 * @return array
 	 */
 	private static function record_from_api( $release, $base, $etag ) {
+		$new_tag = isset( $release['tag_name'] ) ? (string) $release['tag_name'] : '';
+		$old_tag = isset( $base['tag_name'] ) ? (string) $base['tag_name'] : '';
+		if ( WP_Store_Release_Parser::is_semver_tag( $new_tag ) && WP_Store_Release_Parser::is_semver_tag( $old_tag )
+			&& version_compare( WP_Store_Release_Parser::normalize_version( $new_tag ), WP_Store_Release_Parser::normalize_version( $old_tag ), '<' )
+		) {
+			// A stale "latest" pointer or out-of-order API response must never
+			// replace a previously verified higher stable release.
+			$base['checked_at'] = time();
+			return $base;
+		}
+
 		$assets = array();
 		if ( ! empty( $release['assets'] ) && is_array( $release['assets'] ) ) {
 			foreach ( array_slice( $release['assets'], 0, 30 ) as $asset ) {
