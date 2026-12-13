@@ -22,7 +22,7 @@ final class WP_Store_Release_Parser {
 	 */
 	public static function normalize_version( $version ) {
 		$version = trim( (string) $version );
-		return preg_replace( '/^[vV](?=\d)/', '', $version );
+		return (string) preg_replace( '/^[vV](?=\d)/', '', $version );
 	}
 
 	/**
