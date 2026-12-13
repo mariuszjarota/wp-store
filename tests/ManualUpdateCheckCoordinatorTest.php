@@ -117,7 +117,7 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 			array(
 				'job_id'  => $job_id,
 				'token'   => 'old-token',
-				'created' => time(),
+				'created' => time() - 181,
 			),
 			'',
 			false
