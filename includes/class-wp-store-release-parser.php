@@ -202,7 +202,7 @@ final class WP_Store_Release_Parser {
 	 * @return bool
 	 */
 	public static function retryable_download_status( $status ) {
-		return in_array( (int) $status, array( 404, 408, 425, 429, 500, 502, 503, 504 ), true );
+		return in_array( (int) $status, array( 404, 408, 425, 500, 502, 503, 504 ), true );
 	}
 
 	/**
