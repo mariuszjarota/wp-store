@@ -288,27 +288,28 @@ final class WP_Store_Views {
 			echo '<a class="wps-nav-item' . ( $active ? ' is-active' : '' ) . '" href="' . esc_url( self::url( array( 'tab' => $key ) ) ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
 			self::icon( $item[1] );
 			echo '<span>' . esc_html( $item[0] ) . '</span>';
-			if ( 'updates' === $key ) {
-				echo self::update_badge( $badge );
+				if ( 'updates' === $key ) {
+				self::update_badge( $badge );
 			}
 			echo '</a>';
 		}
 		echo '</nav></aside>';
 	}
+
 	/**
 	 * Render the Updates notification only when updates are available.
 	 *
 	 * @param int $count Number of pending updates.
-	 * @return string
+	 * @return void
 	 */
 	private static function update_badge( $count ) {
 		$count = absint( $count );
 		if ( 0 === $count ) {
-			return '';
+			return;
 		}
 
 		/* translators: %d: Number of available updates. */
-		return '<b class="wps-badge" aria-label="' . esc_attr( sprintf( __( 'Dostępne aktualizacje: %d', 'wp-store' ), $count ) ) . '">' . esc_html( (string) $count ) . '</b>';
+		echo '<b class="wps-badge" aria-label="' . esc_attr( sprintf( __( 'Dostępne aktualizacje: %d', 'wp-store' ), $count ) ) . '">' . esc_html( (string) $count ) . '</b>';
 	}
 
 	/**
