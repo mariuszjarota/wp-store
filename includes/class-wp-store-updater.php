@@ -215,7 +215,9 @@ final class WP_Store_Updater {
 	 * conditional requests, so a pass normally costs no REST API quota at all.
 	 *
 	 * @param bool  $force   Ignore cache lifetimes.
-	 * @param float $budget  Seconds available; 0 for no limit.
+	 * @param float $budget     Seconds available; 0 for no limit.
+	 * @param int   $offset     First watched mapping to process in a resumable batch.
+	 * @param int   $batch_size Maximum mappings to process; 0 processes all mappings.
 	 * @return array Check completion, counts, rate-limit state and sanitized errors.
 	 */
 	public static function refresh_all( $force = false, $budget = 25.0, $offset = 0, $batch_size = 0 ) {
