@@ -691,22 +691,57 @@ final class WP_Store_Admin {
 		if ( ! current_user_can( 'update_plugins' ) || ! current_user_can( 'update_themes' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
 		}
-		$throttle = 'wps_manual_check';
-		if ( false === get_transient( $throttle ) ) {
-			set_transient( $throttle, 1, 20 );
-			WP_Store_Updater::refresh_all( true );
+
+		$throttle   = 'wps_manual_check';
+		$last_start = get_transient( $throttle );
+		if ( false !== $last_start ) {
+			$retry_after = max( 1, 60 - ( time() - absint( $last_start ) ) );
+			wp_send_json_error(
+				array(
+					'code'        => 'wp_store_check_throttled',
+					'retry_after' => $retry_after,
+					'message'     => sprintf(
+						/* translators: %s: seconds until another manual check is allowed. */
+						__( 'Kontrola została niedawno uruchomiona. Spróbuj ponownie za %s s.', 'wp-store' ),
+						$retry_after
+					),
+				),
+				429
+			);
 		}
+		set_transient( $throttle, time(), 60 );
+
+		$result = WP_Store_Updater::refresh_all( true );
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/theme.php';
 		require_once ABSPATH . 'wp-admin/includes/update.php';
+
+		// Rebuild native transients from the freshly verified offers. Failed sources
+		// retain their last-known-good offer but are never presented as verified.
+		wp_clean_plugins_cache( true );
+		wp_clean_themes_cache( true );
 		wp_update_plugins();
 		wp_update_themes();
 		$counts = wp_get_update_data();
-		wp_send_json_success(
-			array(
-				'plugins' => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
-				'themes'  => isset( $counts['counts']['themes'] ) ? absint( $counts['counts']['themes'] ) : 0,
-				'message' => __( 'Sprawdzanie aktualizacji zakończone.', 'wp-store' ),
-			)
+
+		$response = array(
+			'plugins'   => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
+			'themes'    => isset( $counts['counts']['themes'] ) ? absint( $counts['counts']['themes'] ) : 0,
+			'checked'   => isset( $result['checked'] ) ? absint( $result['checked'] ) : 0,
+			'total'     => isset( $result['total'] ) ? absint( $result['total'] ) : 0,
+			'available' => isset( $result['available'] ) ? absint( $result['available'] ) : 0,
+			'complete'  => ! empty( $result['complete'] ),
+			'limited'   => ! empty( $result['limited'] ),
+			'errors'    => isset( $result['errors'] ) && is_array( $result['errors'] ) ? $result['errors'] : array(),
 		);
+
+		if ( empty( $response['complete'] ) || ! empty( $response['errors'] ) ) {
+			$response['message'] = __( 'Nie udało się zweryfikować wszystkich źródeł GitHub. Lista aktualizacji została odświeżona, ale wynik kontroli jest niepełny lub zawiera błędy.', 'wp-store' );
+			wp_send_json_error( $response, 502 );
+		}
+
+		$response['message'] = __( 'Sprawdzanie aktualizacji zakończone.', 'wp-store' );
+		wp_send_json_success( $response );
 	}
 
 	/**

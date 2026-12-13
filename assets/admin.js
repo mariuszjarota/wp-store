@@ -588,6 +588,13 @@
 						);
 					} else {
 						toast( message( res ), true );
+						if (res.data && typeof res.data.checked !== 'undefined') {
+							window.setTimeout(
+								function () {
+									window.location.reload(); },
+								900
+							);
+						}
 					}
 				}
 			);

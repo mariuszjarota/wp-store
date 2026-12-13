@@ -1,0 +1,127 @@
+<?php
+/**
+ * Manual GitHub update-check regression tests (#92).
+ *
+ * @package WP_Store
+ */
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Manual checks must force verification and distinguish failures from no updates.
+ */
+final class WP_Store_Manual_Update_Check_Test extends TestCase {
+	/**
+	 * Reset all state used by the updater.
+	 *
+	 * @return void
+	 */
+	protected function setUp(): void {
+		$GLOBALS['wp_store_test_options']         = array();
+		$GLOBALS['wp_store_test_transients']      = array();
+		$GLOBALS['wp_store_test_site_transients'] = array();
+		$GLOBALS['wp_store_test_release_calls']   = 0;
+		$GLOBALS['wp_store_test_release_force']   = false;
+		$GLOBALS['wp_store_test_release_strict']  = false;
+		$GLOBALS['wp_store_test_limited_until']   = 0;
+		$GLOBALS['wp_store_test_release']         = array(
+			'tag_name' => 'v2.0.0',
+			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
+		);
+	}
+
+	/**
+	 * Register one installed GitHub plugin mapping.
+	 *
+	 * @return array Source.
+	 */
+	private function install_mapping() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample',
+				'type'           => 'plugin',
+				'slug'           => 'sample',
+				'plugin_file'    => 'sample/sample.php',
+				'version'        => '1.0.0',
+			)
+		);
+		return $source;
+	}
+
+	/**
+	 * A forced manual pass bypasses offer freshness and detects a newly published release.
+	 *
+	 * @return void
+	 */
+	public function test_forced_check_detects_new_release_and_records_success() {
+		$this->install_mapping();
+
+		$result = WP_Store_Updater::refresh_all( true, 0 );
+
+		$this->assertTrue( $result['complete'] );
+		$this->assertSame( 1, $result['available'] );
+		$this->assertGreaterThanOrEqual( 1, $result['checked'] );
+		$this->assertSame( array(), $result['errors'] );
+		$this->assertTrue( $GLOBALS['wp_store_test_release_force'] );
+		$this->assertTrue( $GLOBALS['wp_store_test_release_strict'] );
+		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check', 0 ) );
+		$this->assertSame( 'success', get_option( 'wp_store_last_check_result' ) );
+	}
+
+	/**
+	 * An API failure is not converted into a successful empty update result.
+	 *
+	 * @return void
+	 */
+	public function test_source_error_is_reported_and_does_not_advance_last_success() {
+		$this->install_mapping();
+		update_option( 'wp_store_last_check', 123, false );
+		$GLOBALS['wp_store_test_release'] = new WP_Error( 'wp_store_github_rate_limit', 'Sensitive response details must not be exposed.' );
+
+		$result = WP_Store_Updater::refresh_all( true, 0 );
+
+		$this->assertTrue( $result['complete'] );
+		$this->assertNotEmpty( $result['errors'] );
+		$this->assertSame( 'wp_store_github_rate_limit', $result['errors'][0]['code'] );
+		$this->assertSame( 123, get_option( 'wp_store_last_check' ) );
+		$this->assertSame( 'failed', get_option( 'wp_store_last_check_result' ) );
+		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt', 0 ) );
+		$this->assertArrayNotHasKey( 'message', $result['errors'][0] );
+	}
+
+	/**
+	 * A time-budget cutoff is explicitly incomplete and preserves the successful timestamp.
+	 *
+	 * @return void
+	 */
+	public function test_budget_exhaustion_is_incomplete_not_up_to_date() {
+		$this->install_mapping();
+		update_option( 'wp_store_last_check', 456, false );
+
+		$result = WP_Store_Updater::refresh_all( true, 0.000000001 );
+
+		$this->assertFalse( $result['complete'] );
+		$this->assertSame( 'wp_store_check_timeout', $result['errors'][0]['code'] );
+		$this->assertSame( 456, get_option( 'wp_store_last_check' ) );
+		$this->assertSame( 'incomplete', get_option( 'wp_store_last_check_result' ) );
+	}
+
+	/**
+	 * A source under rate limit is reported as skipped instead of being counted as checked.
+	 *
+	 * @return void
+	 */
+	public function test_rate_limited_source_is_not_counted_as_verified() {
+		$this->install_mapping();
+		$GLOBALS['wp_store_test_limited_until'] = time() + 300;
+
+		$result = WP_Store_Updater::refresh_all( true, 0 );
+
+		$this->assertTrue( $result['limited'] );
+		$this->assertNotEmpty( $result['errors'] );
+		$this->assertSame( 'wp_store_github_rate_limited', $result['errors'][0]['code'] );
+		$this->assertSame( 123, get_option( 'wp_store_last_check', 123 ) );
+	}
+}

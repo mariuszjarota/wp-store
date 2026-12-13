@@ -1112,18 +1112,26 @@ final class WP_Store_Views {
 		}
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
-		$counts = self::update_counts();
-		$last   = absint( get_option( 'wp_store_last_check', 0 ) );
+		$counts       = self::update_counts();
+		$last         = absint( get_option( 'wp_store_last_check', 0 ) );
+		$last_attempt = absint( get_option( 'wp_store_last_check_attempt', 0 ) );
+		$check_result = (string) get_option( 'wp_store_last_check_result', '' );
+
+		$subtitle = $last > 0
+			/* translators: %s: time since the last successful check, e.g. "5 minutes". */
+			? sprintf( __( 'GitHub pomyślnie sprawdzono %s temu.', 'wp-store' ), human_time_diff( $last ) )
+			: __( 'Źródła GitHub są sprawdzane w tle.', 'wp-store' );
+		if ( in_array( $check_result, array( 'failed', 'incomplete' ), true ) && $last_attempt > 0 ) {
+			$subtitle .= ' ' . sprintf(
+				/* translators: 1: check result, 2: time since the attempt. */
+				__( 'Ostatnia próba zakończyła się: %1$s (%2$s temu).', 'wp-store' ),
+				'incomplete' === $check_result ? __( 'niekompletna', 'wp-store' ) : __( 'błędem weryfikacji', 'wp-store' ),
+				human_time_diff( $last_attempt )
+			);
+		}
 
 		$button = '<button type="button" class="wps-btn wps-btn--soft wps-check-updates">' . esc_html__( 'Sprawdź teraz', 'wp-store' ) . '</button>';
-		self::head(
-			__( 'Aktualizacje', 'wp-store' ),
-			$last > 0
-				/* translators: %s: time since the last check, e.g. "5 minutes". */
-				? sprintf( __( 'GitHub sprawdzono %s temu.', 'wp-store' ), human_time_diff( $last ) )
-				: __( 'Źródła GitHub są sprawdzane w tle.', 'wp-store' ),
-			$button
-		);
+		self::head( __( 'Aktualizacje', 'wp-store' ), $subtitle, $button );
 
 		$rows    = array();
 		$plugins = get_site_transient( 'update_plugins' );

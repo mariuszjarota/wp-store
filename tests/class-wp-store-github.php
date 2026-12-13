@@ -73,9 +73,11 @@ class WP_Store_GitHub {
 	 * @param bool   $force Force revalidation.
 	 * @return array|WP_Error
 	 */
-	public static function release( $source, $full_name, $force = false ) {
-		unset( $source, $full_name, $force );
+	public static function release( $source, $full_name, $force = false, $light = false, $strict = false ) {
+		unset( $source, $full_name, $light );
 		$GLOBALS['wp_store_test_release_calls'] = ( isset( $GLOBALS['wp_store_test_release_calls'] ) ? $GLOBALS['wp_store_test_release_calls'] : 0 ) + 1;
+		$GLOBALS['wp_store_test_release_force'] = (bool) $force;
+		$GLOBALS['wp_store_test_release_strict'] = (bool) $strict;
 		return $GLOBALS['wp_store_test_release'];
 	}
 
@@ -101,7 +103,7 @@ class WP_Store_GitHub {
 	 */
 	public static function limited_until( $source ) {
 		unset( $source );
-		return 0;
+		return isset( $GLOBALS['wp_store_test_limited_until'] ) ? (int) $GLOBALS['wp_store_test_limited_until'] : 0;
 	}
 
 	/**

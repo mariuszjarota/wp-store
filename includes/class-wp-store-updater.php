@@ -178,34 +178,86 @@ final class WP_Store_Updater {
 	 */
 	public static function refresh_all( $force = false, $budget = 25.0 ) {
 		$deadline = $budget > 0 ? microtime( true ) + $budget : 0.0;
+		$targets  = self::watched();
+		$count    = count( $targets );
+		$cursor   = $count > 0 ? absint( get_option( 'wp_store_watch_cursor', 0 ) ) % $count : 0;
 		$result   = array(
 			'checked'   => 0,
 			'available' => 0,
 			'limited'   => false,
+			'complete'  => true,
+			'total'     => $count,
+			'errors'    => array(),
 		);
-		$targets  = self::watched();
-		$count    = count( $targets );
-		$cursor   = $count > 0 ? absint( get_option( 'wp_store_watch_cursor', 0 ) ) % $count : 0;
+
 		for ( $i = 0; $i < $count; $i++ ) {
-			if ( $deadline > 0 && microtime( true ) > $deadline ) {
+			if ( $deadline > 0 && microtime( true ) >= $deadline ) {
+				$result['complete'] = false;
+				$result['errors'][] = array(
+					'code'       => 'wp_store_check_timeout',
+					'repository' => '',
+				);
 				update_option( 'wp_store_watch_cursor', ( $cursor + $i ) % $count, false );
+				self::record_check_attempt( $result );
 				return $result;
 			}
+
 			$mapping = $targets[ ( $cursor + $i ) % $count ];
 			$source  = self::source_for( $mapping );
-			if ( $source && WP_Store_GitHub::limited_until( $source ) > 0 ) {
-				$result['limited'] = true;
+			$repo    = isset( $mapping['repo_full_name'] ) ? (string) $mapping['repo_full_name'] : '';
+
+			if ( ! $source ) {
+				$result['errors'][] = array(
+					'code'       => 'wp_store_source_unavailable',
+					'repository' => $repo,
+				);
 				continue;
 			}
-			$offer = self::offer( $mapping, true, $force );
+
+			$limited_until = WP_Store_GitHub::limited_until( $source );
+			if ( $limited_until > 0 ) {
+				$result['limited'] = true;
+				$result['errors'][] = array(
+					'code'       => 'wp_store_github_rate_limited',
+					'repository' => $repo,
+				);
+				continue;
+			}
+
+			$error = null;
+			$offer = self::offer( $mapping, true, $force, $error, true );
+			if ( false !== $error ) {
+				$result['errors'][] = array(
+					'code'       => isset( $error['code'] ) ? $error['code'] : 'wp_store_source_check_failed',
+					'repository' => $repo,
+				);
+				continue;
+			}
+
 			++$result['checked'];
 			if ( $offer && ! empty( $mapping['version'] ) && version_compare( $offer['version'], $mapping['version'], '>' ) ) {
 				++$result['available'];
 			}
 		}
+
 		update_option( 'wp_store_watch_cursor', 0, false );
-		update_option( 'wp_store_last_check', time(), false );
+		self::record_check_attempt( $result );
+		if ( empty( $result['errors'] ) ) {
+			update_option( 'wp_store_last_check', time(), false );
+		}
 		return $result;
+	}
+
+	/**
+	 * Persist the outcome of an automatic or manual check without advancing the
+	 * last-successful-check timestamp for failed or incomplete passes.
+	 *
+	 * @param array $result Check result.
+	 * @return void
+	 */
+	private static function record_check_attempt( $result ) {
+		update_option( 'wp_store_last_check_attempt', time(), false );
+		update_option( 'wp_store_last_check_result', empty( $result['complete'] ) ? 'incomplete' : ( empty( $result['errors'] ) ? 'success' : 'failed' ), false );
 	}
 
 	/**
@@ -265,8 +317,10 @@ final class WP_Store_Updater {
 	 * @param bool  $force         Revalidate even when the cached offer is fresh.
 	 * @return array|false
 	 */
-	private static function offer( $mapping, $allow_network = true, $force = false ) {
+	private static function offer( $mapping, $allow_network = true, $force = false, &$error = null, $strict = false ) {
+		$error = false;
 		if ( empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
+			$error = array( 'code' => 'wp_store_invalid_mapping' );
 			return false;
 		}
 		// One repository can deliver several resources. Keying the offer by the
@@ -286,15 +340,18 @@ final class WP_Store_Updater {
 		}
 		$source = self::source_for( $mapping );
 		if ( ! $source ) {
-			return self::usable_offer( $stale, $mapping ) ? $stale : false;
+			$error = array( 'code' => 'wp_store_source_unavailable' );
+			return ! $strict && self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
-		$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'], $force );
+		$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'], $force, false, $strict );
 		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
-			return self::usable_offer( $stale, $mapping ) ? $stale : false;
+			$error = array( 'code' => is_wp_error( $release ) ? sanitize_key( $release->get_error_code() ) : 'wp_store_release_unavailable' );
+			return ! $strict && self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$version = ltrim( (string) $release['tag_name'], 'vV' );
 		if ( ! preg_match( '/^\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) ) {
-			return self::usable_offer( $stale, $mapping ) ? $stale : false;
+			$error = array( 'code' => 'wp_store_invalid_release_version' );
+			return ! $strict && self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$package = '';
 		if ( empty( $release['private'] ) && ! empty( $release['assets'] ) ) {
@@ -304,7 +361,8 @@ final class WP_Store_Updater {
 		if ( '' === $package ) {
 			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'], true );
 			if ( is_wp_error( $package ) ) {
-				return self::usable_offer( $stale, $mapping ) ? $stale : false;
+				$error = array( 'code' => sanitize_key( $package->get_error_code() ) );
+				return ! $strict && self::usable_offer( $stale, $mapping ) ? $stale : false;
 			}
 		}
 		$offer = array(

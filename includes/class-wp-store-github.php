@@ -453,7 +453,7 @@ final class WP_Store_GitHub {
 	 * @param bool  $verify_tags Also compare stable tags when revalidating.
 	 * @return array|WP_Error
 	 */
-	private static function refresh_release( $source, $parts, $record, $light, $verify_tags = false ) {
+	private static function refresh_release( $source, $parts, $record, $light, $verify_tags = false, $strict = false ) {
 		$full_name  = $parts[0] . '/' . $parts[1];
 		$now        = time();
 		$visibility = isset( $record['visibility'] ) ? $record['visibility'] : '';
@@ -499,6 +499,9 @@ final class WP_Store_GitHub {
 									return $base;
 								}
 								return self::record_from_api( $details['body'], $base, $details['etag'] );
+							}
+							if ( $strict ) {
+								return is_wp_error( $details ) ? $details : new WP_Error( 'wp_store_github_release_details', __( 'GitHub release details could not be verified.', 'wp-store' ) );
 							}
 							return array_merge(
 								$base,
@@ -552,6 +555,9 @@ final class WP_Store_GitHub {
 					$details                    = self::request( $api_base . '/releases/tags/' . rawurlencode( $tag ), $source );
 					if ( ! is_wp_error( $details ) && 200 === $details['status'] && isset( $details['body']['tag_name'] ) ) {
 						return self::record_from_api( $details['body'], $base, $details['etag'] );
+					}
+					if ( $strict ) {
+						return is_wp_error( $details ) ? $details : new WP_Error( 'wp_store_github_release_details', __( 'GitHub release details could not be verified.', 'wp-store' ) );
 					}
 					return $base;
 				}
@@ -632,7 +638,7 @@ final class WP_Store_GitHub {
 	 * @param bool   $light     Version only: skip release details for public repositories.
 	 * @return array|WP_Error
 	 */
-	public static function release( $source, $full_name, $force = false, $light = false ) {
+	public static function release( $source, $full_name, $force = false, $light = false, $strict = false ) {
 		$parts = explode( '/', trim( $full_name, '/' ) );
 		if ( 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) ) {
 			return new WP_Error( 'wp_store_github_repo', __( 'The repository does not belong to the selected GitHub source.', 'wp-store' ) );
@@ -650,8 +656,11 @@ final class WP_Store_GitHub {
 		if ( $fresh && ( $light || ! $pending || $recent ) ) {
 			return self::public_release( $record );
 		}
-		$updated = self::refresh_release( $source, $parts, $record, $light, $force );
+		$updated = self::refresh_release( $source, $parts, $record, $light, $force, $strict );
 		if ( is_wp_error( $updated ) ) {
+			if ( $strict ) {
+				return $updated;
+			}
 			if ( 'wp_store_github_not_found' === $updated->get_error_code() && empty( $record['tag_name'] ) ) {
 				// Remember "nothing to release" so catalog builds do not ask again for every repository.
 				$none = (int) apply_filters( 'wp_store_no_release_ttl', 6 * HOUR_IN_SECONDS, $full_name );
