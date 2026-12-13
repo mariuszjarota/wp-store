@@ -219,6 +219,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 						'/contents?ref=main'           => $this->listing(
 							array(
 								'style.css'      => 'file',
+								'index.php'      => 'file',
 								'screenshot.png' => 'file',
 							)
 						),
@@ -303,7 +304,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 
 		$this->assertArrayHasKey( 'de-ok', $items );
 		$this->assertSame( 'OK', $items['de-ok']['label'] );
-		$this->assertArrayHasKey( 'de-denied', $items, 'the repository stays listed' );
+		$this->assertArrayNotHasKey( 'de-denied', $items, 'a repository that cannot be validated must not remain an install offer' );
 		$this->assertArrayHasKey( 'de-denied', $diagnostics );
 		$this->assertStringContainsString( 'Contents: read', $diagnostics['de-denied'] );
 		$this->assertArrayNotHasKey( 'de-ok', $diagnostics );
@@ -349,7 +350,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		);
 		$this->catalog( $source );
 		$key = 'wps_repo_meta_' . md5( 'exampleorg/de-fix' );
-		$this->assertSame( 15 * MINUTE_IN_SECONDS, $GLOBALS['wp_store_test_transient_ttl'][ $key ], 'a failed inspection must not be cached for long' );
+		$this->assertArrayNotHasKey( $key, $GLOBALS['wp_store_test_transients'], 'failed inspections must not cache stale metadata' );
 		$this->assertNotEmpty( WP_Store_Sources::diagnostics( $source['id'] ) );
 
 		// The administrator grants Contents: read; the short cache expires.
@@ -649,11 +650,12 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 			)
 		);
 		$repository              = $this->repo( 'de-img' );
-		$old_signature           = $repository['pushed_at'] . '|' . $repository['updated_at'] . '||' . $repository['description'];
+		$old_signature           = $repository['pushed_at'] . '|' . $repository['updated_at'] . '|' . $repository['default_branch'] . '|' . implode( ',', $repository['topics'] ) . '|' . $repository['description'];
 		$repository['pushed_at'] = '2026-01-02T00:00:00Z';
 		$old_revision            = str_repeat( 'a', 40 );
 		$old_metadata            = array(
-			'schema'         => 3,
+			'schema'         => WP_Store_Sources::META_SCHEMA,
+			'valid'          => true,
 			'signature'      => $old_signature,
 			'type'           => 'plugin',
 			'image'          => '',
