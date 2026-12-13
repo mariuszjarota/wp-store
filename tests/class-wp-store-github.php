@@ -81,6 +81,9 @@ class WP_Store_GitHub {
 		$GLOBALS['wp_store_test_release_calls'] = ( isset( $GLOBALS['wp_store_test_release_calls'] ) ? $GLOBALS['wp_store_test_release_calls'] : 0 ) + 1;
 		$GLOBALS['wp_store_test_release_force'] = (bool) $force;
 		$GLOBALS['wp_store_test_release_strict'] = (bool) $strict;
+		if ( ! $force && ! empty( $GLOBALS['wp_store_test_no_release_until'] ) && time() < $GLOBALS['wp_store_test_no_release_until'] ) {
+			return new WP_Error( 'wp_store_github_not_found', 'No release is cached yet.' );
+		}
 		return $GLOBALS['wp_store_test_release'];
 	}
 

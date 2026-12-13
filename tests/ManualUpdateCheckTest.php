@@ -23,6 +23,7 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 		$GLOBALS['wp_store_test_release_calls']   = 0;
 		$GLOBALS['wp_store_test_release_force']   = false;
 		$GLOBALS['wp_store_test_release_strict']  = false;
+		$GLOBALS['wp_store_test_no_release_until'] = 0;
 		$GLOBALS['wp_store_test_limited_sources']  = array();
 		$GLOBALS['wp_store_test_release']         = array(
 			'tag_name' => 'v2.0.0',
@@ -89,6 +90,23 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 		$this->assertTrue( $GLOBALS['wp_store_test_release_strict'] );
 		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check', 0 ) );
 		$this->assertSame( 'success', get_option( 'wp_store_last_check_result' ) );
+	}
+
+	/**
+	 * A forced manual check bypasses the cached no-release cooldown.
+	 *
+	 * @return void
+	 */
+	public function test_forced_check_bypasses_no_release_cooldown() {
+		$this->install_mapping();
+		$GLOBALS['wp_store_test_no_release_until'] = time() + 300;
+
+		$result = WP_Store_Updater::refresh_all( true, 0 );
+
+		$this->assertTrue( $result['complete'] );
+		$this->assertSame( 1, $result['available'] );
+		$this->assertSame( array(), $result['errors'] );
+		$this->assertTrue( $GLOBALS['wp_store_test_release_force'] );
 	}
 
 	/**
