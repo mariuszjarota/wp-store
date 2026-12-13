@@ -521,6 +521,151 @@ require dirname( __DIR__ ) . '/includes/class-wp-store-featured.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-views.php';
 
 /**
+ * Atomic WordPress option insert test double.
+ *
+ * @param string $key Option name.
+ * @param mixed  $value Option value.
+ * @param string $deprecated Deprecated argument.
+ * @param bool|string $autoload Autoload value.
+ * @return bool
+ */
+function add_option( $key, $value, $deprecated = '', $autoload = 'yes' ) {
+	unset( $deprecated, $autoload );
+	if ( array_key_exists( $key, $GLOBALS['wp_store_test_options'] ) ) {
+		return false;
+	}
+	$GLOBALS['wp_store_test_options'][ $key ] = $value;
+	return true;
+}
+
+/**
+ * Delete a WordPress option test double.
+ *
+ * @param string $key Option name.
+ * @return bool
+ */
+function delete_option( $key ) {
+	unset( $GLOBALS['wp_store_test_options'][ $key ] );
+	return true;
+}
+
+/**
+ * Read the current user id in tests.
+ *
+ * @return int
+ */
+function get_current_user_id() {
+	return isset( $GLOBALS['wp_store_test_user_id'] ) ? (int) $GLOBALS['wp_store_test_user_id'] : 1;
+}
+
+/**
+ * Test nonce verifier.
+ *
+ * @return bool
+ */
+function check_ajax_referer() {
+	return true;
+}
+
+/**
+ * Remove one registered test filter.
+ *
+ * @param string   $hook Hook name.
+ * @param callable $callback Callback.
+ * @param int      $priority Priority.
+ * @return bool
+ */
+function remove_filter( $hook, $callback, $priority = 10 ) {
+	foreach ( $GLOBALS['wp_store_test_filters'] as $index => $filter ) {
+		if ( $filter[0] === $hook && $filter[1] === $callback && $filter[2] === $priority ) {
+			unset( $GLOBALS['wp_store_test_filters'][ $index ] );
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Generate deterministic test UUIDs.
+ *
+ * @return string
+ */
+function wp_generate_uuid4() {
+	$GLOBALS['wp_store_test_uuid'] = isset( $GLOBALS['wp_store_test_uuid'] ) ? $GLOBALS['wp_store_test_uuid'] + 1 : 1;
+	return sprintf( '00000000-0000-4000-8000-%012d', $GLOBALS['wp_store_test_uuid'] );
+}
+
+/**
+ * Simulate WordPress JSON responses by throwing an inspectable test exception.
+ */
+if ( ! class_exists( 'WP_Store_Test_Json_Response' ) ) {
+	class WP_Store_Test_Json_Response extends RuntimeException {
+		public $success;
+		public $data;
+		public $status;
+
+		public function __construct( $success, $data, $status = 200 ) {
+			parent::__construct( 'WordPress JSON response' );
+			$this->success = (bool) $success;
+			$this->data = $data;
+			$this->status = (int) $status;
+		}
+	}
+}
+
+/**
+ * Send a successful JSON response in tests.
+ *
+ * @param mixed $data Response payload.
+ * @param int   $status_code HTTP status.
+ * @return void
+ * @throws WP_Store_Test_Json_Response Test response.
+ */
+function wp_send_json_success( $data = null, $status_code = null ) {
+	throw new WP_Store_Test_Json_Response( true, $data, null === $status_code ? 200 : $status_code );
+}
+
+/**
+ * Send an error JSON response in tests.
+ *
+ * @param mixed $data Response payload.
+ * @param int   $status_code HTTP status.
+ * @return void
+ * @throws WP_Store_Test_Json_Response Test response.
+ */
+function wp_send_json_error( $data = null, $status_code = null ) {
+	throw new WP_Store_Test_Json_Response( false, $data, null === $status_code ? 200 : $status_code );
+}
+
+/**
+ * WordPress POST unslashing test double.
+ *
+ * @param mixed $value Input value.
+ * @return mixed
+ */
+function wp_unslash( $value ) {
+	return is_array( $value ) ? array_map( 'wp_unslash', $value ) : stripslashes( (string) $value );
+}
+
+/**
+ * WordPress native update-count test double.
+ *
+ * @return array
+ */
+function wp_get_update_data() {
+	return array(
+		'counts' => array(
+			'plugins' => 0,
+			'themes'  => 0,
+		),
+	);
+}
+
+
+require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
+
+/**
  * Stub removal of a top-level admin menu.
  *
  * @param string $menu_slug Menu slug.
