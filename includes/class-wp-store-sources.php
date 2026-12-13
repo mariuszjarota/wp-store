@@ -740,9 +740,9 @@ final class WP_Store_Sources {
 	private static function valid_plugin_header( $content ) {
 		$full_content = (string) $content;
 		$content      = substr( $full_content, 0, 8192 );
+		$headers = self::parse_headers( $content, 'plugin' );
 		if ( ! preg_match( '/^(?:\xEF\xBB\xBF)?\s*<\?php\b/i', $content )
-			|| ! isset( self::parse_headers( $content, 'plugin' )['name'] )
-			|| ! preg_match( '/\/\*[\s\S]{0,8192}?Plugin Name\s*:\s*[^ \t\r\n*][\s\S]*?\*\//i', $content )
+			|| empty( $headers['name'] )
 		) {
 			return false;
 		}
