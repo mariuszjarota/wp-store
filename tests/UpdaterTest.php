@@ -261,6 +261,28 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
+	 * Remove both fresh and stale offer caches after a package is confirmed missing.
+	 *
+	 * @return void
+	 */
+	public function test_invalidate_offer_clears_fresh_and_stale_package_references() {
+		$mapping = array(
+			'source_id'      => 'source-123',
+			'repo_full_name' => 'ExampleOrg/sample',
+			'type'           => 'plugin',
+			'slug'           => 'sample',
+		);
+		$cache_key = 'wps_update_offer_' . md5( 'source-123|exampleorg/sample|sample|plugin' );
+		set_transient( $cache_key, array( 'package' => 'https://github.com/ExampleOrg/sample/archive/refs/tags/v2.0.0.zip' ), 300 );
+		set_transient( $cache_key . '_stale', array( 'package' => 'https://github.com/ExampleOrg/sample/archive/refs/tags/v2.0.0.zip' ), 600 );
+
+		WP_Store_Updater::invalidate_offer( $mapping );
+
+		$this->assertFalse( get_transient( $cache_key ) );
+		$this->assertFalse( get_transient( $cache_key . '_stale' ) );
+	}
+
+	/**
 	 * Reuse the cached release offer instead of changing results between transient reads.
 	 *
 	 * @return void
