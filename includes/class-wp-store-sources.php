@@ -389,6 +389,7 @@ final class WP_Store_Sources {
 			delete_transient( $prefix . $hash . '_stale' );
 		}
 		delete_transient( 'wps_repos_etag_' . $hash );
+		delete_transient( 'wps_catalog_refreshed_' . $hash );
 		delete_transient( 'wps_source_status_' . $hash );
 		delete_transient( 'wps_github_limit_' . $hash );
 		delete_transient( 'wps_github_quota_' . $hash );
