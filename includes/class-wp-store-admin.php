@@ -973,8 +973,9 @@ final class WP_Store_Admin {
 				$mapping['version']    = $theme->get( 'Version' );
 			}
 		}
-		$mapping['slug']           = sanitize_title( $selected_repository['repo'] );
-		$mapping['source_id']      = $source_id;
+		$mapping['slug']                   = sanitize_title( $selected_repository['repo'] );
+		$mapping['repository_plugin_file'] = isset( $selected_repository['plugin_file'] ) ? sanitize_text_field( $selected_repository['plugin_file'] ) : '';
+		$mapping['source_id']              = $source_id;
 		$mapping['repo_full_name'] = $repo;
 		$mapping['source_pinned']  = true;
 		$result                    = WP_Store_Manifest::put( $mapping );
