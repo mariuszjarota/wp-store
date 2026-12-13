@@ -312,7 +312,7 @@ final class WP_Store_Zip {
 				return new WP_Error( 'wp_store_extract_plugin_file', __( 'The repository plugin entry file is missing from the extracted package.', 'wp-store' ) );
 			}
 			$installed_name = basename( (string) $pending['plugin_file'] );
-			if ( ! preg_match( '/^[A-Za-z0-9._-]+\\.php$/i', $installed_name ) ) {
+			if ( ! preg_match( '/^[A-Za-z0-9._-]+[.]php$/i', $installed_name ) ) {
 				return new WP_Error( 'wp_store_extract_plugin_name', __( 'The installed plugin entry filename is invalid.', 'wp-store' ) );
 			}
 			$installed_path = trailingslashit( $source_real ) . $installed_name;

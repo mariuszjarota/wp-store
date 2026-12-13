@@ -518,11 +518,11 @@ final class WP_Store_Sources_Test extends TestCase {
 				'type'        => 'plugin',
 				'label'       => 'WP Security',
 				'author'      => 'Mariusz Jarota',
-				'plugin_file' => 'wp-security/wp-security.php',
+				'plugin_file' => 'wp-security.php',
 			),
 		);
 		$candidates = WP_Store_Sources::plugin_candidates(
-			'wp-security/wp-security.php',
+			'wp-security.php',
 			array( 'Name' => 'WP Security', 'Author' => 'Mariusz Jarota' )
 		);
 		$this->assertCount( 1, $candidates );

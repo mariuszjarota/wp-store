@@ -1009,8 +1009,9 @@ final class WP_Store_Views {
 				$options .= '<option value="' . esc_attr( $repository['source_id'] . '|' . $repository['full'] ) . '">' . esc_html( $repository['full'] ) . '</option>';
 			}
 		}
-		$can_block = 'plugin' === $type && ! $protected && current_user_can( 'update_plugins' );
-		if ( '' === $options && empty( $candidates ) && ! $can_delete && ! $can_block ) {
+		$can_block  = 'plugin' === $type && ! $protected && current_user_can( 'update_plugins' );
+		$can_assign = 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' );
+		if ( '' === $options && empty( $candidates ) && ! $can_delete && ! $can_block && ! $can_assign ) {
 			return;
 		}
 		echo '<details class="wps-menu"><summary aria-label="' . esc_attr__( 'Więcej', 'wp-store' ) . '">';
