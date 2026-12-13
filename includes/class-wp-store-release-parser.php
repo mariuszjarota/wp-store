@@ -12,13 +12,27 @@ defined( 'ABSPATH' ) || exit;
  */
 final class WP_Store_Release_Parser {
 	/**
+	 * Normalize a version or Git tag for comparisons.
+	 *
+	 * GitHub tags commonly use a leading "v", while WordPress plugin headers
+	 * normally do not. Remove only that prefix; keep pre-release/build data.
+	 *
+	 * @param string $version Version or tag.
+	 * @return string
+	 */
+	public static function normalize_version( $version ) {
+		$version = trim( (string) $version );
+		return preg_replace( '/^[vV](?=\d)/', '', $version );
+	}
+
+	/**
 	 * Strict SemVer tag test (an optional leading "v" is allowed).
 	 *
 	 * @param string $name Tag name.
 	 * @return bool
 	 */
 	public static function is_semver_tag( $name ) {
-		return 1 === preg_match( '/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/', ltrim( (string) $name, 'vV' ) );
+		return 1 === preg_match( '/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/', self::normalize_version( $name ) );
 	}
 
 	/**
@@ -34,7 +48,7 @@ final class WP_Store_Release_Parser {
 			if ( ! self::is_semver_tag( $name ) ) {
 				continue;
 			}
-			if ( '' === $latest || version_compare( ltrim( $name, 'vV' ), ltrim( $latest, 'vV' ), '>' ) ) {
+			if ( '' === $latest || version_compare( self::normalize_version( $name ), self::normalize_version( $latest ), '>' ) ) {
 				$latest = $name;
 			}
 		}
