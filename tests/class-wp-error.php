@@ -14,6 +14,7 @@ class WP_Error {
 	 *
 	 * @param string $code Error code.
 	 * @param string $message Error message.
+	 * @param mixed  $data    Error data.
 	 * @return void
 	 */
 	/**
