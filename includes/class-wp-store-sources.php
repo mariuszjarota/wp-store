@@ -1171,6 +1171,12 @@ final class WP_Store_Sources {
 		);
 		$mime = $mimes[ strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ];
 		$revision = is_string( $revision ) && 1 === preg_match( '/^[a-f0-9]{40}$/i', $revision ) ? strtolower( $revision ) : '';
+		if ( '' !== $revision ) {
+			$metadata = get_transient( 'wps_repo_meta_' . md5( strtolower( $source['owner'] . '/' . $repository['name'] ) ) );
+			if ( ! is_array( $metadata ) || empty( $metadata['image_asset'] ) || $metadata['image_asset'] !== $path || empty( $metadata['image_revision'] ) || ! hash_equals( (string) $metadata['image_revision'], $revision ) ) {
+				return new WP_Error( 'wp_store_asset_revision', __( 'The requested image revision is not the current repository icon.', 'wp-store' ) );
+			}
+		}
 
 		$cache_key = 'wps_asset_' . md5( strtolower( $source_id . '|' . $repo_name . '|' . $path . '|' . ( '' !== $revision ? $revision : ( isset( $repository['pushed_at'] ) ? $repository['pushed_at'] : '' ) ) ) );
 		$cached    = get_transient( $cache_key );
@@ -1193,7 +1199,7 @@ final class WP_Store_Sources {
 				return new WP_Error( 'wp_store_asset_missing', __( 'The image revision could not be read.', 'wp-store' ) );
 			}
 			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- GitHub returns binary blob contents as Base64.
-			$content = base64_decode( str_replace( "\\n", '', $blob['content'] ), true );
+			$content = base64_decode( str_replace( "\n", '', $blob['content'] ), true );
 		} else {
 			$content = self::read_file( $source, $repository, $path );
 		}
