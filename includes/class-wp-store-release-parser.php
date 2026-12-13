@@ -156,6 +156,28 @@ final class WP_Store_Release_Parser {
 	}
 
 	/**
+	 * Whether release metadata is complete enough to create an update offer.
+	 *
+	 * @param array $release Normalized release record.
+	 * @return bool
+	 */
+	public static function release_is_ready( $release ) {
+		return is_array( $release )
+			&& ! empty( $release['tag_name'] )
+			&& ! empty( $release['assets_loaded'] );
+	}
+
+	/**
+	 * HTTP statuses that may be transient while GitHub publishes a release package.
+	 *
+	 * @param int $status HTTP response status.
+	 * @return bool
+	 */
+	public static function retryable_download_status( $status ) {
+		return in_array( (int) $status, array( 404, 408, 425, 429, 500, 502, 503, 504 ), true );
+	}
+
+	/**
 	 * Public source-archive URL; it is served by github.com and is not part of the REST API quota.
 	 *
 	 * @param string $full_name Owner/repository.
