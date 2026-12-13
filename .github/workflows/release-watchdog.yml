@@ -165,7 +165,7 @@ jobs:
           {
             echo "issue=$ISSUE_FOUND"
             echo "detail<<$OUTPUT_DELIMITER"
-            printf '%s\\n' "$DETAIL"
+            printf '%s\n' "$DETAIL"
             echo "$OUTPUT_DELIMITER"
           } >> "$GITHUB_OUTPUT"
 
