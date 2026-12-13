@@ -126,11 +126,6 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
-	 * Catalogs older than twelve hours need synchronization even when their cache exists.
-	 *
-	 * @return void
-	 */
-	/**
 	 * Catalogs created before the current validation schema are rebuilt immediately.
 	 *
 	 * @return void
@@ -151,6 +146,11 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertTrue( WP_Store_Sources::needs_catalog_sync() );
 	}
 
+	/**
+	 * Catalogs older than twelve hours need synchronization even when their cache exists.
+	 *
+	 * @return void
+	 */
 	public function test_expired_catalog_needs_sync() {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
@@ -256,7 +256,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
-	 * Use an explicit manifest as the authoritative resource type.
+	 * A manifest declaration cannot replace valid WordPress files.
 	 *
 	 * @return void
 	 */
@@ -268,7 +268,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
-	 * Recognize WordPress repository topics and theme headers.
+	 * Topics alone cannot classify repositories; theme metadata and structure are required.
 	 *
 	 * @return void
 	 */
@@ -295,7 +295,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
-	 * Ambiguous GitHub repositories must never appear in the Themes view.
+	 * Generic GitHub projects must not appear in either WordPress catalog.
 	 *
 	 * @return void
 	 */
