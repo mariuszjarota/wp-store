@@ -738,7 +738,8 @@ final class WP_Store_Sources {
 	 * @return bool
 	 */
 	private static function valid_plugin_header( $content ) {
-		$content = substr( (string) $content, 0, 8192 );
+		$full_content = (string) $content;
+		$content      = substr( $full_content, 0, 8192 );
 		if ( ! preg_match( '/^(?:\xEF\xBB\xBF)?\s*<\?php\b/i', $content )
 			|| ! isset( self::parse_headers( $content, 'plugin' )['name'] )
 			|| ! preg_match( '/\/\*[\s\S]{0,8192}?Plugin Name\s*:\s*[^ \t\r\n*][\s\S]*?\*\//i', $content )
@@ -746,7 +747,7 @@ final class WP_Store_Sources {
 			return false;
 		}
 		try {
-			token_get_all( $content, TOKEN_PARSE );
+			token_get_all( $full_content, TOKEN_PARSE );
 		} catch ( ParseError $error ) {
 			unset( $error );
 			return false;
@@ -1119,18 +1120,12 @@ final class WP_Store_Sources {
 				if ( isset( $inspection['files'][ $icon_path ] ) && 'file' === $inspection['files'][ $icon_path ] ) {
 					$image_revision = self::asset_revision( $source, $repository, $icon_path );
 					if ( is_wp_error( $image_revision ) ) {
-						if ( is_array( $cached ) ) {
-							return $cached;
-						}
 						$asset_problem = true;
 						break;
 					}
 					if ( false !== $image_revision ) {
 						$image_asset = $icon_path;
 						break;
-					}
-					if ( is_array( $cached ) ) {
-						return $cached;
 					}
 					$asset_problem = true;
 					break;
@@ -1143,9 +1138,6 @@ final class WP_Store_Sources {
 				if ( true === $found ) {
 					$image_revision = self::asset_revision( $source, $repository, $icon_path );
 					if ( is_wp_error( $image_revision ) ) {
-						if ( is_array( $cached ) ) {
-							return $cached;
-						}
 						$asset_problem = true;
 						break;
 					}
@@ -1155,9 +1147,6 @@ final class WP_Store_Sources {
 							'https://raw.githubusercontent.com/' . rawurlencode( $source['owner'] ) . '/' . rawurlencode( $repository['name'] ) . '/' . rawurlencode( $branch ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $icon_path ) ) )
 						);
 						break;
-					}
-					if ( is_array( $cached ) ) {
-						return $cached;
 					}
 					$asset_problem = true;
 					break;
@@ -1414,6 +1403,7 @@ final class WP_Store_Sources {
 			}
 			$metadata = self::repository_metadata( $source, $repository );
 			if ( is_wp_error( $metadata ) || empty( $metadata['valid'] ) || ! in_array( isset( $metadata['type'] ) ? $metadata['type'] : '', array( 'plugin', 'theme' ), true ) ) {
+				self::prune_cached_repository( $id, $repository['name'] );
 				++$processed;
 				continue;
 			}
@@ -1448,6 +1438,35 @@ final class WP_Store_Sources {
 			'processed' => $processed,
 			'total'     => $total,
 		);
+	}
+
+	/**
+	 * Remove one repository from both catalog generations after failed validation.
+	 *
+	 * This prevents a previously valid cached row from remaining installable when
+	 * the repository has changed but its current contents cannot be validated.
+	 *
+	 * @param string $source_id Source key.
+	 * @param string $repo_name Repository name without owner.
+	 * @return void
+	 */
+	private static function prune_cached_repository( $source_id, $repo_name ) {
+		$cache_key = 'wps_catalog_' . md5( $source_id );
+		foreach ( array( $cache_key, $cache_key . '_stale' ) as $key ) {
+			$catalog = get_transient( $key );
+			if ( ! is_array( $catalog ) ) {
+				continue;
+			}
+			$filtered = array();
+			foreach ( $catalog as $item ) {
+				if ( ! isset( $item['repo'] ) || 0 !== strcasecmp( (string) $item['repo'], $repo_name ) ) {
+					$filtered[] = $item;
+				}
+			}
+			if ( count( $filtered ) !== count( $catalog ) ) {
+				set_transient( $key, $filtered, 30 * DAY_IN_SECONDS );
+			}
+		}
 	}
 
 	/**
