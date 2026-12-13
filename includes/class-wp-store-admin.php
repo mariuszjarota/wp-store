@@ -982,6 +982,7 @@ final class WP_Store_Admin {
 		if ( is_wp_error( $result ) ) {
 			self::go( 'installed', '', $result->get_error_message() );
 		}
+		WP_Store_Updater::invalidate_offer( $mapping );
 		self::go( 'installed', __( 'Źródło aktualizacji zostało przypięte.', 'wp-store' ) );
 	}
 
