@@ -1083,9 +1083,12 @@ final class WP_Store_Sources {
 		$full_name = $source['owner'] . '/' . $repository['name'];
 		$cache_key = 'wps_repo_meta_' . md5( strtolower( $full_name ) );
 		$cached    = get_transient( $cache_key );
-		$signature = $repository['pushed_at'] . '|' . $repository['updated_at'] . '|' . implode( ',', $repository['topics'] ) . '|' . $repository['description'];
-		if ( is_array( $cached ) && isset( $cached['signature'], $cached['schema'] ) && $cached['signature'] === $signature && self::META_SCHEMA === $cached['schema'] ) {
-			return $cached;
+		$signature = $repository['pushed_at'] . '|' . $repository['updated_at'] . '|' . $repository['default_branch'] . '|' . implode( ',', $repository['topics'] ) . '|' . $repository['description'];
+		if ( is_array( $cached ) && isset( $cached['signature'], $cached['schema'], $cached['valid'] ) && $cached['signature'] === $signature && self::META_SCHEMA === $cached['schema'] ) {
+			if ( true === $cached['valid'] ) {
+				return $cached;
+			}
+			return new WP_Error( 'wp_store_repository_unsupported', __( 'This repository does not contain a validated WordPress plugin or theme.', 'wp-store' ) );
 		}
 
 		$inspection = self::inspect_repository( $source, $repository );
@@ -1099,6 +1102,16 @@ final class WP_Store_Sources {
 		$plugin_content = $inspection['plugin'];
 		$type           = self::classify_repository( $repository, $inspection['files'], $manifest, $style_content, $plugin_content );
 		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
+			set_transient(
+				$cache_key,
+				array(
+					'schema'    => self::META_SCHEMA,
+					'valid'     => false,
+					'type'      => '',
+					'signature' => $signature,
+				),
+				30 * DAY_IN_SECONDS
+			);
 			return new WP_Error( 'wp_store_repository_unsupported', __( 'This repository does not contain a validated WordPress plugin or theme.', 'wp-store' ) );
 		}
 		$headers        = self::parse_headers( 'theme' === $type ? $style_content : $plugin_content, $type );
