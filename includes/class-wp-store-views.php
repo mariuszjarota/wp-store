@@ -158,7 +158,8 @@ final class WP_Store_Views {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			$updates  = get_site_transient( 'update_plugins' );
 			$response = is_object( $updates ) && ! empty( $updates->response ) ? (array) $updates->response : array();
-			foreach ( get_plugins() as $file => $data ) {
+			$plugins = get_plugins();
+			foreach ( $plugins as $file => $data ) {
 				$slug = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 				if ( isset( $map[ $slug ] ) ) {
 					continue;
@@ -168,6 +169,17 @@ final class WP_Store_Views {
 					'active'  => is_plugin_active( $file ),
 					'update'  => isset( $response[ $file ] ),
 					'version' => isset( $data['Version'] ) ? $data['Version'] : '',
+				);
+			}
+			// Preserve the exact self plugin file even if another root-level plugin
+			// produces the same derived slug and wins the normal slug index.
+			$self_file = WP_Store_Updater::self_mapping()['plugin_file'];
+			if ( isset( $plugins[ $self_file ] ) ) {
+				$map['__wp_store_self'] = array(
+					'file'    => $self_file,
+					'active'  => is_plugin_active( $self_file ),
+					'update'  => isset( $response[ $self_file ] ),
+					'version' => isset( $plugins[ $self_file ]['Version'] ) ? $plugins[ $self_file ]['Version'] : '',
 				);
 			}
 		} else {
@@ -185,8 +197,13 @@ final class WP_Store_Views {
 		// A manifest links the actual plugin basename/stylesheet to its GitHub
 		// repository. Add the repository slug as an alias so catalog matching does
 		// not depend on the plugin's folder or main PHP filename.
-		foreach ( WP_Store_Manifest::all() as $mapping ) {
-			if ( $type !== $mapping['type'] ) {
+		$resource_mappings = WP_Store_Manifest::all();
+		if ( 'plugin' === $type ) {
+			// WP Store has a built-in updater mapping rather than a persisted manifest entry.
+			$resource_mappings[] = WP_Store_Updater::self_mapping();
+		}
+		foreach ( $resource_mappings as $mapping ) {
+			if ( ! isset( $mapping['type'] ) || $type !== $mapping['type'] ) {
 				continue;
 			}
 			$identifier = 'plugin' === $type
@@ -575,9 +592,41 @@ final class WP_Store_Views {
 	 */
 	private static function state( $item, $type ) {
 		$index = self::installed_index( $type );
-		$slug  = sanitize_title( $item['slug'] );
+		$slug  = sanitize_title( isset( $item['slug'] ) ? $item['slug'] : '' );
+
+		// WP Store's ownership is exact: never claim another provider's same-slug entry.
+		if ( 'plugin' === $type && isset( $item['repo'] ) && 0 === strcasecmp( trim( (string) $item['repo'] ), 'mariuszjarota/wp-store' ) ) {
+			$self_file = WP_Store_Updater::self_mapping()['plugin_file'];
+			foreach ( $index as $entry ) {
+				if ( isset( $entry['file'] ) && $self_file === $entry['file'] ) {
+					return array_merge( array( 'installed' => true ), $entry );
+				}
+			}
+			return array(
+				'installed' => false,
+				'file'      => '',
+				'active'    => false,
+				'update'    => false,
+				'version'   => '',
+			);
+		}
+
 		if ( isset( $index[ $slug ] ) ) {
-			return array_merge( array( 'installed' => true ), $index[ $slug ] );
+			$entry = $index[ $slug ];
+			// The synthetic self alias must not make a different GitHub repository
+			// appear installed merely because both repositories use the "wp-store" slug.
+			if ( 'plugin' === $type && 'wp-store' === $slug && isset( $entry['file'] )
+				&& WP_Store_Updater::self_mapping()['plugin_file'] === $entry['file']
+			) {
+				return array(
+					'installed' => false,
+					'file'      => '',
+					'active'    => false,
+					'update'    => false,
+					'version'   => '',
+				);
+			}
+			return array_merge( array( 'installed' => true ), $entry );
 		}
 		return array(
 			'installed' => false,
@@ -684,10 +733,19 @@ final class WP_Store_Views {
 			return $item;
 		}
 
-		if ( ( '' === $catalog_version || version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>' ) )
-			&& ! empty( $item['source'] ) && 'wordpress.org' !== $item['source'] && ! empty( $item['repo'] )
-		) {
-			$refreshed = WP_Store_Sources::refresh_repository_version( $item['source'], $item['repo'] );
+		$is_self_repository = isset( $item['repo'] ) && 0 === strcasecmp( trim( (string) $item['repo'] ), 'mariuszjarota/wp-store' );
+		$needs_refresh      = $is_self_repository || '' === $catalog_version
+			|| version_compare( WP_Store_Release_Parser::normalize_version( $installed_version ), WP_Store_Release_Parser::normalize_version( $catalog_version ), '>' );
+		if ( $needs_refresh ) {
+			if ( $is_self_repository ) {
+				// Reconcile self metadata even when it equals the installed version,
+				// so a newer release cannot remain hidden behind an equal stale cache.
+				$refreshed = WP_Store_Updater::self_release_version();
+			} elseif ( ! empty( $item['source'] ) && 'wordpress.org' !== $item['source'] && ! empty( $item['repo'] ) ) {
+				$refreshed = WP_Store_Sources::refresh_repository_version( $item['source'], $item['repo'] );
+			} else {
+				$refreshed = false;
+			}
 			if ( is_string( $refreshed ) && '' !== $refreshed ) {
 				$catalog_version = $refreshed;
 			}
