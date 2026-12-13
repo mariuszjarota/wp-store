@@ -889,6 +889,7 @@ final class WP_Store_Admin {
 			wp_send_json_success( $response );
 		} catch ( Throwable $exception ) {
 			error_log( '[WP Store] Manual update-check stage ' . sanitize_key( $stage ) . ' failed: ' . get_class( $exception ) );
+			delete_option( $step_lock_key );
 			delete_option( 'wp_store_manual_check_job' );
 			if ( get_option( $lock_key ) === $job_id ) {
 				delete_option( $lock_key );
