@@ -622,9 +622,9 @@ final class WP_Store_GitHub {
 		}
 		// Never turn a partially propagated release into an installable archive URL.
 		// The exact tag is retained from discovery; the downloader must not resolve "latest".
-		if ( is_array( $record ) && isset( $record['tag_name'], $record['assets_loaded'] )
+		if ( is_array( $record ) && isset( $record['tag_name'] )
 			&& hash_equals( (string) $record['tag_name'], (string) $tag )
-			&& empty( $record['assets_loaded'] )
+			&& ! WP_Store_Release_Parser::release_is_ready( $record )
 		) {
 			return new WP_Error( 'wp_store_release_not_ready', __( 'The GitHub release metadata is still propagating. No update was offered; check again in a few seconds.', 'wp-store' ) );
 		}
