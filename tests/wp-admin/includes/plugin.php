@@ -37,6 +37,20 @@ function validate_plugin( $plugin ) {
 }
 
 /**
+ * Capture nonce field rendering without generating a real nonce in unit tests.
+ *
+ * @param string $action Nonce action.
+ * @param string $name Nonce field name.
+ * @param bool   $referer Whether to include a referer field.
+ * @param bool   $display Whether to echo the field.
+ * @return string
+ */
+function wp_nonce_field( $action, $name = '_wpnonce', $referer = true, $display = true ) {
+	unset( $action, $name, $referer, $display );
+	return '';
+}
+
+/**
  * Record an activation and optionally fail it.
  *
  * @param string $plugin  Plugin basename.
