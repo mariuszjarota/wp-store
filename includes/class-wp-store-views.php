@@ -637,9 +637,9 @@ final class WP_Store_Views {
 		$payload      = array(
 			'name'        => $item['name'],
 			'author'      => wp_strip_all_tags( (string) $item['author'] ),
-			'version'     => (string) $item['version'],
-			'versionStatus' => isset( $item['version_status'] ) ? (string) $item['version_status'] : '',
-			'installedVersion' => ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '',
+			'version'           => (string) $item['version'],
+			'versionStatus'     => isset( $item['version_status'] ) ? (string) $item['version_status'] : '',
+			'installedVersion'  => ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '',
 			'description' => wp_strip_all_tags( (string) $item['description'] ),
 			'tags'        => array_slice( array_map( 'strval', (array) $item['tags'] ), 0, 8 ),
 			'source'      => $source_label,
