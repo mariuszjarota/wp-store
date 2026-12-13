@@ -717,8 +717,8 @@ final class WP_Store_Admin {
 		$existing = get_option( $lock_key, false );
 		if ( false !== $existing ) {
 			$existing_job = get_option( $job_key, array() );
-			$created      = is_array( $existing_job ) && isset( $existing_job['created'] ) ? absint( $existing_job['created'] ) : 0;
-			if ( $created > 0 && time() - $created > 600 ) {
+			$updated      = is_array( $existing_job ) && isset( $existing_job['updated'] ) ? absint( $existing_job['updated'] ) : ( is_array( $existing_job ) && isset( $existing_job['created'] ) ? absint( $existing_job['created'] ) : 0 );
+			if ( $updated > 0 && time() - $updated > 180 ) {
 				delete_option( $lock_key );
 				delete_option( $job_key );
 			} else {
@@ -737,6 +737,7 @@ final class WP_Store_Admin {
 			'id'        => $job_id,
 			'user_id'   => get_current_user_id(),
 			'created'   => time(),
+			'updated'   => time(),
 			'stage'     => 'github',
 			'offset'    => 0,
 			'checked'   => 0,
@@ -797,6 +798,7 @@ final class WP_Store_Admin {
 				$job['limited']      = ! empty( $job['limited'] ) || ! empty( $result['limited'] );
 				$job['errors']       = array_merge( $job['errors'], isset( $result['errors'] ) ? $result['errors'] : array() );
 				$job['offset']       = isset( $result['next_offset'] ) ? absint( $result['next_offset'] ) : absint( $job['offset'] ) + 1;
+				$job['updated']      = time();
 				if ( ! empty( $result['complete'] ) ) {
 					$job['stage'] = 'plugins';
 				}
@@ -817,6 +819,7 @@ final class WP_Store_Admin {
 			}
 
 			if ( 'finalize' !== $job['stage'] ) {
+				$job['updated'] = time();
 				update_option( 'wp_store_manual_check_job', $job, false );
 				wp_send_json_success(
 					array(
@@ -852,7 +855,17 @@ final class WP_Store_Admin {
 				'errors'    => $errors,
 			);
 			if ( ! empty( $errors ) ) {
-				$response['message'] = __( 'Kontrola zakończona z błędami części źródeł. Poprawne wyniki zostały zachowane; sprawdź konfigurację źródeł i limity API.', 'wp-store' );
+				$failed_sources = array();
+				foreach ( $errors as $source_error ) {
+					$repository = isset( $source_error['repository'] ) ? sanitize_text_field( $source_error['repository'] ) : '';
+					$code       = isset( $source_error['code'] ) ? sanitize_key( $source_error['code'] ) : 'unknown_error';
+					$failed_sources[] = '' !== $repository ? $repository . ' (' . $code . ')' : $code;
+				}
+				$response['message'] = sprintf(
+					/* translators: %s: comma-separated repository names and safe error codes. */
+					__( 'Kontrola zakończona z błędami źródeł: %s. Poprawne wyniki zostały zachowane; sprawdź konfigurację źródeł i limity API.', 'wp-store' ),
+					implode( ', ', array_slice( array_unique( $failed_sources ), 0, 5 ) )
+				);
 				wp_send_json_error( $response, 502 );
 			}
 			wp_send_json_success( $response );
