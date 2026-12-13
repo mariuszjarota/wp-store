@@ -124,17 +124,21 @@ jobs:
           ASSET_FOUND=false
           [ -n "$ASSET" ] && ASSET_FOUND=true
           RELEASE_SHA="$(git rev-parse "$TAG^{commit}" 2>/dev/null || true)"
-          AHEAD="$(git rev-list --count "$TAG..HEAD" 2>/dev/null || printf 'unknown')"
           TAG_ANCESTOR=false
           PACKAGE_CHANGES=""
           if [ -n "$RELEASE_SHA" ] && git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
             TAG_ANCESTOR=true
+            AHEAD="$(git rev-list --count "$TAG..HEAD")"
+            # Inspect only files that are shipped to users. Ignore workflow,
+            # tests, docs and development metadata without hiding runtime code.
             PACKAGE_CHANGES="$(git diff --name-only "$TAG" HEAD -- | while IFS= read -r path; do
               case "$path" in
                 .*|*/.*|AGENTS.md|CONTRIBUTING.md|README.md|docs/*|tests/*|vendor/*|dist/*|composer.json|composer.lock|phpcs.xml.dist|phpstan.neon.dist|phpunit.xml.dist) continue ;;
-                *) printf '%s\n' "$path" ;;
+                *) printf '%s\\n' "$path" ;;
               esac
             done)"
+          else
+            AHEAD=unknown
           fi
           RELEASE_ID_FOUND=false
           [ -n "$RELEASE_ID" ] && RELEASE_ID_FOUND=true
@@ -161,7 +165,7 @@ jobs:
           {
             echo "issue=$ISSUE_FOUND"
             echo "detail<<$OUTPUT_DELIMITER"
-            printf '%s\\n' "$DETAIL"
+            printf '%s\n' "$DETAIL"
             echo "$OUTPUT_DELIMITER"
           } >> "$GITHUB_OUTPUT"
 
