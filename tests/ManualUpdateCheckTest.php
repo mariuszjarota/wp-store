@@ -29,6 +29,10 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 			'tag_name' => 'v2.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
 		);
+		$GLOBALS['wp_store_test_user_id'] = 1;
+		$GLOBALS['wp_store_test_uuid']    = 0;
+		$_POST = array();
+
 	}
 
 	/**
