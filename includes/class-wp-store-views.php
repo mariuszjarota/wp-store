@@ -288,7 +288,7 @@ final class WP_Store_Views {
 			echo '<a class="wps-nav-item' . ( $active ? ' is-active' : '' ) . '" href="' . esc_url( self::url( array( 'tab' => $key ) ) ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
 			self::icon( $item[1] );
 			echo '<span>' . esc_html( $item[0] ) . '</span>';
-				if ( 'updates' === $key ) {
+			if ( 'updates' === $key ) {
 				self::update_badge( $badge );
 			}
 			echo '</a>';
