@@ -141,6 +141,37 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 	}
 
 	/**
+	 * A live step lease prevents a second request from running the same job concurrently.
+	 *
+	 * @return void
+	 */
+	public function test_active_step_lease_rejects_duplicate_step_requests(): void {
+		$job_id = 'job-active';
+		$job    = array(
+			'id'      => $job_id,
+			'user_id' => 1,
+			'created' => time(),
+			'updated' => time(),
+			'stage'   => 'finalize',
+		);
+		$lock   = array(
+			'job_id'  => $job_id,
+			'token'   => 'active-token',
+			'created' => time(),
+		);
+		add_option( 'wp_store_manual_check_job', $job, '', false );
+		add_option( 'wp_store_manual_check_step_lock', $lock, '', false );
+		$_POST['job_id'] = $job_id;
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
+
+		$this->assertFalse( $response->success );
+		$this->assertSame( 409, $response->status );
+		$this->assertSame( 'wp_store_check_step_in_progress', $response->data['code'] );
+		$this->assertSame( $lock, get_option( 'wp_store_manual_check_step_lock' ) );
+	}
+
+	/**
 	 * An option record belonging to another user cannot be resumed or changed.
 	 *
 	 * @return void
