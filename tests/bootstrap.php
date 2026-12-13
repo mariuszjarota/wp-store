@@ -120,7 +120,8 @@ function get_option( $key, $default_value = false ) {
  * Store a test option.
  *
  * @param string $key Option key.
- * @param mixed  $value Option value.
+ * @param mixed       $value Option value.
+ * @param bool|string|null $autoload Whether the option is autoloaded.
  * @return bool
  */
 function update_option( $key, $value, $autoload = null ) {
