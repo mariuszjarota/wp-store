@@ -60,7 +60,6 @@ final class WP_Store_Sources {
 			'id'         => 'github-' . strtolower( $owner ),
 			'owner'      => $owner,
 			'label'      => 'GitHub — ' . $owner,
-			'priority'   => 'mariuszjarota' === strtolower( $owner ) ? 10 : 100,
 			'enabled'    => true,
 			'token'      => '',
 			'repos'      => array(),
@@ -105,10 +104,6 @@ final class WP_Store_Sources {
 			return new WP_Error( 'wp_store_source_invalid', __( 'Invalid source key.', 'wp-store' ) );
 		}
 		$existing = isset( $sources[ $id ] ) ? $sources[ $id ] : array();
-		if ( ! isset( $source['priority'] ) ) {
-			$owner              = isset( $source['owner'] ) ? $source['owner'] : ( isset( $existing['owner'] ) ? $existing['owner'] : '' );
-			$source['priority'] = isset( $existing['priority'] ) ? absint( $existing['priority'] ) : ( 'mariuszjarota' === strtolower( $owner ) ? 10 : 100 );
-		}
 		$sources[ $id ] = array_merge( $existing, $source, array( 'id' => $id ) );
 		update_option( self::OPT, $sources, false );
 		return $sources[ $id ];
@@ -271,11 +266,22 @@ final class WP_Store_Sources {
 	 * @return array|WP_Error
 	 */
 	public static function set_enabled( $id, $enabled ) {
+		$enabled = (bool) $enabled;
+		if ( 'wordpress.org' === sanitize_key( $id ) ) {
+			$settings          = get_option( 'wp_store_settings', array() );
+			$settings['wporg'] = $enabled;
+			update_option( 'wp_store_settings', $settings, false );
+			return array(
+				'id'      => 'wordpress.org',
+				'label'   => 'WordPress.org',
+				'enabled' => $enabled,
+			);
+		}
 		$source = self::get( $id );
 		if ( ! $source ) {
-			return new WP_Error( 'wp_store_source_missing', __( 'GitHub source not found.', 'wp-store' ) );
+			return new WP_Error( 'wp_store_source_missing', __( 'Source not found.', 'wp-store' ) );
 		}
-		$source['enabled'] = (bool) $enabled;
+		$source['enabled'] = $enabled;
 		return self::save( $source );
 	}
 
@@ -638,63 +644,35 @@ final class WP_Store_Sources {
 	}
 
 	/**
-	 * Return a stable numeric priority for a source.
+	 * Return configured GitHub sources in their saved display order.
 	 *
-	 * Lower values win collisions. WordPress.org is deliberately last.
-	 *
-	 * @param string $id Source identifier.
-	 * @return int
-	 */
-	public static function priority( $id ) {
-		if ( 'wordpress.org' === $id ) {
-			return 9999;
-		}
-		$source = self::get( $id );
-		if ( ! $source ) {
-			return 9999;
-		}
-		if ( isset( $source['priority'] ) ) {
-			return absint( $source['priority'] );
-		}
-		return 'mariuszjarota' === strtolower( isset( $source['owner'] ) ? $source['owner'] : '' ) ? 10 : 100;
-	}
-
-	/**
-	 * Persist source priorities submitted by an administrator.
-	 *
-	 * @param array $priorities Source ID => numeric priority.
-	 * @return void
-	 */
-	public static function update_priorities( $priorities ) {
-		if ( ! is_array( $priorities ) ) {
-			return;
-		}
-		$sources = self::all();
-		foreach ( $sources as $id => $source ) {
-			if ( isset( $priorities[ $id ] ) && is_scalar( $priorities[ $id ] ) ) {
-				$source['priority'] = min( 9999, max( 1, absint( $priorities[ $id ] ) ) );
-				$sources[ $id ]     = $source;
-			}
-		}
-		update_option( self::OPT, $sources, false );
-	}
-
-	/**
-	 * Return sources ordered by priority, with WordPress.org last.
+	 * The option's associative insertion order is the single source-order model.
 	 *
 	 * @return array
 	 */
 	public static function ordered() {
+		return self::all();
+	}
+
+	/**
+	 * Persist an intuitive drag-and-drop order without numeric priority values.
+	 * Unknown and omitted IDs are ignored and retained sources keep their relative order.
+	 *
+	 * @param array $ordered_ids Source IDs from highest to lowest precedence.
+	 * @return true
+	 */
+	public static function reorder( $ordered_ids ) {
 		$sources = self::all();
-		uasort(
-			$sources,
-			static function ( $left, $right ) {
-				$left_priority  = isset( $left['priority'] ) ? absint( $left['priority'] ) : ( 'mariuszjarota' === strtolower( isset( $left['owner'] ) ? $left['owner'] : '' ) ? 10 : 100 );
-				$right_priority = isset( $right['priority'] ) ? absint( $right['priority'] ) : ( 'mariuszjarota' === strtolower( isset( $right['owner'] ) ? $right['owner'] : '' ) ? 10 : 100 );
-				return $left_priority <=> $right_priority;
+		$ordered = array();
+		foreach ( (array) $ordered_ids as $id ) {
+			$id = sanitize_key( $id );
+			if ( isset( $sources[ $id ] ) ) {
+				$ordered[ $id ] = $sources[ $id ];
+				unset( $sources[ $id ] );
 			}
-		);
-		return $sources;
+		}
+		update_option( self::OPT, $ordered + $sources, false );
+		return true;
 	}
 
 	/**
@@ -1242,7 +1220,6 @@ final class WP_Store_Sources {
 			$metadata = self::repository_metadata( $source, $repository );
 			$output[] = array(
 				'source_id'   => $id,
-				'priority'    => self::priority( $id ),
 				'owner'       => $source['owner'],
 				'repo'        => $repository['name'],
 				'full'        => $source['owner'] . '/' . $repository['name'],
@@ -1467,8 +1444,6 @@ final class WP_Store_Sources {
 				continue;
 			}
 			foreach ( $catalog as $repository ) {
-				// Priorities are administrator settings and may change independently of cached metadata.
-				$repository['priority'] = self::priority( $id );
 				if ( ! empty( $repository['image_asset'] ) && isset( $repository['repo'] ) ) {
 					// Resolved on read so a changed site address never leaves stale image URLs cached.
 					$repository['image'] = self::asset_url( $id, $repository['repo'], $repository['image_asset'] );
@@ -1478,12 +1453,6 @@ final class WP_Store_Sources {
 				}
 			}
 		}
-		usort(
-			$output,
-			static function ( $left, $right ) {
-				return $left['priority'] <=> $right['priority'];
-			}
-		);
 		return $output;
 	}
 }
