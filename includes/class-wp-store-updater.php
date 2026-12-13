@@ -241,7 +241,7 @@ final class WP_Store_Updater {
 			$package = esc_url_raw( WP_Store_Release_Parser::pick_package_asset( $release['assets'], $mapping['slug'], $version, 'https://github.com/' . $mapping['repo_full_name'] . '/releases/download/' . rawurlencode( (string) $release['tag_name'] ) . '/' ) );
 		}
 		if ( '' === $package ) {
-			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'] );
+			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'], true );
 			if ( is_wp_error( $package ) ) {
 				return is_array( $stale ) ? $stale : false;
 			}
