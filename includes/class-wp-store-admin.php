@@ -724,6 +724,50 @@ final class WP_Store_Admin {
 	}
 
 	/**
+	 * Update an option only if its persisted value still matches the expected job.
+	 *
+	 * @param string $option_name    Option name.
+	 * @param mixed  $expected_value Value previously read from the option.
+	 * @param mixed  $new_value      Replacement option value.
+	 * @return bool Whether the exact previous value was replaced.
+	 */
+	private static function update_option_if_unchanged( $option_name, $expected_value, $new_value ) {
+		global $wpdb;
+
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || ! isset( $wpdb->options ) || ! method_exists( $wpdb, 'update' ) ) {
+			return false;
+		}
+
+		$serialize = static function ( $value ) {
+			return function_exists( 'maybe_serialize' )
+				? maybe_serialize( $value )
+				: ( is_array( $value ) || is_object( $value ) ? serialize( $value ) : $value );
+		};
+		$updated = $wpdb->update(
+			$wpdb->options,
+			array( 'option_value' => $serialize( $new_value ) ),
+			array(
+				'option_name'  => $option_name,
+				'option_value' => $serialize( $expected_value ),
+			),
+			array( '%s' ),
+			array( '%s', '%s' )
+		);
+
+		if ( 1 !== $updated ) {
+			return false;
+		}
+
+		if ( function_exists( 'wp_cache_delete' ) ) {
+			wp_cache_delete( $option_name, 'options' );
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+		}
+
+		return true;
+	}
+
+	/**
 	 * Revalidate GitHub releases now and refresh the native update transients.
 	 *
 	 * Throttled so repeated clicks cannot hammer GitHub.
@@ -885,6 +929,7 @@ final class WP_Store_Admin {
 				404
 			);
 		}
+		$original_job = $job;
 		if ( 180 < time() - absint( $job['updated'] ) ) {
 			wp_send_json_error(
 				array(
@@ -979,7 +1024,17 @@ final class WP_Store_Admin {
 
 			if ( 'finalize' !== $job['stage'] ) {
 				$job['updated'] = time();
-				update_option( $job_key, $job, false );
+				if ( ! self::update_option_if_unchanged( $job_key, $original_job, $job ) ) {
+					$response_sent = true;
+					wp_send_json_error(
+						array(
+							'code'        => 'wp_store_check_step_lock_lost',
+							'retry_after' => 2,
+							'message'     => __( 'Kontrola została przejęta przez nowsze żądanie. Bezpiecznie ponawiam etap.', 'wp-store' ),
+						),
+						409
+					);
+				}
 				$held_step_lock = get_option( $step_lock_key, array() );
 				if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
 					self::delete_option_if_unchanged( $step_lock_key, $held_step_lock );
@@ -1009,7 +1064,7 @@ final class WP_Store_Admin {
 			}
 			$current_job = get_option( $job_key, false );
 			if ( is_array( $current_job ) && isset( $current_job['id'] ) && $current_job['id'] === $job_id ) {
-				self::delete_option_if_unchanged( $job_key, $current_job );
+				self::delete_option_if_unchanged( $job_key, $original_job );
 			}
 			$legacy_lock = get_option( 'wp_store_manual_check_lock', false );
 			if ( $legacy_lock === $job_id ) {
@@ -1060,7 +1115,7 @@ final class WP_Store_Admin {
 				self::delete_option_if_unchanged( $step_lock_key, $held_step_lock );
 				$latest_job = get_option( $job_key, false );
 				if ( is_array( $latest_job ) && isset( $latest_job['id'] ) && $latest_job['id'] === $job_id ) {
-					self::delete_option_if_unchanged( $job_key, $latest_job );
+					self::delete_option_if_unchanged( $job_key, $original_job );
 				}
 				$legacy_lock = get_option( 'wp_store_manual_check_lock', false );
 				if ( $legacy_lock === $job_id ) {
