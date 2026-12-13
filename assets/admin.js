@@ -577,25 +577,47 @@
 				return; }
 			busy( check, true );
 			post( 'wp_store_check_updates', {} ).then(
-				function (res) {
-					busy( check, false );
-					if (res.success) {
-						toast( t.checked );
-						window.setTimeout(
-							function () {
-								window.location.reload(); },
-							600
-						);
-					} else {
-						toast( message( res ), true );
-						if (res.data && typeof res.data.checked !== 'undefined') {
-							window.setTimeout(
-								function () {
-									window.location.reload(); },
-								900
-							);
-						}
+				function (started) {
+					if ( ! started.success || ! started.data || ! started.data.job_id) {
+						busy( check, false );
+						toast( message( started ), true );
+						return;
 					}
+
+					var jobId = started.data.job_id;
+					var retries = 0;
+					var advance = function () {
+						post( 'wp_store_check_updates_step', { job_id: jobId } ).then(
+							function (res) {
+								if (res.success && res.data && res.data.done) {
+								busy( check, false );
+								toast( t.checked );
+								window.setTimeout( function () { window.location.reload(); }, 600 );
+								return;
+							}
+							if (res.success && res.data && res.data.job_id === jobId) {
+								retries = 0;
+								check.setAttribute( 'aria-label', fmt( t.checkProgress || t.checking, [res.data.checked || 0, res.data.total || 0] ) );
+								window.setTimeout( advance, 120 );
+								return;
+							}
+							if (res.data && res.data.done) {
+								busy( check, false );
+								toast( message( res ), true );
+								window.setTimeout( function () { window.location.reload(); }, 900 );
+								return;
+							}
+							if ( ! res.data || ! res.data.code || retries >= 2) {
+								busy( check, false );
+								toast( message( res ), true );
+								return;
+							}
+							retries += 1;
+							window.setTimeout( advance, 1000 * retries );
+							}
+						);
+					};
+					advance();
 				}
 			);
 		}
