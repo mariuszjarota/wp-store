@@ -1025,6 +1025,7 @@ final class WP_Store_Admin {
 			if ( 'finalize' !== $job['stage'] ) {
 				$job['updated'] = time();
 				if ( ! self::update_option_if_unchanged( $job_key, $original_job, $job ) ) {
+					self::delete_option_if_unchanged( $step_lock_key, $held_step_lock );
 					$response_sent = true;
 					wp_send_json_error(
 						array(
@@ -1039,6 +1040,7 @@ final class WP_Store_Admin {
 				if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
 					self::delete_option_if_unchanged( $step_lock_key, $held_step_lock );
 				}
+				$response_sent = true;
 				wp_send_json_success(
 					array(
 						'job_id'   => $job_id,
