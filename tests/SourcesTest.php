@@ -130,6 +130,27 @@ final class WP_Store_Sources_Test extends TestCase {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Catalogs created before the current validation schema are rebuilt immediately.
+	 *
+	 * @return void
+	 */
+	public function test_old_catalog_schema_needs_sync_even_when_recent() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$key    = 'wps_catalog_' . md5( $source['id'] );
+		$GLOBALS['wp_store_test_transients'][ $key ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'repo'            => 'stale-plugin',
+				'type'            => 'plugin',
+				'metadata_schema' => 4,
+			),
+		);
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time();
+
+		$this->assertTrue( WP_Store_Sources::needs_catalog_sync() );
+	}
+
 	public function test_expired_catalog_needs_sync() {
 		$source = WP_Store_Sources::add( 'ExampleOrg' );
 		$key    = 'wps_catalog_' . md5( $source['id'] );
