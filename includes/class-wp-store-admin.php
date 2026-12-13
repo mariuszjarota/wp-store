@@ -709,6 +709,23 @@ final class WP_Store_Admin {
 				429
 			);
 		}
+		$lock_key   = 'wp_store_manual_check_lock';
+		$lock_start = absint( get_option( $lock_key, 0 ) );
+		if ( $lock_start > 0 && time() - $lock_start > 120 ) {
+			delete_option( $lock_key );
+		}
+		if ( ! add_option( $lock_key, time(), '', false ) ) {
+			$lock_start = absint( get_option( $lock_key, time() ) );
+			$retry_after = max( 1, 120 - ( time() - $lock_start ) );
+			wp_send_json_error(
+				array(
+					'code'        => 'wp_store_check_in_progress',
+					'retry_after' => $retry_after,
+					'message'     => __( 'Inna kontrola aktualizacji jest już uruchomiona. Spróbuj ponownie po jej zakończeniu.', 'wp-store' ),
+				),
+				409
+			);
+		}
 		set_transient( $throttle, time(), 60 );
 
 		$result = WP_Store_Updater::refresh_all( true );
@@ -723,6 +740,7 @@ final class WP_Store_Admin {
 		wp_update_plugins();
 		wp_update_themes();
 		$counts = wp_get_update_data();
+		delete_option( $lock_key );
 
 		$response = array(
 			'plugins'   => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
