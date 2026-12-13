@@ -444,7 +444,8 @@ final class WP_Store_GitHub {
 	 * @param array $source Source credentials.
 	 * @param array $parts  Owner and repository.
 	 * @param array $record Previous record (may be empty).
-	 * @param bool  $light  Do not spend an API request on release details for public repositories.
+	 * @param bool  $light       Do not spend an API request on release details for public repositories.
+	 * @param bool  $verify_tags Also compare stable tags when revalidating.
 	 * @return array|WP_Error
 	 */
 	private static function refresh_release( $source, $parts, $record, $light, $verify_tags = false ) {
@@ -662,6 +663,7 @@ final class WP_Store_GitHub {
 	 *
 	 * @param array  $source    Source credentials.
 	 * @param string $full_name Owner/repository.
+	 * @param bool   $force     Revalidate even when the cached release is fresh.
 	 * @return string
 	 */
 	public static function latest_version( $source, $full_name, $force = false ) {
