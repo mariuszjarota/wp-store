@@ -173,7 +173,7 @@ final class WP_Store_Release_Parser {
 		if ( ! is_array( $release ) || empty( $release['tag_name'] ) || empty( $release['assets_loaded'] ) ) {
 			return false;
 		}
-		if ( ! empty( $release['private'] ) || 'tags' === ( isset( $release['via'] ) ? $release['via'] : '' ) ) {
+		if ( ! empty( $release['private'] ) || ( isset( $release['visibility'] ) && 'private' === $release['visibility'] ) || 'tags' === ( isset( $release['via'] ) ? $release['via'] : '' ) ) {
 			return true;
 		}
 		$assets    = isset( $release['assets'] ) && is_array( $release['assets'] ) ? $release['assets'] : array();
