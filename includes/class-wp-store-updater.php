@@ -432,7 +432,7 @@ final class WP_Store_Updater {
 					'_wp_store_repository'   => $offer['repository'],
 					'_wp_store_release_tag'  => $offer['tag'],
 					'_wp_store_release_id'   => $offer['release_id'],
-					'_wp_store_offer_version'=> $offer['version'],
+					'_wp_store_offer_version' => $offer['version'],
 				);
 				if ( '__self' !== $mapping['source_id'] ) {
 					$entry['_wp_store_source'] = true;
