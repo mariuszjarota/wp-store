@@ -190,6 +190,32 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	}
 
 	/**
+	 * Manual checks can resume after each bounded source batch without marking
+	 * an incomplete scan as successful.
+	 *
+	 * @return void
+	 */
+	public function test_manual_check_batches_resume_and_only_finish_after_all_sources() {
+		$this->install_mapping();
+		update_option( 'wp_store_last_check', 321, false );
+
+		$first = WP_Store_Updater::refresh_all( true, 6.0, 0, 1 );
+
+		$this->assertFalse( $first['complete'] );
+		$this->assertSame( 1, $first['next_offset'] );
+		$this->assertSame( 2, $first['total'] );
+		$this->assertSame( 321, get_option( 'wp_store_last_check' ) );
+		$this->assertArrayNotHasKey( 'wp_store_last_check_result', $GLOBALS['wp_store_test_options'] );
+
+		$second = WP_Store_Updater::refresh_all( true, 6.0, $first['next_offset'], 1 );
+
+		$this->assertTrue( $second['complete'] );
+		$this->assertSame( 2, $second['next_offset'] );
+		$this->assertSame( 2, $second['total'] );
+		$this->assertSame( 321, get_option( 'wp_store_last_check' ), 'Batch processing must leave final success recording to the job coordinator.' );
+	}
+
+	/**
 	 * A configured private-source credential reaches the GitHub layer only in encrypted form.
 	 *
 	 * @return void
