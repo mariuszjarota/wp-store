@@ -44,6 +44,77 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 	}
 
 	/**
+	 * Do not offer a public release while its ZIP is still being attached.
+	 *
+	 * @return void
+	 */
+	public function test_release_with_no_assets_waits_for_the_asset_propagation_window() {
+		$release = array(
+			'tag_name'      => 'v2.4.0',
+			'assets'        => array(),
+			'assets_loaded' => true,
+			'via'           => 'release',
+			'published_at'  => gmdate( 'c', 1000 ),
+		);
+
+		$this->assertFalse( WP_Store_Release_Parser::release_is_ready( $release, 1050, 120 ) );
+		$this->assertTrue( WP_Store_Release_Parser::release_is_ready( $release, 1121, 120 ) );
+	}
+
+	/**
+	 * A release asset is not ready until GitHub reports it uploaded and non-empty.
+	 *
+	 * @return void
+	 */
+	public function test_release_asset_must_be_uploaded_before_it_can_be_selected() {
+		$release = array(
+			'tag_name'      => 'v2.4.0',
+			'assets'        => array(
+				array(
+					'name'                 => 'sample-2.4.0.zip',
+					'browser_download_url' => 'https://github.com/ExampleOrg/sample/releases/download/v2.4.0/sample-2.4.0.zip',
+					'state'                => 'new',
+					'size'                 => 0,
+				),
+			),
+			'assets_loaded' => true,
+			'via'           => 'release',
+			'published_at'  => gmdate( 'c', 1000 ),
+		);
+
+		$this->assertFalse( WP_Store_Release_Parser::release_is_ready( $release, 2000, 120 ) );
+		$this->assertSame(
+			'',
+			WP_Store_Release_Parser::pick_package_asset(
+				$release['assets'],
+				'sample',
+				'2.4.0',
+				'https://github.com/ExampleOrg/sample/releases/download/v2.4.0/'
+			)
+		);
+	}
+
+	/**
+	 * Extract and verify the tag from supported GitHub package URL forms.
+	 *
+	 * @return void
+	 */
+	public function test_package_url_tag_is_pinned_to_the_expected_repository() {
+		$this->assertSame(
+			'v2.4.0',
+			WP_Store_Release_Parser::tag_from_package_url( 'https://github.com/ExampleOrg/sample/releases/download/v2.4.0/sample.zip', 'ExampleOrg/sample' )
+		);
+		$this->assertSame(
+			'v2.4.0',
+			WP_Store_Release_Parser::tag_from_package_url( 'https://api.github.com/repos/ExampleOrg/sample/zipball/v2.4.0', 'ExampleOrg/sample' )
+		);
+		$this->assertSame(
+			'',
+			WP_Store_Release_Parser::tag_from_package_url( 'https://github.com/OtherOrg/sample/releases/download/v2.4.0/sample.zip', 'ExampleOrg/sample' )
+		);
+	}
+
+	/**
 	 * The cached offer records the same immutable release reference used for its package.
 	 *
 	 * @return void
