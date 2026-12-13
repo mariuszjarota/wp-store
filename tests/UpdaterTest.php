@@ -610,4 +610,43 @@ final class WP_Store_Updater_Test extends TestCase {
 		WP_Store_Updater::set_blocked( 'wp-smtp/wp-smtp.php', false );
 		$this->assertSame( array(), WP_Store_Updater::blocked() );
 	}
+	/**
+	 * A manifest created from an explicit repository assignment remains the
+	 * authoritative provider even when both repository slug and entry filename differ.
+	 *
+	 * @return void
+	 */
+	public function test_assigned_plugin_uses_repository_slug_and_discovered_entry_for_updates() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'              => $source['id'],
+				'repo_full_name'         => 'ExampleOrg/security-suite',
+				'type'                   => 'plugin',
+				'slug'                   => 'security-suite',
+				'plugin_file'            => 'wp-security/wp-security.php',
+				'repository_plugin_file' => 'repo-main.php',
+			)
+		);
+		$wordpress_offer = (object) array(
+			'slug'        => 'wp-security',
+			'plugin'      => 'wp-security/wp-security.php',
+			'new_version' => '9.9.9',
+			'package'     => 'https://downloads.wordpress.org/plugin/wp-security.9.9.9.zip',
+		);
+		$transient = (object) array(
+			'checked'  => array( 'wp-security/wp-security.php' => '1.5.14' ),
+			'response' => array( 'wp-security/wp-security.php' => $wordpress_offer ),
+		);
+
+		$result = WP_Store_Updater::plugins( $transient );
+
+		$this->assertArrayHasKey( 'wp-security/wp-security.php', $result->response );
+		$this->assertSame( '2.0.0', $result->response['wp-security/wp-security.php']->new_version );
+		$this->assertSame( 'security-suite', $result->response['wp-security/wp-security.php']->slug );
+		$this->assertSame( 'ExampleOrg/security-suite', $result->response['wp-security/wp-security.php']->_wp_store_repository );
+		$this->assertSame( true, $result->response['wp-security/wp-security.php']->_wp_store_source );
+		$this->assertSame( 'repo-main.php', WP_Store_Manifest::by_file( 'wp-security/wp-security.php' )['repository_plugin_file'] );
+	}
+
 }
