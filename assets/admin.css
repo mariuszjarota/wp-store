@@ -262,17 +262,20 @@
 .wps-publisher label{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--wps-muted)}
 
 
-/* Catalog search toolbar — contextual, App Store-style search. */
-.wps-catalog-search{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 18px;padding:8px 10px 8px 14px;border:1px solid rgba(0,0,0,.06);border-radius:14px;background:var(--wps-card);box-shadow:0 1px 3px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.035)}
-.wps-catalog-search>.wps-i{width:19px;height:19px;color:var(--wps-muted)}
-.wps-catalog-search input[type=search]{flex:1;min-width:0;width:100%;height:38px;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--wps-text);font:inherit;font-size:15px;box-shadow:none}
-.wps-catalog-search input[type=search]:focus{outline:0;box-shadow:none}
-.wps-catalog-search:focus-within{border-color:rgba(0,113,227,.55);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
-.wps-catalog-search .wps-btn{height:34px;min-width:82px}
-.wps-search-clear{flex:none;color:var(--wps-blue);font-size:13px;font-weight:600;text-decoration:none}
-.wps-search-clear:hover{color:var(--wps-blue-d);text-decoration:underline}
+/* Catalog toolbar — source chips left, compact App Store-style search right. */
+.wps-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 22px}
+.wps-toolbar .wps-chips{margin:0}
+.wps-toolbar .wps-catalog-search{margin:0 0 0 auto}
+.wps-catalog-search{display:flex;align-items:center;gap:6px;width:260px;max-width:100%;height:32px;padding:0 4px 0 10px;border:1px solid transparent;border-radius:999px;background:rgba(120,120,128,.12);box-shadow:none;transition:width .2s ease,background .15s,border-color .15s,box-shadow .15s}
+.wps-catalog-search>.wps-i{position:static;flex:none;width:15px;height:15px;margin:0;color:var(--wps-muted)}
+.wps-catalog-search input[type=search]{flex:1;min-width:0;width:auto;height:30px;padding:0 2px;border:0;border-radius:0;background:transparent;color:var(--wps-text);font:inherit;font-size:13.5px;line-height:30px;box-shadow:none}
+.wps-catalog-search input[type=search]:focus{outline:0;background:transparent;box-shadow:none}
+.wps-catalog-search:focus-within{width:340px;background:var(--wps-card);border-color:rgba(0,113,227,.55);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+.wps-search-clear{flex:none;color:var(--wps-muted);font-size:12px;font-weight:500;text-decoration:none}
+.wps-search-clear:hover{color:var(--wps-text);text-decoration:underline}
+.wps-search-go{flex:none;height:24px;padding:0 11px;border:0;border-radius:999px;background:var(--wps-blue);color:#fff;font:inherit;font-size:12px;font-weight:600;line-height:24px;cursor:pointer;transition:background .15s}
+.wps-search-go:hover{background:var(--wps-blue-d)}
+.wps-search-go:focus-visible{outline:2px solid var(--wps-blue);outline-offset:2px}
 @media (max-width:600px){
-.wps-catalog-search{gap:7px;padding:7px 8px 7px 11px}
-.wps-catalog-search .wps-btn{min-width:68px;padding:0 12px}
-.wps-catalog-search input[type=search]{font-size:14px}
+.wps-toolbar .wps-catalog-search,.wps-catalog-search:focus-within{width:100%;margin:0}
 }
