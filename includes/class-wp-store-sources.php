@@ -1155,6 +1155,7 @@ final class WP_Store_Sources {
 	 * @param string $source_id Source key.
 	 * @param string $repo_name Repository name (without owner).
 	 * @param string $path      Repository-relative image path.
+	 * @param string $revision  Optional Git blob SHA of the selected icon.
 	 * @return array|WP_Error mime and data.
 	 */
 	public static function asset( $source_id, $repo_name, $path, $revision = '' ) {
@@ -1243,6 +1244,7 @@ final class WP_Store_Sources {
 	 * @param string $source_id Source key.
 	 * @param string $repo_name Repository name.
 	 * @param string $path      Repository-relative image path.
+	 * @param string $revision  Optional Git blob SHA of the selected icon.
 	 * @return string
 	 */
 	public static function asset_url( $source_id, $repo_name, $path, $revision = '' ) {
