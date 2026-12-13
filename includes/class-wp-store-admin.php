@@ -729,19 +729,95 @@ final class WP_Store_Admin {
 		}
 		set_transient( $throttle, time(), 60 );
 
-		$result = WP_Store_Updater::refresh_all( true );
-		require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		require_once ABSPATH . 'wp-admin/includes/theme.php';
-		require_once ABSPATH . 'wp-admin/includes/update.php';
+		$lock_owner = get_option( $lock_key );
+		$stage      = 'initializing';
+		$started    = microtime( true );
+		$correlation_id = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : wp_hash( (string) microtime( true ) );
 
-		// Rebuild native transients from the freshly verified offers. Failed sources
-		// retain their last-known-good offer but are never presented as verified.
-		wp_clean_plugins_cache( true );
-		wp_clean_themes_cache( true );
-		wp_update_plugins();
-		wp_update_themes();
-		$counts = wp_get_update_data();
+		// A single slow HTTP request must not consume the whole PHP-FPM/proxy
+		// window. Apply a request-scoped cap to GitHub and WordPress.org calls;
+		// the updater's own deadline still limits the complete source scan.
+		$http_timeout_filter = static function ( $args, $url ) {
+			unset( $url );
+			if ( ! is_array( $args ) ) {
+				return $args;
+			}
+			$timeout         = isset( $args['timeout'] ) ? (float) $args['timeout'] : 5.0;
+			$args['timeout'] = max( 3.0, min( 5.0, $timeout ) );
+			return $args;
+		};
+		add_filter( 'http_request_args', $http_timeout_filter, 999, 2 );
+
+		// A fatal error must not strand the manual-check lock for its full stale
+		// recovery period. The ownership check prevents deleting a replacement lock.
+		register_shutdown_function(
+			static function () use ( $lock_key, $lock_owner, &$stage, $correlation_id, $started ) {
+				$error = error_get_last();
+				if ( $error && in_array( $error['type'], array( E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR ), true ) ) {
+					error_log(
+						sprintf(
+							'[WP Store] Manual update check %s failed during %s after %.2f seconds: PHP error %d.',
+							$correlation_id,
+						$stage,
+						microtime( true ) - $started,
+						$error['type']
+						)
+					);
+				}
+				if ( get_option( $lock_key ) === $lock_owner ) {
+					delete_option( $lock_key );
+				}
+			}
+		);
+
+		try {
+			$stage  = 'github_sources';
+			$result = WP_Store_Updater::refresh_all( true, 12.0 );
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			require_once ABSPATH . 'wp-admin/includes/theme.php';
+			require_once ABSPATH . 'wp-admin/includes/update.php';
+
+			// Rebuild native transients from the freshly verified offers. Failed sources
+			// retain their last-known-good offer but are never presented as verified.
+			$stage = 'wordpress_plugin_updates';
+			wp_clean_plugins_cache( true );
+			wp_clean_themes_cache( true );
+			wp_update_plugins();
+			$stage = 'wordpress_theme_updates';
+			wp_update_themes();
+			$stage  = 'collecting_update_counts';
+			$counts = wp_get_update_data();
+		} catch ( Throwable $exception ) {
+			error_log(
+				sprintf(
+					'[WP Store] Manual update check %s failed during %s after %.2f seconds: %s',
+					$correlation_id,
+					$stage,
+					microtime( true ) - $started,
+					get_class( $exception )
+				)
+			);
+			delete_option( $lock_key );
+			wp_send_json_error(
+				array(
+					'code'           => 'wp_store_manual_check_internal_error',
+					'correlation_id' => $correlation_id,
+					'message'        => __( 'Kontrola aktualizacji została przerwana przez błąd wewnętrzny. Identyfikator diagnostyczny: ', 'wp-store' ) . $correlation_id,
+				),
+				500
+			);
+		} finally {
+			remove_filter( 'http_request_args', $http_timeout_filter, 999 );
+		}
 		delete_option( $lock_key );
+		error_log(
+			sprintf(
+				'[WP Store] Manual update check %s finished during %s in %.2f seconds.',
+				$correlation_id,
+				$stage,
+				microtime( true ) - $started
+			)
+		);
 
 		$response = array(
 			'plugins'   => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
