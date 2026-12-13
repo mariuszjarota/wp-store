@@ -401,9 +401,7 @@ final class WP_Store_GitHub {
 	private static function record_from_api( $release, $base, $etag ) {
 		$new_tag = isset( $release['tag_name'] ) ? (string) $release['tag_name'] : '';
 		$old_tag = isset( $base['tag_name'] ) ? (string) $base['tag_name'] : '';
-		if ( WP_Store_Release_Parser::is_semver_tag( $new_tag ) && WP_Store_Release_Parser::is_semver_tag( $old_tag )
-			&& version_compare( WP_Store_Release_Parser::normalize_version( $new_tag ), WP_Store_Release_Parser::normalize_version( $old_tag ), '<' )
-		) {
+		if ( WP_Store_Release_Parser::is_older_stable_tag( $new_tag, $old_tag ) ) {
 			// A stale "latest" pointer or out-of-order API response must never
 			// replace a previously verified higher stable release.
 			$base['checked_at'] = time();
@@ -469,6 +467,12 @@ final class WP_Store_GitHub {
 		$probe_due = 'private' !== $visibility || ( $now - (int) ( isset( $record['visibility_at'] ) ? $record['visibility_at'] : 0 ) ) > DAY_IN_SECONDS;
 		if ( $probe_due ) {
 			$tag = self::probe_latest_tag( $full_name );
+			if ( ! is_wp_error( $tag ) && WP_Store_Release_Parser::is_older_stable_tag( $tag, $base['tag_name'] ) ) {
+				// A stale GitHub "latest" redirect must not regress a verified tag.
+				$base['visibility']    = 'public';
+				$base['visibility_at'] = $now;
+				return $base;
+			}
 			if ( ! is_wp_error( $tag ) ) {
 				$base['visibility']    = 'public';
 				$base['visibility_at'] = $now;
