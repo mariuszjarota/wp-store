@@ -34,6 +34,7 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 		$release = array(
 			'tag_name'      => 'v2.4.0',
 			'assets_loaded' => true,
+			'via'           => 'tags',
 		);
 
 		$this->assertTrue( WP_Store_Release_Parser::release_is_ready( $release ) );
@@ -92,6 +93,55 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 				'https://github.com/ExampleOrg/sample/releases/download/v2.4.0/'
 			)
 		);
+	}
+
+	/**
+	 * Do not treat a release as ready while any ZIP asset is still uploading.
+	 *
+	 * @return void
+	 */
+	public function test_release_waits_for_every_zip_asset_to_finish_uploading() {
+		$release = array(
+			'tag_name'      => 'v2.4.0',
+			'assets_loaded' => true,
+			'via'           => 'release',
+			'assets'        => array(
+				array(
+					'name'                 => 'sample-2.4.0.zip',
+					'browser_download_url' => 'https://github.com/ExampleOrg/sample/releases/download/v2.4.0/sample-2.4.0.zip',
+					'state'                => 'uploaded',
+					'size'                 => 1024,
+				),
+				array(
+					'name'                 => 'sample-addon-2.4.0.zip',
+					'browser_download_url' => 'https://github.com/ExampleOrg/sample/releases/download/v2.4.0/sample-addon-2.4.0.zip',
+					'state'                => 'new',
+					'size'                 => 0,
+				),
+			),
+		);
+
+		$this->assertFalse( WP_Store_Release_Parser::release_is_ready( $release, 2000, 120 ) );
+		$release['assets'][1]['state'] = 'uploaded';
+		$release['assets'][1]['size']  = 512;
+
+		$this->assertTrue( WP_Store_Release_Parser::release_is_ready( $release, 2000, 120 ) );
+	}
+
+	/**
+	 * Refresh incomplete release details only after the cooldown has elapsed.
+	 *
+	 * @return void
+	 */
+	public function test_incomplete_release_details_respect_the_thirty_second_cooldown() {
+		$release = array(
+			'tag_name'          => 'v2.4.0',
+			'assets_loaded'     => false,
+			'details_attempt_at' => 1000,
+		);
+
+		$this->assertFalse( WP_Store_Release_Parser::should_refresh_release_details( $release, 1029, 30 ) );
+		$this->assertTrue( WP_Store_Release_Parser::should_refresh_release_details( $release, 1031, 30 ) );
 	}
 
 	/**
