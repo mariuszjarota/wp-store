@@ -282,7 +282,8 @@ final class WP_Store_Sources {
 	public static function set_enabled( $id, $enabled ) {
 		$enabled = (bool) $enabled;
 		if ( 'wordpress.org' === sanitize_key( $id ) ) {
-			$settings          = get_option( 'wp_store_settings', array() );
+			$settings = get_option( 'wp_store_settings', array() );
+			$settings = is_array( $settings ) ? $settings : array();
 			$settings['wporg'] = $enabled;
 			update_option( 'wp_store_settings', $settings, false );
 			return array(
@@ -334,26 +335,6 @@ final class WP_Store_Sources {
 		}
 		self::purge_caches( $id );
 		unset( $sources[ $id ] );
-		update_option( self::OPT, $sources, false );
-		return true;
-	}
-
-	/**
-	 * Store priorities 10, 20, 30… in the given order.
-	 *
-	 * @param array $ordered_ids Source keys from the highest to the lowest priority.
-	 * @return true
-	 */
-	public static function reorder( $ordered_ids ) {
-		$sources  = self::all();
-		$priority = 10;
-		foreach ( (array) $ordered_ids as $id ) {
-			$id = sanitize_key( $id );
-			if ( isset( $sources[ $id ] ) ) {
-				$sources[ $id ]['priority'] = $priority;
-				$priority                  += 10;
-			}
-		}
 		update_option( self::OPT, $sources, false );
 		return true;
 	}
