@@ -447,6 +447,41 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 	}
 
 	/**
+	 * A completed native plugin step atomically persists the next stage and releases its lease.
+	 *
+	 * @return void
+	 */
+	public function test_step_checkpoint_persists_next_stage_with_compare_and_swap(): void {
+		$job_id = 'job-progress';
+		$job    = array(
+			'id'        => $job_id,
+			'user_id'   => 1,
+			'created'   => time() - 1,
+			'updated'   => time() - 1,
+			'stage'     => 'plugins',
+			'offset'    => 1,
+			'checked'   => 1,
+			'available' => 0,
+			'total'     => 1,
+			'limited'   => false,
+			'errors'    => array(),
+		);
+		add_option( 'wp_store_manual_check_job', $job, '', false );
+		$_POST['job_id'] = $job_id;
+
+		$response     = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
+		$stored_job   = get_option( 'wp_store_manual_check_job' );
+
+		$this->assertTrue( $response->success );
+		$this->assertSame( 200, $response->status );
+		$this->assertSame( 'themes', $response->data['stage'] );
+		$this->assertSame( 'themes', $stored_job['stage'] );
+		$this->assertSame( $job_id, $stored_job['id'] );
+		$this->assertGreaterThanOrEqual( $job['updated'], $stored_job['updated'] );
+		$this->assertFalse( get_option( 'wp_store_manual_check_step_lock', false ) );
+	}
+
+	/**
 	 * A live step lease prevents a second request from running the same job concurrently.
 	 *
 	 * @return void
