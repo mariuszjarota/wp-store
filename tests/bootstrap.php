@@ -123,7 +123,8 @@ function get_option( $key, $default_value = false ) {
  * @param mixed  $value Option value.
  * @return bool
  */
-function update_option( $key, $value ) {
+function update_option( $key, $value, $autoload = null ) {
+	unset( $autoload );
 	$GLOBALS['wp_store_test_options'][ $key ] = $value;
 	return true;
 }
