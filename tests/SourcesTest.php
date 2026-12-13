@@ -253,6 +253,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ) ) );
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-plugin' ) ) ) );
 		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array( 'topics' => array( 'wordpress-theme' ) ), array( 'index.php' => 'file' ), array(), "/*\nTheme Name: Example Theme\n*/" ) );
+		$this->assertSame( 'theme', WP_Store_Sources::classify_repository( array(), array( 'templates/index.html' => 'file' ), array(), "/*\nTheme Name: Block Theme\n*/" ) );
 	}
 
 	/**
@@ -264,6 +265,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\nTheme Name: Conflicting Theme\n*/", "<?php\n/*\nPlugin Name: Example Plugin\n*/" ) );
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n// Plugin Name: Malformed\n" ) );
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n/* Plugin Name:    */\n" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n/* Plugin Name: Invalid Syntax\n*/\nfunction (\n" ) );
 	}
 
 	/**
@@ -272,7 +274,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_generic_repository_is_excluded_from_both_catalog_types() {
-		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'name' => 'selfhosted-runner-kit' ) ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'name' => 'selfhosted-runner-kit', 'description' => 'Containerized GitHub Actions self-hosted runner toolkit' ) ) );
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array( 'name' => 'generic-tooling', 'topics' => array( 'wordpress-plugin' ) ) ) );
 	}
 
