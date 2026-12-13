@@ -211,7 +211,11 @@
 
 			var facts         = slot( 'facts' );
 			facts.textContent = '';
-			fact( facts, t.version, app.version ? 'v' + String( app.version ).replace( /^[vV]/, '' ) : '' );
+			var versionFact = app.version ? 'v' + String( app.version ).replace( /^[vV]/, '' ) : '';
+			if ( app.versionStatusLabel ) {
+				versionFact += ' · ' + app.versionStatusLabel;
+			}
+			fact( facts, t.version, versionFact );
 			fact( facts, t.source, app.source );
 			fact( facts, t.priority, app.priority === 9999 ? 'WordPress.org' : String( app.priority ) );
 			fact( facts, t.installs, app.installs ? app.installs.toLocaleString() + '+' : '' );
