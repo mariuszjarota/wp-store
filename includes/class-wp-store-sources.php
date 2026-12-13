@@ -1193,6 +1193,17 @@ final class WP_Store_Sources {
 		if ( '' === $description && ! empty( $headers['description'] ) ) {
 			$description = $headers['description'];
 		}
+		if ( $asset_problem && is_array( $cached ) && ! empty( $cached['valid'] )
+			&& isset( $cached['type'], $cached['plugin_file'] )
+			&& $cached['type'] === $type
+			&& $cached['plugin_file'] === $inspection['plugin_file']
+		) {
+			// Preserve only the last-known image when GitHub cannot resolve its new
+			// revision. Type and entry-file metadata always come from this validation.
+			$image          = isset( $cached['image'] ) ? $cached['image'] : '';
+			$image_asset    = isset( $cached['image_asset'] ) ? $cached['image_asset'] : '';
+			$image_revision = isset( $cached['image_revision'] ) ? $cached['image_revision'] : '';
+		}
 		$metadata = array(
 			'schema'         => self::META_SCHEMA,
 			'valid'          => true,
