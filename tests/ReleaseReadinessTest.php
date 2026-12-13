@@ -45,6 +45,24 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 	}
 
 	/**
+	 * Private repository source archives are ready without public release assets.
+	 *
+	 * @return void
+	 */
+	public function test_private_release_readiness_does_not_depend_on_public_assets() {
+		$release = array(
+			'tag_name'      => 'v2.4.0',
+			'assets_loaded' => true,
+			'visibility'    => 'private',
+			'assets'        => array(),
+		);
+
+		$this->assertTrue( WP_Store_Release_Parser::release_is_ready( $release ) );
+		$release['assets_loaded'] = false;
+		$this->assertFalse( WP_Store_Release_Parser::release_is_ready( $release ) );
+	}
+
+	/**
 	 * Do not offer a public release while its ZIP is still being attached.
 	 *
 	 * @return void
