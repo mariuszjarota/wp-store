@@ -323,7 +323,7 @@ final class WP_Store_Updater {
 	 * @param array $mapping       Resource mapping.
 	 * @param bool  $allow_network Whether GitHub may be contacted; false serves caches only.
 	 * @param bool  $force         Revalidate even when the cached offer is fresh.
-	 * @param array $error        Optional sanitized verification error output.
+	 * @param array|false|null $error Optional sanitized verification error output.
 	 * @param bool  $strict       Do not fall back to stale data after a verification error.
 	 * @return array|false
 	 */
