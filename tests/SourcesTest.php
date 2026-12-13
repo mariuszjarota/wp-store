@@ -288,7 +288,8 @@ final class WP_Store_Sources_Test extends TestCase {
 	 */
 	public function test_repository_plugin_header_classifies_plugin() {
 		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array(), "/*\nTheme Name: Conflicting Theme\n*/", "<?php\n/*\nPlugin Name: Example Plugin\n*/" ) );
-		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n// Plugin Name: Malformed\n" ) );
+		$this->assertSame( 'plugin', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n// Plugin Name: Line Comment Plugin\n" ) );
+		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n$label = 'Plugin Name: Not a header';\n" ) );
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n/* Plugin Name:    */\n" ) );
 		$this->assertSame( '', WP_Store_Sources::classify_repository( array(), array(), array(), '', "<?php\n/* Plugin Name: Invalid Syntax\n*/\nfunction (\n" ) );
 	}
