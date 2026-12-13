@@ -218,7 +218,7 @@ final class WP_Store_Updater {
 
 			$limited_until = WP_Store_GitHub::limited_until( $source );
 			if ( $limited_until > 0 ) {
-				$result['limited'] = true;
+				$result['limited']  = true;
 				$result['errors'][] = array(
 					'code'       => 'wp_store_github_rate_limited',
 					'repository' => $repo,
@@ -320,11 +320,11 @@ final class WP_Store_Updater {
 	/**
 	 * Retrieve a valid GitHub release and package URL.
 	 *
-	 * @param array $mapping       Resource mapping.
-	 * @param bool  $allow_network Whether GitHub may be contacted; false serves caches only.
-	 * @param bool  $force         Revalidate even when the cached offer is fresh.
+	 * @param array            $mapping       Resource mapping.
+	 * @param bool             $allow_network Whether GitHub may be contacted; false serves caches only.
+	 * @param bool             $force         Revalidate even when the cached offer is fresh.
 	 * @param array|false|null $error Optional sanitized verification error output.
-	 * @param bool  $strict       Do not fall back to stale data after a verification error.
+	 * @param bool             $strict       Do not fall back to stale data after a verification error.
 	 * @return array|false
 	 */
 	private static function offer( $mapping, $allow_network = true, $force = false, &$error = null, $strict = false ) {

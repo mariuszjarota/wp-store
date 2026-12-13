@@ -17,15 +17,15 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options']         = array();
-		$GLOBALS['wp_store_test_transients']      = array();
-		$GLOBALS['wp_store_test_site_transients'] = array();
-		$GLOBALS['wp_store_test_release_calls']   = 0;
-		$GLOBALS['wp_store_test_release_force']   = false;
-		$GLOBALS['wp_store_test_release_strict']  = false;
+		$GLOBALS['wp_store_test_options']          = array();
+		$GLOBALS['wp_store_test_transients']       = array();
+		$GLOBALS['wp_store_test_site_transients']  = array();
+		$GLOBALS['wp_store_test_release_calls']    = 0;
+		$GLOBALS['wp_store_test_release_force']    = false;
+		$GLOBALS['wp_store_test_release_strict']   = false;
 		$GLOBALS['wp_store_test_no_release_until'] = 0;
 		$GLOBALS['wp_store_test_limited_sources']  = array();
-		$GLOBALS['wp_store_test_release']         = array(
+		$GLOBALS['wp_store_test_release']          = array(
 			'tag_name' => 'v2.0.0',
 			'html_url' => 'https://github.com/ExampleOrg/sample/releases/tag/v2.0.0',
 		);
@@ -37,9 +37,9 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 * @return void
 	 */
 	protected function tearDown(): void {
-		$GLOBALS['wp_store_test_limited_sources'] = array();
+		$GLOBALS['wp_store_test_limited_sources']  = array();
 		$GLOBALS['wp_store_test_no_release_until'] = 0;
-		$GLOBALS['wp_store_test_release_token'] = '';
+		$GLOBALS['wp_store_test_release_token']    = '';
 	}
 
 	/**
@@ -68,16 +68,16 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_forced_check_bypasses_cached_offer_and_detects_new_release() {
-		$source = $this->install_mapping();
+		$source    = $this->install_mapping();
 		$cache_key = 'wps_update_offer_' . md5( $source['id'] . '|exampleorg/sample|sample|plugin' );
 		set_transient(
 			$cache_key,
 			array(
-				'version' => '1.5.0',
-				'tag' => 'v1.5.0',
-				'source_id' => $source['id'],
+				'version'    => '1.5.0',
+				'tag'        => 'v1.5.0',
+				'source_id'  => $source['id'],
 				'repository' => 'ExampleOrg/sample',
-				'package' => 'https://api.github.com/repos/ExampleOrg/sample/zipball/v1.5.0',
+				'package'    => 'https://api.github.com/repos/ExampleOrg/sample/zipball/v1.5.0',
 			),
 			5 * MINUTE_IN_SECONDS
 		);
@@ -120,15 +120,15 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 		$source = $this->install_mapping();
 		update_option( 'wp_store_last_check', 123, false );
 		$GLOBALS['wp_store_test_release'] = new WP_Error( 'wp_store_github_rate_limit', 'Sensitive response details must not be exposed.' );
-		$cache_key = 'wps_update_offer_' . md5( $source['id'] . '|exampleorg/sample|sample|plugin' );
+		$cache_key                        = 'wps_update_offer_' . md5( $source['id'] . '|exampleorg/sample|sample|plugin' );
 		set_transient(
 			$cache_key . '_stale',
 			array(
-				'version' => '1.5.0',
-				'tag' => 'v1.5.0',
-				'source_id' => $source['id'],
+				'version'    => '1.5.0',
+				'tag'        => 'v1.5.0',
+				'source_id'  => $source['id'],
 				'repository' => 'ExampleOrg/sample',
-				'package' => 'https://api.github.com/repos/ExampleOrg/sample/zipball/v1.5.0',
+				'package'    => 'https://api.github.com/repos/ExampleOrg/sample/zipball/v1.5.0',
 			),
 			DAY_IN_SECONDS
 		);

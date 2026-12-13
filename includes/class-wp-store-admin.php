@@ -715,7 +715,7 @@ final class WP_Store_Admin {
 			delete_option( $lock_key );
 		}
 		if ( ! add_option( $lock_key, time(), '', false ) ) {
-			$lock_start = absint( get_option( $lock_key, time() ) );
+			$lock_start  = absint( get_option( $lock_key, time() ) );
 			$retry_after = max( 1, 120 - ( time() - $lock_start ) );
 			wp_send_json_error(
 				array(
@@ -761,7 +761,7 @@ final class WP_Store_Admin {
 				}
 			}
 			$error_codes = array_unique( $error_codes );
-			$reason       = __( 'błąd weryfikacji źródła GitHub', 'wp-store' );
+			$reason      = __( 'błąd weryfikacji źródła GitHub', 'wp-store' );
 			if ( array_intersect( array( 'wp_store_github_rate_limit', 'wp_store_github_web_limited', 'wp_store_github_rate_limited' ), $error_codes ) ) {
 				$reason = __( 'limit zapytań GitHub został osiągnięty', 'wp-store' );
 			} elseif ( array_intersect( array( 'wp_store_github_auth', 'wp_store_github_forbidden', 'wp_store_token_decrypt' ), $error_codes ) ) {
