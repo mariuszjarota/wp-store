@@ -634,13 +634,15 @@ final class WP_Store_Views {
 	 */
 	private static function sheet_data( $item, $type, $state ) {
 		$source_label = 'wordpress.org' === $item['source'] ? 'WordPress.org' : $item['repo'];
-		$payload      = array(
-			'name'        => $item['name'],
-			'author'      => wp_strip_all_tags( (string) $item['author'] ),
-			'version'           => (string) $item['version'],
-			'versionStatus'     => isset( $item['version_status'] ) ? (string) $item['version_status'] : '',
-			'installedVersion'  => ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '',
-			'description' => wp_strip_all_tags( (string) $item['description'] ),
+		$version_status = isset( $item['version_status'] ) ? (string) $item['version_status'] : '';
+		$payload        = array(
+			'name'                => $item['name'],
+			'author'              => wp_strip_all_tags( (string) $item['author'] ),
+			'version'             => (string) $item['version'],
+			'versionStatus'       => $version_status,
+			'versionStatusLabel'  => 'installed' === $version_status ? __( 'Zainstalowana', 'wp-store' ) : ( 'available' === $version_status ? __( 'W repozytorium', 'wp-store' ) : '' ),
+			'installedVersion'    => ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '',
+			'description'         => wp_strip_all_tags( (string) $item['description'] ),
 			'tags'        => array_slice( array_map( 'strval', (array) $item['tags'] ), 0, 8 ),
 			'source'      => $source_label,
 			'priority'    => (int) $item['priority'],
@@ -735,6 +737,8 @@ final class WP_Store_Views {
 		}
 		if ( isset( $item['version_status'] ) && 'installed' === $item['version_status'] ) {
 			$meta[] = __( 'Zainstalowana', 'wp-store' );
+		} elseif ( isset( $item['version_status'] ) && 'available' === $item['version_status'] ) {
+			$meta[] = __( 'W repozytorium', 'wp-store' );
 		}
 		echo '<article class="wps-row" data-wps-app="' . esc_attr( self::sheet_data( $item, $type, $state ) ) . '" tabindex="0">';
 		self::app_icon( $item['name'], $item['image'] );
