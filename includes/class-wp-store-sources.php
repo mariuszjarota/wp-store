@@ -711,8 +711,8 @@ final class WP_Store_Sources {
 	 */
 	public static function classify_repository( $repository, $root = array(), $manifest = array(), $style_content = '', $plugin_content = '' ) {
 		unset( $repository );
-		$plugin_valid = self::valid_plugin_header( $plugin_content );
-		$theme_valid  = self::valid_theme_header( $style_content )
+		$plugin_valid = self::is_valid_plugin_entry( $plugin_content );
+		$theme_valid  = self::is_valid_theme_stylesheet( $style_content )
 			&& ( ( isset( $root['index.php'] ) && 'file' === $root['index.php'] )
 				|| ( isset( $root['templates/index.html'] ) && 'file' === $root['templates/index.html'] ) );
 
@@ -737,7 +737,7 @@ final class WP_Store_Sources {
 	 * @param string $content Candidate PHP file contents.
 	 * @return bool
 	 */
-	private static function valid_plugin_header( $content ) {
+	public static function is_valid_plugin_entry( $content ) {
 		$full_content = (string) $content;
 		$content      = substr( $full_content, 0, 8192 );
 		$headers = self::parse_headers( $content, 'plugin' );
@@ -761,7 +761,7 @@ final class WP_Store_Sources {
 	 * @param string $content Root style.css contents.
 	 * @return bool
 	 */
-	private static function valid_theme_header( $content ) {
+	public static function is_valid_theme_stylesheet( $content ) {
 		$content = substr( (string) $content, 0, 8192 );
 		return isset( self::parse_headers( $content, 'theme' )['name'] )
 			&& '' !== trim( self::parse_headers( $content, 'theme' )['name'] )
@@ -949,12 +949,12 @@ final class WP_Store_Sources {
 			$result['error'] = $php;
 		}
 		$result['style'] = is_string( $style ) ? $style : '';
-		if ( is_string( $php ) && self::valid_plugin_header( $php ) ) {
+		if ( is_string( $php ) && self::is_valid_plugin_entry( $php ) ) {
 			$result['plugin']      = $php;
 			$result['plugin_file'] = $main;
 		}
 
-		$has_plugin_header = self::valid_plugin_header( $result['plugin'] );
+		$has_plugin_header = self::is_valid_plugin_entry( $result['plugin'] );
 		$has_theme_header  = isset( self::parse_headers( $result['style'], 'theme' )['name'] );
 		if ( ( ! $has_plugin_header || $has_theme_header ) && null === $result['error'] ) {
 			if ( ! $private ) {
@@ -968,7 +968,7 @@ final class WP_Store_Sources {
 					continue;
 				}
 				$content = self::read_file( $source, $repository, $path );
-				if ( is_string( $content ) && self::valid_plugin_header( $content ) ) {
+				if ( is_string( $content ) && self::is_valid_plugin_entry( $content ) ) {
 					$result['plugin']      = $content;
 					$result['plugin_file'] = $path;
 					break;
