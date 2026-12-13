@@ -162,11 +162,11 @@ final class WP_Store_Release_Readiness_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_download_retry_statuses_are_bounded_to_transient_http_errors() {
-		foreach ( array( 404, 408, 425, 429, 500, 502, 503, 504 ) as $status ) {
+		foreach ( array( 404, 408, 425, 500, 502, 503, 504 ) as $status ) {
 			$this->assertTrue( WP_Store_Release_Parser::retryable_download_status( $status ), (string) $status );
 		}
 
-		foreach ( array( 200, 400, 401, 403, 410 ) as $status ) {
+		foreach ( array( 200, 400, 401, 403, 410, 429 ) as $status ) {
 			$this->assertFalse( WP_Store_Release_Parser::retryable_download_status( $status ), (string) $status );
 		}
 	}
