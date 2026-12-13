@@ -372,6 +372,25 @@ final class WP_Store_GitHub {
 	}
 
 	/**
+	 * Mark a package reference as temporarily unavailable and schedule metadata refresh.
+	 *
+	 * @param string $full_name Owner/repository.
+	 * @param string $tag       Exact release tag used by the failed download.
+	 * @return void
+	 */
+	public static function mark_package_unavailable( $full_name, $tag ) {
+		$cache_key = self::release_key( $full_name );
+		$record    = get_transient( $cache_key );
+		if ( ! is_array( $record ) || empty( $record['tag_name'] ) || ! hash_equals( (string) $record['tag_name'], (string) $tag ) ) {
+			return;
+		}
+		$record['assets']            = array();
+		$record['assets_loaded']     = false;
+		$record['details_attempt_at'] = time();
+		set_transient( $cache_key, $record, 14 * DAY_IN_SECONDS );
+	}
+
+	/**
 	 * Convert a REST API release into a stored record.
 	 *
 	 * @param array  $release Decoded API response.
