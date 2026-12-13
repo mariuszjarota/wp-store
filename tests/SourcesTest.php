@@ -117,6 +117,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'source_id' => $source['id'],
 				'repo'      => 'sample-plugin',
 				'type'      => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 			),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time();
@@ -137,6 +138,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'source_id' => $source['id'],
 				'repo'      => 'sample-plugin',
 				'type'      => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
 			),
 		);
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_refreshed_' . md5( $source['id'] ) ] = time() - 12 * HOUR_IN_SECONDS - 1;
