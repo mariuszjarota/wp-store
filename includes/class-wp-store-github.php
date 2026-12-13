@@ -462,7 +462,7 @@ final class WP_Store_GitHub {
 				$base['visibility']    = 'public';
 				$base['visibility_at'] = $now;
 				if ( '' !== $tag && $tag === $base['tag_name'] ) {
-					$needs_details = ! $light && ! WP_Store_Release_Parser::release_is_ready( $base ) && $now - (int) ( isset( $base['details_attempt_at'] ) ? $base['details_attempt_at'] : 0 ) > 30;
+					$needs_details = ! $light && WP_Store_Release_Parser::should_refresh_release_details( $base, $now, 30 );
 					if ( ! $needs_details ) {
 						return $base;
 					}
