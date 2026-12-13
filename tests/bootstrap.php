@@ -358,6 +358,7 @@ require dirname( __DIR__ ) . '/includes/class-wp-store-zip.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-sources.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-manifest.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-release-parser.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-package-retry.php';
 
 require __DIR__ . '/class-wp-store-github.php';
 
