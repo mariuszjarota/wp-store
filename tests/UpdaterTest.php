@@ -146,7 +146,8 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
-	 * Add a mapped GitHub plugin to a transient that WordPress already cached.
+	 * A pinned GitHub plugin replaces a conflicting WordPress.org offer and
+	 * remains updateable even when its catalog source is disabled.
 	 *
 	 * @return void
 	 */
@@ -161,9 +162,16 @@ final class WP_Store_Updater_Test extends TestCase {
 				'plugin_file'    => 'sample/sample.php',
 			)
 		);
+		WP_Store_Sources::set_enabled( $source['id'], false );
+		$wordpress_offer = (object) array(
+			'slug'        => 'sample',
+			'plugin'      => 'sample/sample.php',
+			'new_version' => '9.9.9',
+			'package'     => 'https://downloads.wordpress.org/plugin/sample.9.9.9.zip',
+		);
 		$transient = (object) array(
 			'checked'  => array( 'sample/sample.php' => '1.0.0' ),
-			'response' => array(),
+			'response' => array( 'sample/sample.php' => $wordpress_offer ),
 		);
 
 		$result = WP_Store_Updater::plugins( $transient );
