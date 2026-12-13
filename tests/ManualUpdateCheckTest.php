@@ -138,6 +138,7 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 		$this->assertTrue( $result['complete'] );
 		$this->assertNotEmpty( $result['errors'] );
 		$this->assertSame( 'wp_store_github_rate_limit', $result['errors'][0]['code'] );
+		$this->assertTrue( $result['limited'], 'an API rate-limit response must set the limited state' );
 		$this->assertSame( 123, get_option( 'wp_store_last_check' ) );
 		$this->assertSame( 'failed', get_option( 'wp_store_last_check_result' ) );
 		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt', 0 ) );

@@ -229,8 +229,12 @@ final class WP_Store_Updater {
 			$error = null;
 			$offer = self::offer( $mapping, true, $force, $error, (bool) $force );
 			if ( false !== $error ) {
+				$error_code = isset( $error['code'] ) ? $error['code'] : 'wp_store_source_check_failed';
+				if ( in_array( $error_code, array( 'wp_store_github_rate_limit', 'wp_store_github_web_limited', 'wp_store_github_rate_limited' ), true ) ) {
+					$result['limited'] = true;
+				}
 				$result['errors'][] = array(
-					'code'       => isset( $error['code'] ) ? $error['code'] : 'wp_store_source_check_failed',
+					'code'       => $error_code,
 					'repository' => $repo,
 				);
 				continue;
