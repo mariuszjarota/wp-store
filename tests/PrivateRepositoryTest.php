@@ -793,7 +793,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 					'templates' => 'dir',
 				)
 			),
-			'/contents/style.css?ref=main' => $this->file( "/*\\nTheme Name: Nested Block Theme\\n*/\\n" ),
+			'/contents/style.css?ref=main' => $this->file( "/*\nTheme Name: Nested Block Theme\n*/\n" ),
 			'/contents/templates?ref=main' => $this->listing( array( 'index.html' => 'file' ) ),
 		);
 		$source = $this->source_with(
