@@ -49,6 +49,7 @@ class WP_Store_Release_Readiness_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_update_offer_keeps_version_tag_source_and_package_in_sync() {
+		$previous_release = $GLOBALS['wp_store_test_release'];
 		$GLOBALS['wp_store_test_release'] = array(
 			'tag_name'      => 'v2.4.0',
 			'release_id'    => 240,
@@ -81,6 +82,7 @@ class WP_Store_Release_Readiness_Test extends TestCase {
 		$this->assertSame( '__self', $offer['source_id'] );
 		$this->assertSame( 'mariuszjarota/wp-store', $offer['repository'] );
 		$this->assertStringContainsString( '/zipball/v2.4.0', $offer['package'] );
+		$GLOBALS['wp_store_test_release'] = $previous_release;
 	}
 
 	/**
