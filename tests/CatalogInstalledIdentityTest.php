@@ -186,6 +186,7 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->invoke_view( 'action', array( $this->item(), 'plugin', $state ) );
 		$action = ob_get_clean();
 		$this->assertStringContainsString( 'Aktualizuj', $action );
+		$this->assertStringContainsString( 'data-type="plugin"', $action );
 		$this->assertStringNotContainsString( 'wp_store_install', $action );
 	}
 

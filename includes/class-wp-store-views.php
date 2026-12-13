@@ -800,7 +800,7 @@ final class WP_Store_Views {
 				}
 				return;
 			}
-			$data = ' data-type=""' . esc_attr( $type ) . '" data-file="' . esc_attr( $state['file'] ) . '"';
+			$data = ' data-type="' . esc_attr( $type ) . '" data-file="' . esc_attr( $state['file'] ) . '"';
 			if ( $state['update'] ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-primary data-wps-action="update"' . $data . '>' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $data is built from escaped attributes above.
 			} elseif ( $state['active'] ) {
