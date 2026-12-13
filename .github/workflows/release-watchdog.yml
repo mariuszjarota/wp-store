@@ -5,6 +5,10 @@ on:
     branches: [main]
   schedule:
     - cron: '17 6 * * *'
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

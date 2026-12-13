@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.3
+Stable tag: 1.9.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,10 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.9.4 =
+* Improve admin notifications with status-aware messages, accessible announcements, hover pause, bounded queue and responsive styling.
+
 
 = 1.9.3 =
 * Fix: the catalog search is now a compact, rounded App Store-style field aligned to the right of the source filters instead of an oversized full-width bar; it stacks full width on narrow screens.
