@@ -164,7 +164,9 @@ final class WP_Store_Release_Parser {
 	/**
 	 * Whether release metadata is complete enough to create an update offer.
 	 *
-	 * @param array $release Normalized release record.
+	 * @param array    $release Normalized release record.
+	 * @param int|null $now Current timestamp for deterministic tests.
+	 * @param int      $asset_grace Seconds to wait for a just-published ZIP asset.
 	 * @return bool
 	 */
 	public static function release_is_ready( $release, $now = null, $asset_grace = 120 ) {
@@ -174,18 +176,20 @@ final class WP_Store_Release_Parser {
 		if ( ! empty( $release['private'] ) || 'tags' === ( isset( $release['via'] ) ? $release['via'] : '' ) ) {
 			return true;
 		}
-		$assets = isset( $release['assets'] ) && is_array( $release['assets'] ) ? $release['assets'] : array();
+		$assets    = isset( $release['assets'] ) && is_array( $release['assets'] ) ? $release['assets'] : array();
+		$zip_found = false;
 		foreach ( $assets as $asset ) {
-			if ( ! is_array( $asset ) ) {
+			if ( ! is_array( $asset ) || empty( $asset['name'] ) || '.zip' !== strtolower( substr( (string) $asset['name'], -4 ) ) ) {
 				continue;
 			}
-			$uploaded = ! isset( $asset['state'] ) || 'uploaded' === $asset['state'];
-			$has_size = ! isset( $asset['size'] ) || absint( $asset['size'] ) > 0;
+			$zip_found = true;
+			$uploaded  = ! isset( $asset['state'] ) || 'uploaded' === $asset['state'];
+			$has_size  = ! isset( $asset['size'] ) || absint( $asset['size'] ) > 0;
 			if ( $uploaded && $has_size ) {
 				return true;
 			}
 		}
-		if ( ! empty( $assets ) ) {
+		if ( $zip_found ) {
 			return false;
 		}
 		// GitHub can expose the release/tag before its build ZIP is attached.
