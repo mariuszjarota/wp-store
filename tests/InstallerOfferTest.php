@@ -89,6 +89,37 @@ final class WP_Store_Installer_Offer_Test extends TestCase {
 	}
 
 	/**
+	 * Reject legacy update transients that do not carry immutable release metadata.
+	 *
+	 * @return void
+	 */
+	public function test_update_offer_rejects_legacy_entries_without_release_provenance() {
+		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
+			'response' => array(
+				'sample/sample.php' => (object) array(
+					'package' => 'https://github.com/ExampleOrg/sample/releases/download/v2.4.0/sample.zip',
+				),
+			),
+		);
+
+		$method = new ReflectionMethod( 'WP_Store_Installer', 'validate_update_offer' );
+		$method->setAccessible( true );
+		$result = $method->invoke(
+			null,
+			'plugin',
+			'sample/sample.php',
+			'https://github.com/ExampleOrg/sample/releases/download/v2.4.0/sample.zip',
+			array(
+				'source_id'      => 'source-123',
+				'repo_full_name' => 'ExampleOrg/sample',
+			)
+		);
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'wp_store_update_offer_legacy', $result->get_error_code() );
+	}
+
+	/**
 	 * Reject source or tag drift even when the repository URL still looks valid.
 	 *
 	 * @return void
