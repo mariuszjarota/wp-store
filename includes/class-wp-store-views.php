@@ -289,13 +289,28 @@ final class WP_Store_Views {
 			self::icon( $item[1] );
 			echo '<span>' . esc_html( $item[0] ) . '</span>';
 			if ( 'updates' === $key ) {
-				/* translators: %d: Number of available updates. */
-				echo '<b class="wps-badge" aria-label="' . esc_attr( sprintf( __( 'Dostępne aktualizacje: %d', 'wp-store' ), $badge ) ) . '">' . esc_html( (string) $badge ) . '</b>';
+				echo self::update_badge( $badge );
 			}
 			echo '</a>';
 		}
 		echo '</nav></aside>';
 	}
+	/**
+	 * Render the Updates notification only when updates are available.
+	 *
+	 * @param int $count Number of pending updates.
+	 * @return string
+	 */
+	private static function update_badge( $count ) {
+		$count = absint( $count );
+		if ( 0 === $count ) {
+			return '';
+		}
+
+		/* translators: %d: Number of available updates. */
+		return '<b class="wps-badge" aria-label="' . esc_attr( sprintf( __( 'Dostępne aktualizacje: %d', 'wp-store' ), $count ) ) . '">' . esc_html( (string) $count ) . '</b>';
+	}
+
 	/**
 	 * First-sync overlay with progress.
 	 *
