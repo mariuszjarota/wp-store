@@ -539,6 +539,20 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$this->assertSame( $content, $again['data'] );
 		$this->assertSame( $calls, count( $GLOBALS['wp_store_test_github_requests'] ) );
 
+		$new_content  = 'PNG-REVISION-TWO';
+		$new_revision = sha1( 'blob ' . strlen( $new_content ) . "\0" . $new_content );
+		set_transient(
+			'wps_repo_meta_' . md5( 'exampleorg/de-img' ),
+			array(
+				'image_asset'    => 'assets/icon.png',
+				'image_revision' => $new_revision,
+			),
+			DAY_IN_SECONDS
+		);
+		$GLOBALS['wp_store_test_github_routes'][ self::API . 'de-img/git/blobs/' . $new_revision ] = $this->file( $new_content );
+		$updated = WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png', $new_revision );
+		$this->assertSame( $new_content, $updated['data'], 'a changed blob must never reuse the previous revision cache' );
+
 		$this->assertInstanceOf(
 			'WP_Error',
 			WP_Store_Sources::asset( $source['id'], 'de-img', 'assets/icon.png', str_repeat( 'a', 40 ) ),
