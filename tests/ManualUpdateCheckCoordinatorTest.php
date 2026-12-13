@@ -33,8 +33,25 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$GLOBALS['wp_store_test_option_updates'] = array();
 		$GLOBALS['wp_store_test_update_data_exception'] = false;
 		$GLOBALS['wpdb'] = new class() {
-			public $options       = 'wp_options';
+			/**
+			 * Test options table name.
+			 *
+			 * @var string
+			 */
+			public $options = 'wp_options';
+
+			/**
+			 * Optional callback invoked before a conditional delete.
+			 *
+			 * @var callable|null
+			 */
 			public $before_delete = null;
+
+			/**
+			 * Optional callback invoked before a conditional update.
+			 *
+			 * @var callable|null
+			 */
 			public $before_update = null;
 
 			/**
