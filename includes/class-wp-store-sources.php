@@ -23,7 +23,7 @@ final class WP_Store_Sources {
 	 *
 	 * @var int
 	 */
-	const META_SCHEMA = 4;
+	const META_SCHEMA = 5;
 
 	/**
 	 * Register default source and background catalog refresh.
@@ -697,37 +697,60 @@ final class WP_Store_Sources {
 	}
 
 	/**
-	 * Classify a repository using explicit WordPress metadata.
+	 * Classify only repositories whose contents prove a WordPress resource type.
 	 *
-	 * An explicit manifest wins, followed by repository topics and the WordPress
-	 * theme header. Ambiguous repositories are plugins, never themes.
+	 * Topics and wp-store.json are hints, never proof. Plugins need a PHP entry
+	 * file with a valid Plugin Name header; themes need style.css and index.php.
 	 *
 	 * @param array  $repository GitHub repository metadata.
 	 * @param array  $root Root directory entries.
 	 * @param array  $manifest Decoded wp-store.json manifest.
 	 * @param string $style_content Root style.css contents.
-	 * @param string $plugin_content Plugin PHP file contents.
-	 * @return string
+	 * @param string $plugin_content Candidate plugin PHP file contents.
+	 * @return string plugin, theme or an empty string.
 	 */
 	public static function classify_repository( $repository, $root = array(), $manifest = array(), $style_content = '', $plugin_content = '' ) {
-		unset( $root );
-		if ( isset( $manifest['type'] ) && in_array( $manifest['type'], array( 'plugin', 'theme' ), true ) ) {
-			return $manifest['type'];
-		}
-		$topics = isset( $repository['topics'] ) && is_array( $repository['topics'] ) ? $repository['topics'] : array();
-		if ( in_array( 'wordpress-plugin', $topics, true ) || in_array( 'wp-plugin', $topics, true ) ) {
+		unset( $repository );
+		$plugin_valid = self::valid_plugin_header( $plugin_content );
+		$theme_valid  = isset( self::parse_headers( $style_content, 'theme' )['name'] )
+			&& isset( $root['index.php'] ) && 'file' === $root['index.php'];
+
+		if ( isset( $manifest['type'] ) && 'plugin' === $manifest['type'] && $plugin_valid ) {
 			return 'plugin';
 		}
-		if ( isset( self::parse_headers( $plugin_content, 'plugin' )['name'] ) ) {
+		if ( isset( $manifest['type'] ) && 'theme' === $manifest['type'] && $theme_valid ) {
+			return 'theme';
+		}
+		if ( $plugin_valid ) {
 			return 'plugin';
 		}
-		if ( in_array( 'wordpress-theme', $topics, true ) || in_array( 'wp-theme', $topics, true ) ) {
+		if ( $theme_valid ) {
 			return 'theme';
 		}
-		if ( isset( self::parse_headers( $style_content, 'theme' )['name'] ) ) {
-			return 'theme';
+		return '';
+	}
+
+	/**
+	 * Validate the actual PHP entry file and its WordPress plugin header.
+	 *
+	 * @param string $content Candidate PHP file contents.
+	 * @return bool
+	 */
+	private static function valid_plugin_header( $content ) {
+		$content = substr( (string) $content, 0, 8192 );
+		if ( ! preg_match( '/^(?:\xEF\xBB\xBF)?\s*<\?php\b/i', $content )
+			|| ! isset( self::parse_headers( $content, 'plugin' )['name'] )
+			|| ! preg_match( '/\/\*[\s\S]{0,8192}?Plugin Name\s*:\s*[^ \t\r\n*][\s\S]*?\*\//i', $content )
+		) {
+			return false;
 		}
-		return 'plugin';
+		try {
+			token_get_all( $content, TOKEN_PARSE );
+		} catch ( ParseError $error ) {
+			unset( $error );
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -911,13 +934,14 @@ final class WP_Store_Sources {
 			$result['error'] = $php;
 		}
 		$result['style'] = is_string( $style ) ? $style : '';
-		if ( is_string( $php ) ) {
+		if ( is_string( $php ) && self::valid_plugin_header( $php ) ) {
 			$result['plugin']      = $php;
 			$result['plugin_file'] = $main;
 		}
 
-		$has_header = isset( self::parse_headers( $result['plugin'], 'plugin' )['name'] ) || isset( self::parse_headers( $result['style'], 'theme' )['name'] );
-		if ( ! $has_header && 'theme' !== $explicit && null === $result['error'] ) {
+		$has_plugin_header = self::valid_plugin_header( $result['plugin'] );
+		$has_theme_header  = isset( self::parse_headers( $result['style'], 'theme' )['name'] );
+		if ( ( ! $has_plugin_header || $has_theme_header ) && null === $result['error'] ) {
 			if ( ! $private ) {
 				$listing = self::list_dir( $source, $repository );
 				if ( is_array( $listing ) ) {
@@ -929,11 +953,9 @@ final class WP_Store_Sources {
 				if ( 'file' !== $kind || false !== strpos( $path, '/' ) || '.php' !== substr( $path, -4 ) || in_array( $path, array( $main, 'index.php', 'uninstall.php' ), true ) ) {
 					continue;
 				}
-				if ( ++$tried > 6 ) {
-					break;
-				}
+				++$tried;
 				$content = self::read_file( $source, $repository, $path );
-				if ( is_string( $content ) && isset( self::parse_headers( $content, 'plugin' )['name'] ) ) {
+				if ( is_string( $content ) && self::valid_plugin_header( $content ) ) {
 					$result['plugin']      = $content;
 					$result['plugin_file'] = $path;
 					break;
@@ -1061,13 +1083,16 @@ final class WP_Store_Sources {
 		$inspection = self::inspect_repository( $source, $repository );
 		$problem    = $inspection['error'];
 		self::track_diagnostic( $source, $repository, $problem );
-		if ( is_wp_error( $problem ) && is_array( $cached ) ) {
-			return $cached;
+		if ( is_wp_error( $problem ) ) {
+			return $problem;
 		}
 		$manifest       = $inspection['manifest'];
 		$style_content  = $inspection['style'];
 		$plugin_content = $inspection['plugin'];
-		$type           = self::classify_repository( $repository, array(), $manifest, $style_content, $plugin_content );
+		$type           = self::classify_repository( $repository, $inspection['files'], $manifest, $style_content, $plugin_content );
+		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
+			return new WP_Error( 'wp_store_repository_unsupported', __( 'This repository does not contain a validated WordPress plugin or theme.', 'wp-store' ) );
+		}
 		$headers        = self::parse_headers( 'theme' === $type ? $style_content : $plugin_content, $type );
 
 		$candidates = 'theme' === $type
@@ -1142,6 +1167,7 @@ final class WP_Store_Sources {
 		}
 		$metadata = array(
 			'schema'         => self::META_SCHEMA,
+			'valid'          => true,
 			'type'           => $type,
 			'image'          => $image,
 			'image_asset'    => $image_asset,
@@ -1380,8 +1406,13 @@ final class WP_Store_Sources {
 				);
 			}
 			$metadata = self::repository_metadata( $source, $repository );
+			if ( is_wp_error( $metadata ) || empty( $metadata['valid'] ) || ! in_array( isset( $metadata['type'] ) ? $metadata['type'] : '', array( 'plugin', 'theme' ), true ) ) {
+				++$processed;
+				continue;
+			}
 			$output[] = array(
 				'source_id'      => $id,
+				'metadata_schema' => self::META_SCHEMA,
 				'owner'          => $source['owner'],
 				'repo'           => $repository['name'],
 				'full'           => $source['owner'] . '/' . $repository['name'],
@@ -1644,6 +1675,12 @@ final class WP_Store_Sources {
 			}
 
 			foreach ( $catalog as $repository ) {
+				if ( ! isset( $repository['metadata_schema'] ) || self::META_SCHEMA !== (int) $repository['metadata_schema']
+					|| ! isset( $repository['type'] ) || ! in_array( $repository['type'], array( 'plugin', 'theme' ), true )
+					|| empty( $repository['label'] ) || ( 'plugin' === $repository['type'] && empty( $repository['plugin_file'] ) )
+				) {
+					continue;
+				}
 				if ( ! empty( $repository['image_asset'] ) && isset( $repository['repo'] ) ) {
 					// Resolved on read so a changed site address never leaves stale image URLs cached.
 					$repository['image'] = self::asset_url( $id, $repository['repo'], $repository['image_asset'], isset( $repository['image_revision'] ) ? $repository['image_revision'] : '' );
