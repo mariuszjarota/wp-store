@@ -713,7 +713,8 @@ final class WP_Store_Sources {
 		unset( $repository );
 		$plugin_valid = self::valid_plugin_header( $plugin_content );
 		$theme_valid  = isset( self::parse_headers( $style_content, 'theme' )['name'] )
-			&& isset( $root['index.php'] ) && 'file' === $root['index.php'];
+			&& ( ( isset( $root['index.php'] ) && 'file' === $root['index.php'] )
+				|| ( isset( $root['templates/index.html'] ) && 'file' === $root['templates/index.html'] ) );
 
 		if ( isset( $manifest['type'] ) && 'plugin' === $manifest['type'] && $plugin_valid ) {
 			return 'plugin';
@@ -948,17 +949,23 @@ final class WP_Store_Sources {
 					$result['files'] = $listing;
 				}
 			}
-			$tried = 0;
 			foreach ( $result['files'] as $path => $kind ) {
 				if ( 'file' !== $kind || false !== strpos( $path, '/' ) || '.php' !== substr( $path, -4 ) || in_array( $path, array( $main, 'index.php', 'uninstall.php' ), true ) ) {
 					continue;
 				}
-				++$tried;
 				$content = self::read_file( $source, $repository, $path );
 				if ( is_string( $content ) && self::valid_plugin_header( $content ) ) {
 					$result['plugin']      = $content;
 					$result['plugin_file'] = $path;
 					break;
+				}
+			}
+		}
+		if ( isset( $result['files']['templates'] ) && 'dir' === $result['files']['templates'] && ! isset( $result['files']['templates/index.html'] ) ) {
+			$templates = self::list_dir( $source, $repository, 'templates' );
+			if ( is_array( $templates ) ) {
+				foreach ( $templates as $path => $kind ) {
+					$result['files'][ 'templates/' . $path ] = $kind;
 				}
 			}
 		}
