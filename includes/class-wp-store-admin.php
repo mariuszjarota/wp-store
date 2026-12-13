@@ -970,10 +970,12 @@ final class WP_Store_Admin {
 			);
 		}
 
-		$stage = isset( $job['stage'] ) ? $job['stage'] : 'github';
-		$timer = static function ( $args ) {
+		$stage         = isset( $job['stage'] ) ? $job['stage'] : 'github';
+		$step_deadline = microtime( true ) + 10.0;
+		$timer         = static function ( $args ) use ( $step_deadline ) {
 			if ( is_array( $args ) ) {
-				$args['timeout'] = max( 0.1, min( 5.0, isset( $args['timeout'] ) ? (float) $args['timeout'] : 5.0 ) );
+				$remaining       = max( 0.1, $step_deadline - microtime( true ) );
+				$args['timeout'] = max( 0.1, min( 5.0, $remaining, isset( $args['timeout'] ) ? (float) $args['timeout'] : 5.0 ) );
 			}
 			return $args;
 		};
@@ -982,7 +984,7 @@ final class WP_Store_Admin {
 
 		try {
 			if ( 'github' === $stage ) {
-				$result            = WP_Store_Updater::refresh_all( true, 0.0, absint( $job['offset'] ), 1 );
+				$result            = WP_Store_Updater::refresh_all( true, 10.0, absint( $job['offset'] ), 1 );
 				$job['checked']   += absint( $result['checked'] );
 				$job['available'] += absint( $result['available'] );
 				$job['total']      = absint( $result['total'] );
