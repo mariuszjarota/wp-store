@@ -604,9 +604,10 @@ final class WP_Store_GitHub {
 	 * @param array  $source    Source credentials.
 	 * @param string $full_name Owner/repository.
 	 * @param string $tag       Optional tag.
+	 * @param bool   $require_release_record Require an exact cached release match for update offers.
 	 * @return string|WP_Error
 	 */
-	public static function package( $source, $full_name, $tag = '' ) {
+	public static function package( $source, $full_name, $tag = '', $require_release_record = false ) {
 		$parts = explode( '/', trim( $full_name, '/' ) );
 		if ( 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) ) {
 			return new WP_Error( 'wp_store_github_repo', __( 'Invalid GitHub repository.', 'wp-store' ) );
@@ -623,8 +624,10 @@ final class WP_Store_GitHub {
 			$tag = (string) $release['tag_name'];
 			$record = get_transient( self::release_key( $full_name ) );
 		}
-		// Never turn a partially propagated release into an installable archive URL.
-		// The exact tag is retained from discovery; the downloader must not resolve "latest".
+		// The update path must never resolve a different cached release than the one it offered.
+		if ( $require_release_record && ! WP_Store_Release_Parser::release_reference_is_ready( $record, $tag ) ) {
+			return new WP_Error( 'wp_store_release_reference_changed', __( 'The GitHub release changed or its package is not ready. Check for updates again before installing.', 'wp-store' ) );
+		}
 		if ( is_array( $record ) && isset( $record['tag_name'] )
 			&& hash_equals( (string) $record['tag_name'], (string) $tag )
 			&& ! WP_Store_Release_Parser::release_is_ready( $record )
