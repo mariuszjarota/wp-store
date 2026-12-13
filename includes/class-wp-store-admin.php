@@ -694,15 +694,13 @@ final class WP_Store_Admin {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
 		}
 
-		$lock_key = 'wp_store_manual_check_lock';
-		$job_key  = 'wp_store_manual_check_job';
-		$job      = get_option( $job_key, array() );
-		$owner    = get_option( $lock_key, false );
-		$now      = time();
+		$job_key = 'wp_store_manual_check_job';
+		$job     = get_option( $job_key, false );
+		$now     = time();
 
-		// Idempotent start: a retry after an ambiguous browser/proxy response must
-		// reconnect to the already-running job before applying the new-job throttle.
-		if ( is_array( $job ) && ! empty( $job['id'] ) && isset( $job['user_id'], $job['updated'] ) && $owner === $job['id'] ) {
+		// The job row itself is the atomic lease. Retrying start after a lost
+		// response reconnects to that row instead of creating parallel work.
+		if ( is_array( $job ) && ! empty( $job['id'] ) && isset( $job['user_id'], $job['updated'] ) ) {
 			$age = max( 0, $now - absint( $job['updated'] ) );
 			if ( $age <= 180 && (int) $job['user_id'] === get_current_user_id() ) {
 				wp_send_json_success(
@@ -713,38 +711,37 @@ final class WP_Store_Admin {
 				);
 			}
 			if ( $age > 180 ) {
-				// Re-read before cleanup so an older request cannot delete a newer job.
-				$latest_job = get_option( $job_key, array() );
-				$latest_owner = get_option( $lock_key, false );
-				if ( is_array( $latest_job ) && isset( $latest_job['id'], $latest_job['updated'] ) && $latest_job['id'] === $job['id'] && $latest_owner === $job['id'] && 180 < $now - absint( $latest_job['updated'] ) ) {
+				// Re-read before expiry cleanup; a newer job must never be deleted.
+				$latest_job = get_option( $job_key, false );
+				if ( is_array( $latest_job ) && $latest_job === $job && 180 < $now - absint( $latest_job['updated'] ) ) {
 					delete_option( $job_key );
-					delete_option( $lock_key );
-				}
-			}
-		} elseif ( false !== $owner ) {
-			// A lock without a corresponding job can only be an interrupted start.
-			// Do not retain it forever: recover it after the same lease as a job.
-			$lock_created = is_array( $owner ) && isset( $owner['created'] ) ? absint( $owner['created'] ) : 0;
-			if ( 0 === $lock_created || 180 < $now - $lock_created ) {
-				if ( get_option( $lock_key, false ) === $owner ) {
-					delete_option( $lock_key );
+					$stale_step = get_option( 'wp_store_manual_check_step_lock', false );
+					if ( is_array( $stale_step ) && isset( $stale_step['job_id'] ) && $stale_step['job_id'] === $job['id'] ) {
+						delete_option( 'wp_store_manual_check_step_lock' );
+					}
 				}
 			}
 		}
 
-		$owner = get_option( $lock_key, false );
-		if ( false !== $owner ) {
-			$existing_job = get_option( $job_key, array() );
-			if ( is_array( $existing_job ) && ! empty( $existing_job['id'] ) && $owner === $existing_job['id'] ) {
-				wp_send_json_error(
-					array(
-						'code'        => 'wp_store_check_in_progress',
-						'retry_after' => 2,
-						'message'     => __( 'Kontrola aktualizacji nadal trwa. Łączę z istniejącą kontrolą.', 'wp-store' ),
-					),
-					409
-				);
+		// Migrate/clean the lock left by the older two-option implementation.
+		$legacy_lock = get_option( 'wp_store_manual_check_lock', false );
+		if ( false !== $legacy_lock ) {
+			$legacy_job = get_option( $job_key, false );
+			if ( ! is_array( $legacy_job ) || empty( $legacy_job['id'] ) || $legacy_lock !== $legacy_job['id'] ) {
+				delete_option( 'wp_store_manual_check_lock' );
 			}
+		}
+
+		$job = get_option( $job_key, false );
+		if ( is_array( $job ) && ! empty( $job['id'] ) ) {
+			wp_send_json_error(
+				array(
+					'code'        => 'wp_store_check_in_progress',
+					'retry_after' => 2,
+					'message'     => __( 'Kontrola aktualizacji nadal trwa. Łączę z istniejącą kontrolą.', 'wp-store' ),
+				),
+				409
+			);
 		}
 
 		$throttle   = 'wps_manual_check';
@@ -780,13 +777,17 @@ final class WP_Store_Admin {
 			'errors'    => array(),
 		);
 
-		// Acquire the unique lock first. add_option() is an atomic insert in
-		// WordPress; an ambiguous competing request will re-read the winner.
-		if ( ! add_option( $lock_key, $job_id, '', false ) ) {
-			$existing_job = get_option( $job_key, array() );
-			$existing_owner = get_option( $lock_key, false );
-			if ( is_array( $existing_job ) && ! empty( $existing_job['id'] ) && $existing_owner === $existing_job['id'] && (int) $existing_job['user_id'] === get_current_user_id() ) {
-				wp_send_json_success( array( 'job_id' => (string) $existing_job['id'], 'stage' => (string) $existing_job['stage'] ) );
+		// add_option is an atomic insert into wp_options. Only one concurrent
+		// starter can reserve the job key; the other callers re-read that job.
+		if ( ! add_option( $job_key, $job, '', false ) ) {
+			$existing_job = get_option( $job_key, false );
+			if ( is_array( $existing_job ) && ! empty( $existing_job['id'] ) && isset( $existing_job['user_id'] ) && (int) $existing_job['user_id'] === get_current_user_id() ) {
+				wp_send_json_success(
+					array(
+						'job_id' => (string) $existing_job['id'],
+						'stage'  => isset( $existing_job['stage'] ) ? (string) $existing_job['stage'] : 'github',
+					)
+				);
 			}
 			wp_send_json_error(
 				array(
@@ -797,8 +798,6 @@ final class WP_Store_Admin {
 				409
 			);
 		}
-
-		update_option( $job_key, $job, false );
 		set_transient( $throttle, $now, 60 );
 		wp_send_json_success( array( 'job_id' => $job_id, 'stage' => 'github' ) );
 	}
@@ -820,9 +819,10 @@ final class WP_Store_Admin {
 		}
 
 		$job_id          = isset( $_POST['job_id'] ) ? sanitize_text_field( wp_unslash( $_POST['job_id'] ) ) : '';
-		$job             = get_option( 'wp_store_manual_check_job', array() );
+		$job_key         = 'wp_store_manual_check_job';
+		$job             = get_option( $job_key, false );
 		$current_user_id = get_current_user_id();
-		if ( '' === $job_id || ! is_array( $job ) || empty( $job['id'] ) || ! isset( $job['user_id'] ) || ! hash_equals( (string) $job['id'], $job_id ) || (int) $job['user_id'] !== $current_user_id ) {
+		if ( '' === $job_id || ! is_array( $job ) || empty( $job['id'] ) || ! isset( $job['user_id'], $job['updated'] ) || ! hash_equals( (string) $job['id'], $job_id ) || (int) $job['user_id'] !== $current_user_id ) {
 			wp_send_json_error(
 				array(
 					'code'    => 'wp_store_check_job_invalid',
@@ -831,14 +831,12 @@ final class WP_Store_Admin {
 				404
 			);
 		}
-
-		$lock_key           = 'wp_store_manual_check_lock';
-		$current_lock_owner = get_option( $lock_key );
-		if ( $current_lock_owner !== $job_id ) {
+		if ( 180 < time() - absint( $job['updated'] ) ) {
 			wp_send_json_error(
 				array(
-					'code'    => 'wp_store_check_lock_lost',
-					'message' => __( 'Utracono blokadę kontroli aktualizacji. Uruchom sprawdzanie ponownie.', 'wp-store' ),
+					'code'        => 'wp_store_check_job_expired',
+					'retry_after' => 1,
+					'message'     => __( 'Kontrola aktualizacji wygasła i zostanie bezpiecznie uruchomiona ponownie.', 'wp-store' ),
 				),
 				409
 			);
@@ -925,7 +923,7 @@ final class WP_Store_Admin {
 
 			if ( 'finalize' !== $job['stage'] ) {
 				$job['updated'] = time();
-				update_option( 'wp_store_manual_check_job', $job, false );
+				update_option( $job_key, $job, false );
 				$held_step_lock = get_option( $step_lock_key, array() );
 				if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
 					delete_option( $step_lock_key );
@@ -949,15 +947,15 @@ final class WP_Store_Admin {
 			if ( empty( $errors ) ) {
 				update_option( 'wp_store_last_check', $finished_at, false );
 			}
-			delete_option( 'wp_store_manual_check_job' );
 			$held_step_lock = get_option( $step_lock_key, array() );
 			if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
 				delete_option( $step_lock_key );
 			}
-			$current_lock_owner = get_option( $lock_key );
-			if ( $current_lock_owner === $job_id ) {
-				delete_option( $lock_key );
+			$current_job = get_option( $job_key, false );
+			if ( is_array( $current_job ) && isset( $current_job['id'] ) && $current_job['id'] === $job_id ) {
+				delete_option( $job_key );
 			}
+			delete_option( 'wp_store_manual_check_lock' );
 			delete_transient( 'wps_manual_check' );
 
 			$response = array(
@@ -993,11 +991,11 @@ final class WP_Store_Admin {
 			if ( $owns_step_lock ) {
 				delete_transient( 'wps_manual_check' );
 				delete_option( $step_lock_key );
-				delete_option( 'wp_store_manual_check_job' );
-				$current_lock_owner = get_option( $lock_key );
-				if ( $current_lock_owner === $job_id ) {
-					delete_option( $lock_key );
+				$latest_job = get_option( $job_key, false );
+				if ( is_array( $latest_job ) && isset( $latest_job['id'] ) && $latest_job['id'] === $job_id ) {
+					delete_option( $job_key );
 				}
+				delete_option( 'wp_store_manual_check_lock' );
 				wp_send_json_error(
 					array(
 						'code'    => 'wp_store_check_stage_failed',
