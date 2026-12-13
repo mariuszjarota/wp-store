@@ -738,8 +738,11 @@ final class WP_Store_Admin {
 		// window. Apply a request-scoped cap to GitHub and WordPress.org calls;
 		// the updater's own deadline still limits the complete source scan.
 		$http_timeout_filter = static function ( $args, $url ) {
-			unset( $url );
 			if ( ! is_array( $args ) ) {
+				return $args;
+			}
+			$host = wp_parse_url( $url, PHP_URL_HOST );
+			if ( ! is_string( $host ) || ! preg_match( '/(^|\\.)(github\\.com|githubusercontent\\.com|wordpress\\.org)$/i', $host ) ) {
 				return $args;
 			}
 			$timeout         = isset( $args['timeout'] ) ? (float) $args['timeout'] : 5.0;
