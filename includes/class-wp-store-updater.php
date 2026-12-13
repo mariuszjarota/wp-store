@@ -238,7 +238,7 @@ final class WP_Store_Updater {
 		$package = '';
 		if ( empty( $release['private'] ) && ! empty( $release['assets'] ) ) {
 			// A release asset is the clean build; fall back to the source archive.
-			$package = esc_url_raw( WP_Store_Release_Parser::pick_package_asset( $release['assets'], $mapping['slug'], $version, 'https://github.com/' . $mapping['repo_full_name'] . '/releases/download/' ) );
+			$package = esc_url_raw( WP_Store_Release_Parser::pick_package_asset( $release['assets'], $mapping['slug'], $version, 'https://github.com/' . $mapping['repo_full_name'] . '/releases/download/' . rawurlencode( (string) $release['tag_name'] ) . '/' ) );
 		}
 		if ( '' === $package ) {
 			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'] );
@@ -425,9 +425,14 @@ final class WP_Store_Updater {
 				$entry = array(
 					'slug'        => $mapping['slug'],
 					'plugin'      => $mapping['plugin_file'],
-					'new_version' => $offer['version'],
-					'url'         => $offer['url'],
-					'package'     => $offer['package'],
+					'new_version'           => $offer['version'],
+					'url'                    => $offer['url'],
+					'package'                => $offer['package'],
+					'_wp_store_source_id'    => $offer['source_id'],
+					'_wp_store_repository'   => $offer['repository'],
+					'_wp_store_release_tag'  => $offer['tag'],
+					'_wp_store_release_id'   => $offer['release_id'],
+					'_wp_store_offer_version'=> $offer['version'],
 				);
 				if ( '__self' !== $mapping['source_id'] ) {
 					$entry['_wp_store_source'] = true;
@@ -466,8 +471,13 @@ final class WP_Store_Updater {
 					'theme'            => $mapping['stylesheet'],
 					'new_version'      => $offer['version'],
 					'url'              => $offer['url'],
-					'package'          => $offer['package'],
-					'_wp_store_source' => true,
+					'package'                 => $offer['package'],
+					'_wp_store_source'        => true,
+					'_wp_store_source_id'     => $offer['source_id'],
+					'_wp_store_repository'    => $offer['repository'],
+					'_wp_store_release_tag'   => $offer['tag'],
+					'_wp_store_release_id'    => $offer['release_id'],
+					'_wp_store_offer_version' => $offer['version'],
 				);
 			}
 		}
