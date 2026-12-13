@@ -599,6 +599,10 @@ require __DIR__ . '/class-wp-store-test-json-response.php';
 
 /**
  * Send a successful JSON response in tests.
+ */
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The test double captures the JSON payload in an exception; it never renders output.
+/**
+ * Send a successful JSON response in tests.
  *
  * @param mixed $data Response payload.
  * @param int   $status_code HTTP status.
@@ -620,6 +624,7 @@ function wp_send_json_success( $data = null, $status_code = null ) {
 function wp_send_json_error( $data = null, $status_code = null ) {
 	throw new WP_Store_Test_Json_Response( false, $data, null === $status_code ? 200 : $status_code );
 }
+// phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped
 
 /**
  * WordPress POST unslashing test double.
