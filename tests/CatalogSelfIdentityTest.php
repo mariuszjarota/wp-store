@@ -117,6 +117,30 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 	}
 
 	/**
+	 * Featured-pick ranking receives the same installed identity as catalog rows.
+	 *
+	 * @return void
+	 */
+	public function test_featured_picks_mark_the_self_repository_as_installed() {
+		$item          = $this->self_item();
+		$item['stars'] = 200;
+		$picks         = $this->invoke_view(
+			'featured_picks',
+			array(
+				'plugin',
+				array( $item ),
+				array(),
+				'github',
+				array( 'mariuszjarota' => array() ),
+				false,
+			)
+		);
+
+		$this->assertCount( 1, $picks );
+		$this->assertTrue( $picks[0]['installed'] );
+	}
+
+	/**
 	 * A verified release newer than the installed version remains an update.
 	 *
 	 * @return void
