@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 define( 'WP_STORE_VERSION', '1.9.4' );
 define( 'WP_STORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WP_STORE_URL', plugin_dir_url( __FILE__ ) );
-foreach ( array( 'crypto', 'release-parser', 'sources', 'manifest', 'github', 'zip', 'installer', 'updater', 'catalog', 'views', 'admin' ) as $wp_store_component ) {
+foreach ( array( 'crypto', 'release-parser', 'package-retry', 'sources', 'manifest', 'github', 'zip', 'installer', 'updater', 'catalog', 'views', 'admin' ) as $wp_store_component ) {
 	require_once WP_STORE_DIR . 'includes/class-wp-store-' . $wp_store_component . '.php';
 }
 add_action(

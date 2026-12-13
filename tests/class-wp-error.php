@@ -14,6 +14,7 @@ class WP_Error {
 	 *
 	 * @param string $code Error code.
 	 * @param string $message Error message.
+	 * @param mixed  $data    Error data.
 	 * @return void
 	 */
 	/**
@@ -31,17 +32,44 @@ class WP_Error {
 	private $messages = array();
 
 	/**
+	 * Stored error data.
+	 *
+	 * @var mixed
+	 */
+	private $data;
+
+	/**
 	 * Construct the test error.
 	 *
 	 * @param string $code Error code.
 	 * @param string $message Error message.
+	 * @param mixed  $data    Error data.
 	 * @return void
 	 */
-	public function __construct( $code = '', $message = '' ) {
+	public function __construct( $code = '', $message = '', $data = null ) {
 		$this->code = $code;
+		$this->data = $data;
 		if ( '' !== $message ) {
 			$this->messages[] = $message;
 		}
+	}
+
+	/**
+	 * Return the stored error message.
+	 *
+	 * @return string
+	 */
+	public function get_error_message() {
+		return isset( $this->messages[0] ) ? $this->messages[0] : '';
+	}
+
+	/**
+	 * Return the stored error data.
+	 *
+	 * @return mixed
+	 */
+	public function get_error_data() {
+		return $this->data;
 	}
 
 	/**

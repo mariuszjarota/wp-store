@@ -52,10 +52,30 @@ final class WP_Store_Zip_Test extends TestCase {
 		$zip->open( $file, ZipArchive::OVERWRITE );
 		$zip->addFromString( 'sample-plugin/sample-plugin.php', "<?php\n/*\nPlugin Name: Sample Plugin\nVersion: 1.0.0\n*/\n" );
 		$zip->close();
-		$this->assertSame( 'sample-plugin', WP_Store_Zip::validate( $file, 'plugin' ) );
+		$this->assertSame( 'sample-plugin', WP_Store_Zip::validate( $file, 'plugin', 'sample-plugin', 'sample-plugin/sample-plugin.php' ) );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
 		unlink( $file );
 	}
+	/**
+	 * Reject an archive whose Plugin Name header is in a different entry file.
+	 *
+	 * @return void
+	 */
+	public function test_rejects_plugin_archive_without_the_installed_entry_file() {
+		$file = tempnam( sys_get_temp_dir(), 'wpstore' );
+		$zip  = new ZipArchive();
+		$zip->open( $file, ZipArchive::OVERWRITE );
+		$zip->addFromString( 'sample-plugin/renamed.php', "<?php\n/*\nPlugin Name: Sample Plugin\n*/\n" );
+		$zip->close();
+
+		$result = WP_Store_Zip::validate( $file, 'plugin', 'sample-plugin', 'sample-plugin/sample-plugin.php' );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'wp_store_zip_plugin_file', $result->get_error_code() );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the temporary test fixture.
+		unlink( $file );
+	}
+
 	/**
 	 * Reject symbolic links in an otherwise valid plugin archive.
 	 *

@@ -197,6 +197,27 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Validate a cached offer before it is exposed to WordPress.
+	 *
+	 * Old cache entries without an immutable tag/source reference are deliberately
+	 * rejected so an upgrade cannot fall back to a moving HEAD archive.
+	 *
+	 * @param mixed $offer   Cached offer.
+	 * @param array $mapping Resource mapping.
+	 * @return bool
+	 */
+	private static function usable_offer( $offer, $mapping ) {
+		if ( ! is_array( $offer ) || empty( $offer['version'] ) || empty( $offer['package'] ) || empty( $offer['tag'] ) || empty( $offer['source_id'] ) || empty( $offer['repository'] ) ) {
+			return false;
+		}
+		if ( (string) $offer['source_id'] !== (string) $mapping['source_id'] || 0 !== strcasecmp( (string) $offer['repository'], (string) $mapping['repo_full_name'] ) ) {
+			return false;
+		}
+		$package_tag = WP_Store_Release_Parser::tag_from_package_url( $offer['package'], $mapping['repo_full_name'] );
+		return '' !== $package_tag && hash_equals( (string) $offer['tag'], $package_tag );
+	}
+
+	/**
 	 * Retrieve a valid GitHub release and package URL.
 	 *
 	 * @param array $mapping       Resource mapping.
@@ -217,44 +238,65 @@ final class WP_Store_Updater {
 		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) . '|' . $resource );
 		$cached    = get_transient( $cache_key );
 		$stale     = get_transient( $cache_key . '_stale' );
-		if ( ! $force && is_array( $cached ) && ! empty( $cached['version'] ) && ! empty( $cached['package'] ) ) {
+		if ( ! $force && self::usable_offer( $cached, $mapping ) ) {
 			return $cached;
 		}
 		if ( ! $allow_network ) {
-			return is_array( $stale ) ? $stale : false;
+			return self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$source = self::source_for( $mapping );
 		if ( ! $source ) {
-			return is_array( $stale ) ? $stale : false;
+			return self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'], $force );
 		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
-			return is_array( $stale ) ? $stale : false;
+			return self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$version = ltrim( (string) $release['tag_name'], 'vV' );
 		if ( ! preg_match( '/^\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) ) {
-			return is_array( $stale ) ? $stale : false;
+			return self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$package = '';
 		if ( empty( $release['private'] ) && ! empty( $release['assets'] ) ) {
 			// A release asset is the clean build; fall back to the source archive.
-			$package = esc_url_raw( WP_Store_Release_Parser::pick_package_asset( $release['assets'], $mapping['slug'], $version, 'https://github.com/' . $mapping['repo_full_name'] . '/releases/download/' ) );
+			$package = esc_url_raw( WP_Store_Release_Parser::pick_package_asset( $release['assets'], $mapping['slug'], $version, 'https://github.com/' . $mapping['repo_full_name'] . '/releases/download/' . rawurlencode( (string) $release['tag_name'] ) . '/' ) );
 		}
 		if ( '' === $package ) {
-			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'] );
+			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'], true );
 			if ( is_wp_error( $package ) ) {
-				return is_array( $stale ) ? $stale : false;
+				return self::usable_offer( $stale, $mapping ) ? $stale : false;
 			}
 		}
 		$offer = array(
-			'version' => $version,
-			'package' => $package,
-			'url'     => isset( $release['html_url'] ) ? $release['html_url'] : '',
-			'notes'   => isset( $release['notes'] ) ? $release['notes'] : '',
+			'version'     => $version,
+			'tag'         => (string) $release['tag_name'],
+			'release_id'  => isset( $release['release_id'] ) ? absint( $release['release_id'] ) : 0,
+			'source_id'   => (string) $mapping['source_id'],
+			'repository'  => (string) $mapping['repo_full_name'],
+			'package'     => $package,
+			'url'         => isset( $release['html_url'] ) ? $release['html_url'] : '',
+			'notes'       => isset( $release['notes'] ) ? $release['notes'] : '',
 		);
 		set_transient( $cache_key, $offer, 5 * MINUTE_IN_SECONDS );
 		set_transient( $cache_key . '_stale', $offer, 7 * DAY_IN_SECONDS );
 		return $offer;
+	}
+
+	/**
+	 * Invalidate an offer after GitHub confirms its package is missing or unusable.
+	 *
+	 * @param array $mapping Resource mapping.
+	 * @return void
+	 */
+	public static function invalidate_offer( $mapping ) {
+		if ( empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
+			return;
+		}
+		$resource  = isset( $mapping['slug'] ) ? strtolower( (string) $mapping['slug'] ) : '';
+		$resource .= '|' . ( isset( $mapping['type'] ) ? (string) $mapping['type'] : '' );
+		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) . '|' . $resource );
+		delete_transient( $cache_key );
+		delete_transient( $cache_key . '_stale' );
 	}
 
 	/**
@@ -414,16 +456,25 @@ final class WP_Store_Updater {
 			}
 			$offer = self::offer( $mapping, $allow_network );
 			if ( ! $offer && ! $allow_network ) {
+				$existing = isset( $transient->response[ $mapping['plugin_file'] ] ) ? (array) $transient->response[ $mapping['plugin_file'] ] : array();
+				if ( ! empty( $existing['_wp_store_source'] ) ) {
+					unset( $transient->response[ $mapping['plugin_file'] ] );
+				}
 				continue;
 			}
 			unset( $transient->response[ $mapping['plugin_file'] ] );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['plugin_file'] ], '>' ) ) {
 				$entry = array(
-					'slug'        => $mapping['slug'],
-					'plugin'      => $mapping['plugin_file'],
-					'new_version' => $offer['version'],
-					'url'         => $offer['url'],
-					'package'     => $offer['package'],
+					'slug'                    => $mapping['slug'],
+					'plugin'                  => $mapping['plugin_file'],
+					'new_version'             => $offer['version'],
+					'url'                     => $offer['url'],
+					'package'                 => $offer['package'],
+					'_wp_store_source_id'     => $offer['source_id'],
+					'_wp_store_repository'    => $offer['repository'],
+					'_wp_store_release_tag'   => $offer['tag'],
+					'_wp_store_release_id'    => $offer['release_id'],
+					'_wp_store_offer_version' => $offer['version'],
 				);
 				if ( '__self' !== $mapping['source_id'] ) {
 					$entry['_wp_store_source'] = true;
@@ -454,16 +505,25 @@ final class WP_Store_Updater {
 			}
 			$offer = self::offer( $mapping, $allow_network );
 			if ( ! $offer && ! $allow_network ) {
+				$existing = isset( $transient->response[ $mapping['stylesheet'] ] ) ? (array) $transient->response[ $mapping['stylesheet'] ] : array();
+				if ( ! empty( $existing['_wp_store_source'] ) ) {
+					unset( $transient->response[ $mapping['stylesheet'] ] );
+				}
 				continue;
 			}
 			unset( $transient->response[ $mapping['stylesheet'] ] );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['stylesheet'] ], '>' ) ) {
 				$transient->response[ $mapping['stylesheet'] ] = array(
-					'theme'            => $mapping['stylesheet'],
-					'new_version'      => $offer['version'],
-					'url'              => $offer['url'],
-					'package'          => $offer['package'],
-					'_wp_store_source' => true,
+					'theme'                   => $mapping['stylesheet'],
+					'new_version'             => $offer['version'],
+					'url'                     => $offer['url'],
+					'package'                 => $offer['package'],
+					'_wp_store_source'        => true,
+					'_wp_store_source_id'     => $offer['source_id'],
+					'_wp_store_repository'    => $offer['repository'],
+					'_wp_store_release_tag'   => $offer['tag'],
+					'_wp_store_release_id'    => $offer['release_id'],
+					'_wp_store_offer_version' => $offer['version'],
 				);
 			}
 		}

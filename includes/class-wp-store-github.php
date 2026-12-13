@@ -348,12 +348,15 @@ final class WP_Store_GitHub {
 	 */
 	private static function public_release( $record ) {
 		return array(
-			'tag_name'     => isset( $record['tag_name'] ) ? $record['tag_name'] : '',
-			'html_url'     => isset( $record['html_url'] ) ? $record['html_url'] : '',
-			'assets'       => isset( $record['assets'] ) && is_array( $record['assets'] ) ? $record['assets'] : array(),
-			'published_at' => isset( $record['published_at'] ) ? $record['published_at'] : '',
-			'notes'        => isset( $record['notes'] ) ? $record['notes'] : '',
-			'private'      => isset( $record['visibility'] ) && 'private' === $record['visibility'],
+			'tag_name'      => isset( $record['tag_name'] ) ? $record['tag_name'] : '',
+			'html_url'      => isset( $record['html_url'] ) ? $record['html_url'] : '',
+			'assets'        => isset( $record['assets'] ) && is_array( $record['assets'] ) ? $record['assets'] : array(),
+			'via'           => isset( $record['via'] ) ? $record['via'] : '',
+			'published_at'  => isset( $record['published_at'] ) ? $record['published_at'] : '',
+			'notes'         => isset( $record['notes'] ) ? $record['notes'] : '',
+			'private'       => isset( $record['visibility'] ) && 'private' === $record['visibility'],
+			'assets_loaded' => ! empty( $record['assets_loaded'] ),
+			'release_id'    => isset( $record['release_id'] ) ? absint( $record['release_id'] ) : 0,
 		);
 	}
 
@@ -366,6 +369,25 @@ final class WP_Store_GitHub {
 	public static function cached_release( $full_name ) {
 		$record = get_transient( self::release_key( $full_name ) );
 		return is_array( $record ) && ! empty( $record['tag_name'] ) ? self::public_release( $record ) : null;
+	}
+
+	/**
+	 * Mark a package reference as temporarily unavailable and schedule metadata refresh.
+	 *
+	 * @param string $full_name Owner/repository.
+	 * @param string $tag       Exact release tag used by the failed download.
+	 * @return void
+	 */
+	public static function mark_package_unavailable( $full_name, $tag ) {
+		$cache_key = self::release_key( $full_name );
+		$record    = get_transient( $cache_key );
+		if ( ! is_array( $record ) || empty( $record['tag_name'] ) || ! hash_equals( (string) $record['tag_name'], (string) $tag ) ) {
+			return;
+		}
+		$record['assets']            = array();
+		$record['assets_loaded']     = false;
+		$record['details_attempt_at'] = time();
+		set_transient( $cache_key, $record, 14 * DAY_IN_SECONDS );
 	}
 
 	/**
@@ -384,6 +406,8 @@ final class WP_Store_GitHub {
 					$assets[] = array(
 						'name'                 => (string) $asset['name'],
 						'browser_download_url' => (string) $asset['browser_download_url'],
+						'state'                => isset( $asset['state'] ) ? (string) $asset['state'] : 'uploaded',
+						'size'                 => isset( $asset['size'] ) ? absint( $asset['size'] ) : 0,
 					);
 				}
 			}
@@ -393,6 +417,7 @@ final class WP_Store_GitHub {
 			$base,
 			array(
 				'tag_name'      => (string) $release['tag_name'],
+				'release_id'    => isset( $release['id'] ) ? absint( $release['id'] ) : 0,
 				'html_url'      => isset( $release['html_url'] ) ? esc_url_raw( (string) $release['html_url'] ) : '',
 				'assets'        => $assets,
 				'published_at'  => isset( $release['published_at'] ) ? (string) $release['published_at'] : '',
@@ -437,7 +462,7 @@ final class WP_Store_GitHub {
 				$base['visibility']    = 'public';
 				$base['visibility_at'] = $now;
 				if ( '' !== $tag && $tag === $base['tag_name'] ) {
-					$needs_details = ! $light && empty( $base['assets_loaded'] ) && $now - (int) ( isset( $base['details_attempt_at'] ) ? $base['details_attempt_at'] : 0 ) > 30 * MINUTE_IN_SECONDS;
+					$needs_details = ! $light && WP_Store_Release_Parser::should_refresh_release_details( $base, $now, 30 );
 					if ( ! $needs_details ) {
 						return $base;
 					}
@@ -558,8 +583,8 @@ final class WP_Store_GitHub {
 		}
 		$ttl     = (int) apply_filters( 'wp_store_release_ttl', 10 * MINUTE_IN_SECONDS, $full_name );
 		$fresh   = ! $force && ! empty( $record['tag_name'] ) && time() - (int) ( isset( $record['checked_at'] ) ? $record['checked_at'] : 0 ) < $ttl;
-		$pending = isset( $record['visibility'] ) && 'public' === $record['visibility'] && empty( $record['assets_loaded'] );
-		$recent  = time() - (int) ( isset( $record['details_attempt_at'] ) ? $record['details_attempt_at'] : 0 ) < 30 * MINUTE_IN_SECONDS;
+		$pending = ! WP_Store_Release_Parser::release_is_ready( self::public_release( $record ) );
+		$recent  = time() - (int) ( isset( $record['details_attempt_at'] ) ? $record['details_attempt_at'] : 0 ) < 30;
 		if ( $fresh && ( $light || ! $pending || $recent ) ) {
 			return self::public_release( $record );
 		}
@@ -598,21 +623,40 @@ final class WP_Store_GitHub {
 	 * @param array  $source    Source credentials.
 	 * @param string $full_name Owner/repository.
 	 * @param string $tag       Optional tag.
+	 * @param bool   $require_release_record Require an exact cached release match for update offers.
 	 * @return string|WP_Error
 	 */
-	public static function package( $source, $full_name, $tag = '' ) {
+	public static function package( $source, $full_name, $tag = '', $require_release_record = false ) {
 		$parts = explode( '/', trim( $full_name, '/' ) );
 		if ( 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) ) {
 			return new WP_Error( 'wp_store_github_repo', __( 'Invalid GitHub repository.', 'wp-store' ) );
 		}
+		$record = get_transient( self::release_key( $full_name ) );
+		$record = is_array( $record ) ? $record : array();
 		if ( '' === $tag ) {
 			$release = self::release( $source, $full_name );
-			if ( ! is_wp_error( $release ) && ! empty( $release['tag_name'] ) ) {
-				$tag = $release['tag_name'];
+			if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
+				if ( $require_release_record ) {
+					return is_wp_error( $release ) ? $release : new WP_Error( 'wp_store_release_not_ready', __( 'The GitHub release has no installable version reference yet.', 'wp-store' ) );
+				}
+				// Manual catalog installs may still use the repository's default branch.
+				$tag = 'HEAD';
+			} else {
+				$tag = (string) $release['tag_name'];
+				$record = get_transient( self::release_key( $full_name ) );
+				$record = is_array( $record ) ? $record : array();
 			}
 		}
-		$tag    = '' !== $tag ? $tag : 'HEAD';
-		$record = get_transient( self::release_key( $full_name ) );
+		// The update path must never resolve a different cached release than the one it offered.
+		if ( $require_release_record && ! WP_Store_Release_Parser::release_reference_is_ready( $record, $tag ) ) {
+			return new WP_Error( 'wp_store_release_reference_changed', __( 'The GitHub release changed or its package is not ready. Check for updates again before installing.', 'wp-store' ) );
+		}
+		if ( is_array( $record ) && isset( $record['tag_name'] )
+			&& hash_equals( (string) $record['tag_name'], (string) $tag )
+			&& ! WP_Store_Release_Parser::release_is_ready( $record )
+		) {
+			return new WP_Error( 'wp_store_release_not_ready', __( 'The GitHub release metadata is still propagating. No update was offered; check again in a few seconds.', 'wp-store' ) );
+		}
 		if ( is_array( $record ) && isset( $record['visibility'] ) && 'public' === $record['visibility'] ) {
 			return WP_Store_Release_Parser::archive_url( $full_name, $tag );
 		}
@@ -653,9 +697,12 @@ final class WP_Store_GitHub {
 	 *
 	 * @param string $url    GitHub package URL.
 	 * @param array  $source Source credentials.
+	 * @param string $type   Resource type for ZIP validation.
+	 * @param string $slug                Expected resource slug.
+	 * @param string $expected_plugin_file Installed plugin entry file.
 	 * @return string|WP_Error
 	 */
-	public static function download( $url, $source ) {
+	public static function download( $url, $source, $type = '', $slug = '', $expected_plugin_file = '' ) {
 		$is_api  = 0 === strpos( $url, 'https://api.github.com/' );
 		$headers = self::headers( $source, $is_api );
 		if ( is_wp_error( $headers ) ) {
@@ -664,38 +711,82 @@ final class WP_Store_GitHub {
 		if ( 0 !== strpos( $url, 'https://api.github.com/repos/' ) && 0 !== strpos( $url, 'https://github.com/' ) ) {
 			return new WP_Error( 'wp_store_package_url', __( 'The package URL is not an allowed GitHub URL.', 'wp-store' ) );
 		}
-		$file = wp_tempnam( $url );
-		if ( ! $file ) {
-			return new WP_Error( 'wp_store_temp_file', __( 'Could not create a temporary package file.', 'wp-store' ) );
-		}
-		$response = wp_safe_remote_get(
-			$url,
-			array(
-				'timeout'             => 120,
-				'redirection'         => 5,
-				'reject_unsafe_urls'  => true,
-				'stream'              => true,
-				'filename'            => $file,
-				'limit_response_size' => 125829120,
-				'headers'             => $headers,
-			)
-		);
-		if ( is_wp_error( $response ) ) {
-			wp_delete_file( $file );
-			return $response;
-		}
-		$status = wp_remote_retrieve_response_code( $response );
-		if ( $status < 200 || $status >= 300 || ! is_file( $file ) || 0 === filesize( $file ) ) {
-			wp_delete_file( $file );
-			return new WP_Error(
-				'wp_store_download_failed',
-				sprintf(
-					/* translators: %d: HTTP response status code. */
-					__( 'GitHub package download failed (HTTP %d).', 'wp-store' ),
+
+		return WP_Store_Package_Retry::run(
+			static function ( $attempt ) use ( $url, $headers, $type, $slug, $expected_plugin_file ) {
+				unset( $attempt );
+				$file = wp_tempnam( $url );
+				if ( ! $file ) {
+					return new WP_Error( 'wp_store_temp_file', __( 'Could not create a temporary package file.', 'wp-store' ) );
+				}
+				$response = wp_safe_remote_get(
+					$url,
+					array(
+						'timeout'             => 120,
+						'redirection'         => 5,
+						'reject_unsafe_urls'  => true,
+						'stream'              => true,
+						'filename'            => $file,
+						'limit_response_size' => 125829120,
+						'headers'             => $headers,
+					)
+				);
+				if ( is_wp_error( $response ) ) {
+					wp_delete_file( $file );
+					return new WP_Error(
+						'wp_store_download_transport',
+						sprintf(
+							/* translators: %s: transport error. */
+							__( 'GitHub package request failed: %s', 'wp-store' ),
+						$response->get_error_message()
+					),
+					array( 'retryable' => true )
+					);
+				}
+				$status = (int) wp_remote_retrieve_response_code( $response );
+				if ( $status >= 200 && $status < 300 ) {
+					if ( ! is_file( $file ) || filesize( $file ) < 1 ) {
+						wp_delete_file( $file );
+						return new WP_Error( 'wp_store_download_empty', __( 'GitHub returned an empty package response.', 'wp-store' ), array( 'retryable' => true, 'status' => $status ) );
+					}
+					if ( in_array( $type, array( 'plugin', 'theme' ), true ) ) {
+						$valid = WP_Store_Zip::validate( $file, $type, $slug, $expected_plugin_file );
+						if ( ! is_wp_error( $valid ) ) {
+							return $file;
+						}
+						wp_delete_file( $file );
+						if ( 'wp_store_zip_invalid' === $valid->get_error_code() ) {
+							return new WP_Error( 'wp_store_download_corrupt', __( 'GitHub returned an incomplete or corrupt ZIP archive.', 'wp-store' ), array( 'retryable' => true, 'status' => $status ) );
+						}
+						return $valid;
+					}
+					return $file;
+				}
+				wp_delete_file( $file );
+				if ( 429 === $status ) {
+					$retry_after = wp_remote_retrieve_header( $response, 'retry-after' );
+					$retry_after = is_scalar( $retry_after ) ? trim( (string) $retry_after ) : '';
+					$message     = __( 'GitHub rate-limited the package download. Wait before trying again.', 'wp-store' );
+					if ( '' !== $retry_after ) {
+						$message .= ' ' . sprintf(
+							/* translators: %s: Retry-After header value. */
+							__( 'Retry-After: %s.', 'wp-store' ),
+						$retry_after
+						);
+					}
+					return new WP_Error( 'wp_store_download_rate_limited', $message );
+				}
+				return new WP_Error(
+					'wp_store_download_failed',
+					sprintf(
+						/* translators: %d: HTTP response status code. */
+						__( 'GitHub package download failed (HTTP %d).', 'wp-store' ),
 					$status
-				)
-			);
-		}
-		return $file;
+					),
+					array( 'retryable' => WP_Store_Release_Parser::retryable_download_status( $status ), 'status' => $status )
+				);
+			},
+			WP_Store_Package_Retry::MAX_ATTEMPTS
+		);
 	}
 }
