@@ -185,18 +185,38 @@ final class WP_Store_Release_Parser {
 			$zip_found = true;
 			$uploaded  = ! isset( $asset['state'] ) || 'uploaded' === $asset['state'];
 			$has_size  = ! isset( $asset['size'] ) || absint( $asset['size'] ) > 0;
-			if ( $uploaded && $has_size ) {
-				return true;
+			if ( ! $uploaded || ! $has_size ) {
+				return false;
 			}
 		}
 		if ( $zip_found ) {
-			return false;
+			return true;
 		}
 		// GitHub can expose the release/tag before its build ZIP is attached.
 		// Avoid publishing a source-archive fallback during this short propagation window.
-		$published = ! empty( $release['published_at'] ) ? strtotime( $release['published_at'] ) : false;
+		if ( empty( $release['published_at'] ) ) {
+			return false;
+		}
+		$published = strtotime( $release['published_at'] );
 		$now       = null === $now ? time() : (int) $now;
-		return ! $published || $now - $published >= max( 0, (int) $asset_grace );
+		return false !== $published && $now - $published >= max( 0, (int) $asset_grace );
+	}
+
+	/**
+	 * Determine whether incomplete release details should be refreshed.
+	 *
+	 * @param array    $release  Cached release record.
+	 * @param int|null $now      Current timestamp for deterministic tests.
+	 * @param int      $cooldown Minimum seconds between detail requests.
+	 * @return bool
+	 */
+	public static function should_refresh_release_details( $release, $now = null, $cooldown = 30 ) {
+		$now = null === $now ? time() : (int) $now;
+		if ( self::release_is_ready( $release, $now ) ) {
+			return false;
+		}
+		$last_attempt = isset( $release['details_attempt_at'] ) ? (int) $release['details_attempt_at'] : 0;
+		return $now - $last_attempt > max( 0, (int) $cooldown );
 	}
 
 	/**
