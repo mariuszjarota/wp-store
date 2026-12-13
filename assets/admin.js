@@ -577,6 +577,9 @@
 				return; }
 			busy( check, true );
 
+			var startAttempts = 0;
+			var recoveries = 0;
+
 			var finishCheck = function (res) {
 				busy( check, false );
 				var data = res && res.data ? res.data : {};
@@ -590,27 +593,8 @@
 				window.setTimeout( function () { window.location.reload(); }, data.status === 'partial' ? 1000 : 600 );
 			};
 
-			var startCheck = function (attempt) {
-				post( 'wp_store_check_updates', {} ).then( function (started) {
-					if ( started.success && started.data && started.data.job_id ) {
-						runSteps( started.data.job_id );
-						return;
-					}
-					var code = started.data && started.data.code;
-					var retryAfter = Math.max( 1, parseInt( started.data && started.data.retry_after, 10 ) || 0 );
-					var retryable = started.transport || code === 'wp_store_check_throttled' || code === 'wp_store_check_in_progress';
-					if ( retryable && attempt < 8 ) {
-						window.setTimeout( function () { startCheck( attempt + 1 ); }, Math.min( 15000, retryAfter * 1000, 1000 * Math.pow( 2, attempt ) ) );
-						return;
-					}
-					busy( check, false );
-					toast( message( started ), true );
-				} );
-			};
-
 			var runSteps = function (jobId) {
 				var retries = 0;
-				var recoveries = 0;
 				var advance = function () {
 					post( 'wp_store_check_updates_step', { job_id: jobId } ).then( function (res) {
 						var data = res && res.data ? res.data : {};
@@ -633,10 +617,10 @@
 							window.setTimeout( advance, Math.min( 15000, wait * 1000 ) );
 							return;
 						}
-						if ( code === 'wp_store_check_job_invalid' || code === 'wp_store_check_lock_lost' || res.transport ) {
+						if ( code === 'wp_store_check_job_invalid' || code === 'wp_store_check_job_expired' || code === 'wp_store_check_lock_lost' || res.transport ) {
 							if ( recoveries < 2 ) {
 								recoveries += 1;
-								startCheck( 0 );
+								startCheck();
 								return;
 							}
 						}
@@ -647,7 +631,26 @@
 				advance();
 			};
 
-			startCheck( 0 );
+			var startCheck = function () {
+				post( 'wp_store_check_updates', {} ).then( function (started) {
+					if ( started.success && started.data && started.data.job_id ) {
+						runSteps( started.data.job_id );
+						return;
+					}
+					var code = started.data && started.data.code;
+					var retryAfter = Math.max( 1, parseInt( started.data && started.data.retry_after, 10 ) || 0 );
+					var retryable = started.transport || code === 'wp_store_check_throttled' || code === 'wp_store_check_in_progress';
+					if ( retryable && startAttempts < 8 ) {
+						startAttempts += 1;
+						window.setTimeout( startCheck, Math.min( 15000, retryAfter * 1000, 1000 * Math.pow( 2, startAttempts - 1 ) ) );
+						return;
+					}
+					busy( check, false );
+					toast( message( started ), true );
+				} );
+			};
+
+			startCheck();
 		}
 	);
 
