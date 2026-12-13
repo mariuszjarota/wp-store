@@ -694,7 +694,7 @@
 			);
 		};
 
-		$$( '.wps-source', list ).forEach(
+		$( '.wps-source:not(.is-fixed)', list ).forEach(
 			function (li) {
 				var grip = $( '[data-wps-grip]', li );
 				grip.addEventListener(
