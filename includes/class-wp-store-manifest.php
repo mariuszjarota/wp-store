@@ -74,11 +74,11 @@ final class WP_Store_Manifest {
 		$items[ $key ] = array_merge(
 			array(
 				'plugin_file'             => '',
-				'repository_plugin_file' => '',
+				'repository_plugin_file'  => '',
 				'stylesheet'              => '',
-				'version'       => '',
-				'updated_at'    => time(),
-				'source_pinned' => false,
+				'version'                 => '',
+				'updated_at'              => time(),
+				'source_pinned'           => false,
 			),
 			$mapping
 		);

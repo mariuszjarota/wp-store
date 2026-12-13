@@ -120,7 +120,7 @@ final class WP_Store_Zip_Test extends TestCase {
 		$file = tempnam( sys_get_temp_dir(), 'wpstore' );
 		$zip  = new ZipArchive();
 		$zip->open( $file, ZipArchive::OVERWRITE );
-		$zip->addFromString( 'security-suite/repo-main.php', "<?php\\n/*\\nPlugin Name: WP Security\\nVersion: 1.5.14\\n*/\\n" );
+		$zip->addFromString( 'security-suite/repo-main.php', "<?php\n/*\nPlugin Name: WP Security\nVersion: 1.5.14\n*/\n" );
 		$zip->close();
 
 		$this->assertSame(
