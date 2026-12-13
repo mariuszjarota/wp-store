@@ -780,4 +780,36 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 		$this->assertSame( 'Discovered Plugin', $repositories[0]['label'] );
 	}
 
+	/**
+	 * Discover a block theme through its nested templates/index.html entry point.
+	 *
+	 * @return void
+	 */
+	public function test_block_theme_discovery_reads_nested_template_entry_point() {
+		$routes = array(
+			'/contents?ref=main'           => $this->listing(
+				array(
+					'style.css' => 'file',
+					'templates' => 'dir',
+				)
+			),
+			'/contents/style.css?ref=main' => $this->file( "/*\\nTheme Name: Nested Block Theme\\n*/\\n" ),
+			'/contents/templates?ref=main' => $this->listing( array( 'index.html' => 'file' ) ),
+		);
+		$source = $this->source_with(
+			array(
+				'block-theme' => array(
+					'repo'   => $this->repo( 'block-theme' ),
+					'routes' => $routes,
+				),
+			)
+		);
+		$this->catalog( $source );
+
+		$themes = WP_Store_Sources::all_repos( 'theme' );
+		$this->assertCount( 1, $themes );
+		$this->assertSame( 'Nested Block Theme', $themes[0]['label'] );
+		$this->assertSame( 'theme', $themes[0]['type'] );
+	}
+
 }
