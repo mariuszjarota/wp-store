@@ -351,6 +351,7 @@ final class WP_Store_GitHub {
 			'tag_name'     => isset( $record['tag_name'] ) ? $record['tag_name'] : '',
 			'html_url'     => isset( $record['html_url'] ) ? $record['html_url'] : '',
 			'assets'       => isset( $record['assets'] ) && is_array( $record['assets'] ) ? $record['assets'] : array(),
+			'via'          => isset( $record['via'] ) ? $record['via'] : '',
 			'published_at'  => isset( $record['published_at'] ) ? $record['published_at'] : '',
 			'notes'         => isset( $record['notes'] ) ? $record['notes'] : '',
 			'private'       => isset( $record['visibility'] ) && 'private' === $record['visibility'],
@@ -386,6 +387,8 @@ final class WP_Store_GitHub {
 					$assets[] = array(
 						'name'                 => (string) $asset['name'],
 						'browser_download_url' => (string) $asset['browser_download_url'],
+						'state'                => isset( $asset['state'] ) ? (string) $asset['state'] : 'uploaded',
+						'size'                 => isset( $asset['size'] ) ? absint( $asset['size'] ) : 0,
 					);
 				}
 			}
