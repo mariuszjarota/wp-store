@@ -160,14 +160,16 @@ final class WP_Store_Manifest {
 	 * @return void
 	 */
 	private static function record_wordpress_org_install( $upgrader, $options ) {
-		$skin = isset( $upgrader->skin ) && is_object( $upgrader->skin ) ? $upgrader->skin : null;
-		$api  = $skin && isset( $skin->api ) && is_object( $skin->api ) ? $skin->api : null;
-		$slug = $api && isset( $api->slug ) ? sanitize_title( $api->slug ) : '';
+		$skin      = isset( $upgrader->skin ) && is_object( $upgrader->skin ) ? $upgrader->skin : null;
+		$properties = $skin ? get_object_vars( $skin ) : array();
+		$api        = isset( $properties['api'] ) && is_object( $properties['api'] ) ? $properties['api'] : null;
+		$api_data   = $api ? get_object_vars( $api ) : array();
+		$slug       = isset( $api_data['slug'] ) ? sanitize_title( $api_data['slug'] ) : '';
 		$type = isset( $options['type'] ) ? sanitize_key( $options['type'] ) : '';
 		if ( '' === $slug ) {
 			return;
 		}
-		$version = $api && isset( $api->version ) ? sanitize_text_field( $api->version ) : '';
+		$version = isset( $api_data['version'] ) ? sanitize_text_field( $api_data['version'] ) : '';
 		if ( 'plugin' === $type ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			$plugins = get_plugins( '/' . $slug );
