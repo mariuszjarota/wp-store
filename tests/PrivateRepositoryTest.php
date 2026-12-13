@@ -224,6 +224,7 @@ final class WP_Store_Private_Repository_Test extends TestCase {
 							)
 						),
 						'/contents/style.css?ref=main' => $this->file( $style ),
+						'/contents/index.php?ref=main' => $this->file( "<?php\n// Theme entry point.\n" ),
 						'/contents/screenshot.png?ref=main' => $this->file( 'PNGDATA' ),
 					),
 				),
