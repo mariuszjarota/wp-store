@@ -694,22 +694,63 @@ final class WP_Store_Admin {
 			wp_send_json_error( array( 'message' => __( 'Brak uprawnień do sprawdzania aktualizacji.', 'wp-store' ) ), 403 );
 		}
 
-		$active_job        = get_option( 'wp_store_manual_check_job', array() );
-		$active_user_id    = get_current_user_id();
-		$active_lock_owner = get_option( 'wp_store_manual_check_lock' );
-		if ( is_array( $active_job ) && ! empty( $active_job['id'] ) && isset( $active_job['user_id'], $active_job['updated'] ) && (int) $active_job['user_id'] === $active_user_id && 180 >= time() - absint( $active_job['updated'] ) && $active_lock_owner === $active_job['id'] ) {
-			wp_send_json_success(
-				array(
-					'job_id' => $active_job['id'],
-					'stage'  => $active_job['stage'],
-				)
-			);
+		$lock_key = 'wp_store_manual_check_lock';
+		$job_key  = 'wp_store_manual_check_job';
+		$job      = get_option( $job_key, array() );
+		$owner    = get_option( $lock_key, false );
+		$now      = time();
+
+		// Idempotent start: a retry after an ambiguous browser/proxy response must
+		// reconnect to the already-running job before applying the new-job throttle.
+		if ( is_array( $job ) && ! empty( $job['id'] ) && isset( $job['user_id'], $job['updated'] ) && $owner === $job['id'] ) {
+			$age = max( 0, $now - absint( $job['updated'] ) );
+			if ( $age <= 180 && (int) $job['user_id'] === get_current_user_id() ) {
+				wp_send_json_success(
+					array(
+						'job_id' => (string) $job['id'],
+						'stage'  => isset( $job['stage'] ) ? (string) $job['stage'] : 'github',
+					)
+				);
+			}
+			if ( $age > 180 ) {
+				// Re-read before cleanup so an older request cannot delete a newer job.
+				$latest_job = get_option( $job_key, array() );
+				$latest_owner = get_option( $lock_key, false );
+				if ( is_array( $latest_job ) && isset( $latest_job['id'], $latest_job['updated'] ) && $latest_job['id'] === $job['id'] && $latest_owner === $job['id'] && 180 < $now - absint( $latest_job['updated'] ) ) {
+					delete_option( $job_key );
+					delete_option( $lock_key );
+				}
+			}
+		} elseif ( false !== $owner ) {
+			// A lock without a corresponding job can only be an interrupted start.
+			// Do not retain it forever: recover it after the same lease as a job.
+			$lock_created = is_array( $owner ) && isset( $owner['created'] ) ? absint( $owner['created'] ) : 0;
+			if ( 0 === $lock_created || 180 < $now - $lock_created ) {
+				if ( get_option( $lock_key, false ) === $owner ) {
+					delete_option( $lock_key );
+				}
+			}
+		}
+
+		$owner = get_option( $lock_key, false );
+		if ( false !== $owner ) {
+			$existing_job = get_option( $job_key, array() );
+			if ( is_array( $existing_job ) && ! empty( $existing_job['id'] ) && $owner === $existing_job['id'] ) {
+				wp_send_json_error(
+					array(
+						'code'        => 'wp_store_check_in_progress',
+						'retry_after' => 2,
+						'message'     => __( 'Kontrola aktualizacji nadal trwa. Łączę z istniejącą kontrolą.', 'wp-store' ),
+					),
+					409
+				);
+			}
 		}
 
 		$throttle   = 'wps_manual_check';
 		$last_start = get_transient( $throttle );
 		if ( false !== $last_start ) {
-			$retry_after = max( 1, 60 - ( time() - absint( $last_start ) ) );
+			$retry_after = max( 1, 60 - ( $now - absint( $last_start ) ) );
 			wp_send_json_error(
 				array(
 					'code'        => 'wp_store_check_throttled',
@@ -724,32 +765,12 @@ final class WP_Store_Admin {
 			);
 		}
 
-		$lock_key = 'wp_store_manual_check_lock';
-		$job_key  = 'wp_store_manual_check_job';
-		$existing = get_option( $lock_key, false );
-		if ( false !== $existing ) {
-			$existing_job = get_option( $job_key, array() );
-			$updated      = is_array( $existing_job ) && isset( $existing_job['updated'] ) ? absint( $existing_job['updated'] ) : ( is_array( $existing_job ) && isset( $existing_job['created'] ) ? absint( $existing_job['created'] ) : 0 );
-			if ( 0 < $updated && 180 < time() - $updated ) {
-				delete_option( $lock_key );
-				delete_option( $job_key );
-			} else {
-				wp_send_json_error(
-					array(
-						'code'    => 'wp_store_check_in_progress',
-						'message' => __( 'Inna kontrola aktualizacji jest już uruchomiona. Spróbuj ponownie po jej zakończeniu.', 'wp-store' ),
-					),
-					409
-				);
-			}
-		}
-
 		$job_id = wp_generate_uuid4();
 		$job    = array(
 			'id'        => $job_id,
 			'user_id'   => get_current_user_id(),
-			'created'   => time(),
-			'updated'   => time(),
+			'created'   => $now,
+			'updated'   => $now,
 			'stage'     => 'github',
 			'offset'    => 0,
 			'checked'   => 0,
@@ -758,23 +779,28 @@ final class WP_Store_Admin {
 			'limited'   => false,
 			'errors'    => array(),
 		);
+
+		// Acquire the unique lock first. add_option() is an atomic insert in
+		// WordPress; an ambiguous competing request will re-read the winner.
 		if ( ! add_option( $lock_key, $job_id, '', false ) ) {
+			$existing_job = get_option( $job_key, array() );
+			$existing_owner = get_option( $lock_key, false );
+			if ( is_array( $existing_job ) && ! empty( $existing_job['id'] ) && $existing_owner === $existing_job['id'] && (int) $existing_job['user_id'] === get_current_user_id() ) {
+				wp_send_json_success( array( 'job_id' => (string) $existing_job['id'], 'stage' => (string) $existing_job['stage'] ) );
+			}
 			wp_send_json_error(
 				array(
-					'code'    => 'wp_store_check_in_progress',
-					'message' => __( 'Inna kontrola aktualizacji jest już uruchomiona.', 'wp-store' ),
+					'code'        => 'wp_store_check_in_progress',
+					'retry_after' => 2,
+					'message'     => __( 'Kontrola aktualizacji właśnie się uruchamia. Ponawiam połączenie.', 'wp-store' ),
 				),
 				409
 			);
 		}
+
 		update_option( $job_key, $job, false );
-		set_transient( $throttle, time(), 60 );
-		wp_send_json_success(
-			array(
-				'job_id' => $job_id,
-				'stage'  => 'github',
-			)
-		);
+		set_transient( $throttle, $now, 60 );
+		wp_send_json_success( array( 'job_id' => $job_id, 'stage' => 'github' ) );
 	}
 
 	/**
@@ -820,8 +846,11 @@ final class WP_Store_Admin {
 
 		$step_lock_key = 'wp_store_manual_check_step_lock';
 		$step_lock     = get_option( $step_lock_key, false );
-		if ( is_array( $step_lock ) && isset( $step_lock['created'] ) && 60 < time() - absint( $step_lock['created'] ) ) {
-			delete_option( $step_lock_key );
+		if ( is_array( $step_lock ) && isset( $step_lock['created'] ) && 180 < time() - absint( $step_lock['created'] ) ) {
+			$latest_step_lock = get_option( $step_lock_key, false );
+			if ( $latest_step_lock === $step_lock ) {
+				delete_option( $step_lock_key );
+			}
 		}
 		$step_token = wp_generate_uuid4();
 		if ( ! add_option(
@@ -836,8 +865,9 @@ final class WP_Store_Admin {
 		) ) {
 			wp_send_json_error(
 				array(
-					'code'    => 'wp_store_check_step_in_progress',
-					'message' => __( 'Poprzedni etap kontroli nadal trwa. Ponawiam sprawdzanie.', 'wp-store' ),
+					'code'        => 'wp_store_check_step_in_progress',
+					'retry_after' => 2,
+					'message'     => __( 'Poprzedni etap kontroli nadal trwa. Kontynuuję po jego zakończeniu.', 'wp-store' ),
 				),
 				409
 			);
@@ -859,7 +889,7 @@ final class WP_Store_Admin {
 				$job['available'] += absint( $result['available'] );
 				$job['total']      = absint( $result['total'] );
 				$job['limited']    = ! empty( $job['limited'] ) || ! empty( $result['limited'] );
-				$job['errors']     = array_merge( $job['errors'], isset( $result['errors'] ) ? $result['errors'] : array() );
+				$job['errors']     = array_merge( $job['errors'], isset( $result['errors'] ) && is_array( $result['errors'] ) ? $result['errors'] : array() );
 				$job['offset']     = isset( $result['next_offset'] ) ? absint( $result['next_offset'] ) : absint( $job['offset'] ) + 1;
 				$job['updated']    = time();
 				if ( ! empty( $result['complete'] ) ) {
@@ -885,8 +915,9 @@ final class WP_Store_Admin {
 			if ( ! is_array( $held_step_lock ) || ! isset( $held_step_lock['token'] ) || ! hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
 				wp_send_json_error(
 					array(
-						'code'    => 'wp_store_check_step_lock_lost',
-						'message' => __( 'Etap kontroli wygasł. Bezpiecznie ponawiam sprawdzanie.', 'wp-store' ),
+						'code'        => 'wp_store_check_step_lock_lost',
+						'retry_after' => 2,
+						'message'     => __( 'Etap kontroli wygasł. Bezpiecznie ponawiam sprawdzanie.', 'wp-store' ),
 					),
 					409
 				);
@@ -912,10 +943,11 @@ final class WP_Store_Admin {
 
 			$counts = wp_get_update_data();
 			$errors = isset( $job['errors'] ) && is_array( $job['errors'] ) ? $job['errors'] : array();
-			update_option( 'wp_store_last_check_attempt', time(), false );
+			$finished_at = time();
+			update_option( 'wp_store_last_check_attempt', $finished_at, false );
 			update_option( 'wp_store_last_check_result', empty( $errors ) ? 'success' : 'failed', false );
 			if ( empty( $errors ) ) {
-				update_option( 'wp_store_last_check', time(), false );
+				update_option( 'wp_store_last_check', $finished_at, false );
 			}
 			delete_option( 'wp_store_manual_check_job' );
 			$held_step_lock = get_option( $step_lock_key, array() );
@@ -926,9 +958,11 @@ final class WP_Store_Admin {
 			if ( $current_lock_owner === $job_id ) {
 				delete_option( $lock_key );
 			}
+			delete_transient( 'wps_manual_check' );
 
 			$response = array(
 				'done'      => true,
+				'status'    => empty( $errors ) ? 'success' : 'partial',
 				'plugins'   => isset( $counts['counts']['plugins'] ) ? absint( $counts['counts']['plugins'] ) : 0,
 				'themes'    => isset( $counts['counts']['themes'] ) ? absint( $counts['counts']['themes'] ) : 0,
 				'checked'   => absint( $job['checked'] ),
@@ -949,15 +983,7 @@ final class WP_Store_Admin {
 					__( 'Kontrola zakończona z błędami źródeł: %s. Poprawne wyniki zostały zachowane; sprawdź konfigurację źródeł i limity API.', 'wp-store' ),
 					implode( ', ', array_slice( array_unique( $failed_sources ), 0, 5 ) )
 				);
-				$held_step_lock = get_option( $step_lock_key, array() );
-				if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
-					delete_option( $step_lock_key );
-				}
-				wp_send_json_error( $response, 502 );
-			}
-			$held_step_lock = get_option( $step_lock_key, array() );
-			if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
-				delete_option( $step_lock_key );
+				wp_send_json_success( $response );
 			}
 			wp_send_json_success( $response );
 		} catch ( Throwable $exception ) {
@@ -983,6 +1009,7 @@ final class WP_Store_Admin {
 			wp_send_json_error(
 				array(
 					'code'    => 'wp_store_check_step_lock_lost',
+					'retry_after' => 2,
 					'message' => __( 'Etap kontroli został przejęty przez nowsze żądanie. Kontynuuj sprawdzanie.', 'wp-store' ),
 				),
 				409
