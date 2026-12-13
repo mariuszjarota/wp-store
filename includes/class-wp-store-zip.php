@@ -174,6 +174,7 @@ final class WP_Store_Zip {
 		}
 
 		$valid_metadata       = false;
+		$theme_entry_point    = false;
 		$expected_plugin_file = str_replace( '\\', '/', trim( (string) $expected_plugin_file, '/' ) );
 		if ( '' !== $expected_plugin_file ) {
 			$expected_parts = explode( '/', $expected_plugin_file );
@@ -189,6 +190,9 @@ final class WP_Store_Zip {
 		$expected_plugin_path = '' !== $expected_plugin_file ? $root . '/' . $expected_plugin_file : '';
 		$manifest             = null;
 		foreach ( $files as $name => $index ) {
+			if ( 'theme' === $type && in_array( $name, array( $root . '/index.php', $root . '/templates/index.html' ), true ) ) {
+				$theme_entry_point = true;
+			}
 			if ( 'plugin' === $type && 1 === substr_count( $name, '/' ) && preg_match( '/^[^\/]+\.php$/i', substr( $name, strlen( $root ) + 1 ) ) ) {
 				$contents = $archive->getFromIndex( $index );
 				$expected = '' === $expected_plugin_path || $expected_plugin_path === $name;
@@ -215,6 +219,9 @@ final class WP_Store_Zip {
 				}
 				$manifest = $decoded;
 			}
+		}
+		if ( 'theme' === $type && ! $theme_entry_point ) {
+			$error = new WP_Error( 'wp_store_zip_theme_structure', __( 'The theme archive must contain index.php or templates/index.html at its root.', 'wp-store' ) );
 		}
 		$archive->close();
 
