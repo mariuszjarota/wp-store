@@ -389,8 +389,6 @@ final class WP_Store_Sources {
 			delete_transient( $prefix . $hash . '_stale' );
 		}
 		delete_transient( 'wps_repos_etag_' . $hash );
-		delete_transient( 'wps_catalog_refreshed_' . $hash );
-		delete_transient( 'wps_catalog_refresh_queued_' . $hash );
 		delete_transient( 'wps_source_status_' . $hash );
 		delete_transient( 'wps_github_limit_' . $hash );
 		delete_transient( 'wps_github_quota_' . $hash );
@@ -1347,23 +1345,6 @@ final class WP_Store_Sources {
 	}
 
 	/**
-	 * Queue a background refresh when a cached catalog is older than its refresh interval.
-	 *
-	 * @param string $source_id Source key.
-	 * @return void
-	 */
-	private static function schedule_catalog_refresh( $source_id ) {
-		$queue_key = 'wps_catalog_refresh_queued_' . md5( $source_id );
-		if ( false !== get_transient( $queue_key ) ) {
-			return;
-		}
-
-		// The short lock prevents concurrent page requests from queuing duplicate cron events.
-		set_transient( $queue_key, time(), 10 * MINUTE_IN_SECONDS );
-		wp_schedule_single_event( time() + 5, 'wp_store_refresh_catalogs' );
-	}
-
-	/**
 	 * Refresh all source catalogs in the background.
 	 *
 	 * Repository contents are inspected again only when GitHub reports that the
@@ -1419,7 +1400,6 @@ final class WP_Store_Sources {
 			set_transient( $cache_key, $result['items'], 30 * DAY_IN_SECONDS );
 			set_transient( $cache_key . '_stale', $result['items'], 30 * DAY_IN_SECONDS );
 			set_transient( 'wps_catalog_refreshed_' . md5( $id ), time(), 30 * DAY_IN_SECONDS );
-			delete_transient( 'wps_catalog_refresh_queued_' . md5( $id ) );
 			$plugins = 0;
 			foreach ( $result['items'] as $item ) {
 				if ( 'plugin' === $item['type'] ) {
@@ -1461,6 +1441,38 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Determine whether a GitHub catalog is missing or due for a refresh.
+	 *
+	 * A recurring WP-Cron event normally refreshes catalogs twice daily. The admin
+	 * catalog also checks this marker so a missed or disabled cron run cannot leave
+	 * cached entries stale indefinitely when an administrator next opens the catalog.
+	 *
+	 * @return bool
+	 */
+	public static function needs_catalog_sync() {
+		foreach ( self::ordered() as $id => $source ) {
+			if ( empty( $source['enabled'] ) ) {
+				continue;
+			}
+
+			$cache_key = 'wps_catalog_' . md5( $id );
+			$catalog   = get_transient( $cache_key );
+			if ( ! is_array( $catalog ) ) {
+				$catalog = get_transient( $cache_key . '_stale' );
+			}
+			if ( ! is_array( $catalog ) ) {
+				return true;
+			}
+
+			$last_refresh = get_transient( 'wps_catalog_refreshed_' . md5( $id ) );
+			if ( ! is_numeric( $last_refresh ) || (int) $last_refresh <= time() - 12 * HOUR_IN_SECONDS ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Flatten cached repository results across configured sources.
 	 *
 	 * The first catalog build is performed once. Subsequent page views read only
@@ -1484,13 +1496,6 @@ final class WP_Store_Sources {
 				continue;
 			}
 
-			// Keep the fast cache-only read path, but do not depend solely on WP-Cron's
-			// recurring schedule: visiting the catalog queues a refresh when its last
-			// successful build is missing or older than the twice-daily refresh interval.
-			$last_refresh = get_transient( 'wps_catalog_refreshed_' . md5( $id ) );
-			if ( ! is_numeric( $last_refresh ) || (int) $last_refresh <= time() - 12 * HOUR_IN_SECONDS ) {
-				self::schedule_catalog_refresh( $id );
-			}
 			foreach ( $catalog as $repository ) {
 				if ( ! empty( $repository['image_asset'] ) && isset( $repository['repo'] ) ) {
 					// Resolved on read so a changed site address never leaves stale image URLs cached.
