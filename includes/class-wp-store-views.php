@@ -1009,6 +1009,9 @@ final class WP_Store_Views {
 				$options .= '<option value="' . esc_attr( $repository['source_id'] . '|' . $repository['full'] ) . '">' . esc_html( $repository['full'] ) . '</option>';
 			}
 		}
+		if ( empty( $current ) && 1 < count( $candidates ) && '' !== $options ) {
+			$options = '<option value="" selected disabled>' . esc_html__( 'Wybierz repozytorium...', 'wp-store' ) . '</option>' . $options;
+		}
 		$can_block  = 'plugin' === $type && ! $protected && current_user_can( 'update_plugins' );
 		$can_assign = 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' );
 		if ( '' === $options && empty( $candidates ) && ! $can_delete && ! $can_block && ! $can_assign ) {
