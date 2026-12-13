@@ -44,7 +44,17 @@
 		return fetch( cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body } )
 			.then(
 				function (r) {
-					return r.json().catch(
+					return r.json().then(
+						function (payload) {
+							if ( r.status >= 500 ) {
+								payload = payload && 'object' === typeof payload ? payload : {};
+								payload.transport = true;
+								payload.data = payload.data || {};
+								payload.data.message = payload.data.message || t.failed + ' (HTTP ' + r.status + ')';
+							}
+							return payload;
+						}
+					).catch(
 						function () {
 							// Not JSON: a PHP fatal, a proxy timeout or a login redirect. Say which.
 							return { success: false, transport: true, data: { message: t.failed + ' (HTTP ' + r.status + ')' } }; }
