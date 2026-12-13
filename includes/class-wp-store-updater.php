@@ -246,15 +246,15 @@ final class WP_Store_Updater {
 		}
 		$source = self::source_for( $mapping );
 		if ( ! $source ) {
-			return is_array( $stale ) ? $stale : false;
+			return self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$release = WP_Store_GitHub::release( $source, $mapping['repo_full_name'], $force );
 		if ( is_wp_error( $release ) || empty( $release['tag_name'] ) ) {
-			return is_array( $stale ) ? $stale : false;
+			return self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$version = ltrim( (string) $release['tag_name'], 'vV' );
 		if ( ! preg_match( '/^\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version ) ) {
-			return is_array( $stale ) ? $stale : false;
+			return self::usable_offer( $stale, $mapping ) ? $stale : false;
 		}
 		$package = '';
 		if ( empty( $release['private'] ) && ! empty( $release['assets'] ) ) {
@@ -264,7 +264,7 @@ final class WP_Store_Updater {
 		if ( '' === $package ) {
 			$package = WP_Store_GitHub::package( $source, $mapping['repo_full_name'], $release['tag_name'], true );
 			if ( is_wp_error( $package ) ) {
-				return is_array( $stale ) ? $stale : false;
+				return self::usable_offer( $stale, $mapping ) ? $stale : false;
 			}
 		}
 		$offer = array(
