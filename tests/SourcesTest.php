@@ -68,7 +68,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( array(), WP_Store_Sources::all_repos( 'theme' ) );
 	}
 
- 	/**
+	/**
 	 * Cached catalogs without a successful refresh marker must be synchronized.
 	 *
 	 * @return void
