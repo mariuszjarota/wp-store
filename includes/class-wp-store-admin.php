@@ -703,7 +703,6 @@ final class WP_Store_Admin {
 		if ( is_array( $job ) && ! empty( $job['id'] ) && isset( $job['user_id'], $job['updated'] ) ) {
 			$age = max( 0, $now - absint( $job['updated'] ) );
 			if ( $age <= 180 && get_current_user_id() === (int) $job['user_id'] ) {
-				$response_sent = true;
 				wp_send_json_success(
 					array(
 						'job_id' => (string) $job['id'],
