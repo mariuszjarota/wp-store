@@ -720,7 +720,11 @@ final class WP_Store_GitHub {
 					);
 				}
 				$status = (int) wp_remote_retrieve_response_code( $response );
-				if ( $status >= 200 && $status < 300 && is_file( $file ) && filesize( $file ) > 0 ) {
+				if ( $status >= 200 && $status < 300 ) {
+					if ( ! is_file( $file ) || filesize( $file ) < 1 ) {
+						wp_delete_file( $file );
+						return new WP_Error( 'wp_store_download_empty', __( 'GitHub returned an empty package response.', 'wp-store' ), array( 'retryable' => true, 'status' => $status ) );
+					}
 					if ( in_array( $type, array( 'plugin', 'theme' ), true ) ) {
 						$valid = WP_Store_Zip::validate( $file, $type, $slug );
 						if ( ! is_wp_error( $valid ) ) {
