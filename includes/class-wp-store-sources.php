@@ -1669,8 +1669,8 @@ final class WP_Store_Sources {
 	 */
 	public static function plugin_candidates( $plugin_file, $plugin_data ) {
 		$plugin_file   = ltrim( (string) $plugin_file, '/' );
-		$installed_name = isset( $plugin_data['Name'] ) ? trim( (string) $plugin_data['Name'] ) : '';
-		$installed_author = isset( $plugin_data['Author'] ) ? trim( (string) $plugin_data['Author'] ) : '';
+		$installed_name = isset( $plugin_data['Name'] ) ? trim( sanitize_text_field( (string) $plugin_data['Name'] ) ) : '';
+		$installed_author = isset( $plugin_data['Author'] ) ? trim( wp_strip_all_tags( (string) $plugin_data['Author'] ) ) : '';
 		$installed_slug = '.' === dirname( $plugin_file )
 			? sanitize_title( basename( $plugin_file, '.php' ) )
 			: sanitize_title( dirname( $plugin_file ) );
@@ -1679,9 +1679,9 @@ final class WP_Store_Sources {
 		foreach ( self::all_repos( 'plugin' ) as $repository ) {
 			$repository_file = isset( $repository['plugin_file'] ) ? ltrim( (string) $repository['plugin_file'], '/' ) : '';
 			$file_match     = '' !== $repository_file && 0 === strcasecmp( $repository_file, $plugin_file );
-			$repository_name = isset( $repository['label'] ) ? trim( (string) $repository['label'] ) : '';
+			$repository_name = isset( $repository['label'] ) ? trim( sanitize_text_field( (string) $repository['label'] ) ) : '';
 			$name_match      = '' !== $installed_name && '' !== $repository_name && 0 === strcasecmp( $repository_name, $installed_name );
-			$repository_author = isset( $repository['author'] ) ? trim( (string) $repository['author'] ) : '';
+			$repository_author = isset( $repository['author'] ) ? trim( wp_strip_all_tags( (string) $repository['author'] ) ) : '';
 			$author_match      = '' !== $installed_author && '' !== $repository_author && 0 === strcasecmp( $repository_author, $installed_author );
 			$slug_match        = isset( $repository['repo'] ) && $installed_slug === sanitize_title( $repository['repo'] );
 

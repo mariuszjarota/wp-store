@@ -630,4 +630,65 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'security/security.php', WP_Store_Manifest::all()['plugin:security']['plugin_file'] );
 	}
 
+	/**
+	 * Exact Plugin Name and author metadata can identify a repository when its
+	 * main PHP filename differs from the installed plugin entry filename.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_candidates_match_exact_header_when_entry_filenames_differ() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'   => $source['id'],
+				'repo'        => 'security-suite',
+				'full'        => 'ExampleOrg/security-suite',
+				'type'        => 'plugin',
+				'label'       => 'WP Security',
+				'author'      => 'Mariusz Jarota',
+				'plugin_file' => 'repo-main.php',
+			),
+		);
+		$candidates = WP_Store_Sources::plugin_candidates(
+			'wp-security/wp-security.php',
+			array( 'Name' => 'WP Security', 'Author' => '<a href="https://example.test">Mariusz Jarota</a>' )
+		);
+		$this->assertCount( 1, $candidates );
+		$this->assertSame( 'repo-main.php', $candidates[0]['plugin_file'] );
+	}
+
+	/**
+	 * Explicitly assigning a WordPress.org-installed plugin to GitHub rekeys its
+	 * manifest without leaving a stale provider entry behind.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_rekeys_existing_plugin_mapping_when_slug_changes() {
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'wp-security/wp-security.php',
+			)
+		);
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+				'source_id'              => 'github-exampleorg',
+				'repo_full_name'         => 'ExampleOrg/security-suite',
+				'type'                   => 'plugin',
+				'slug'                   => 'security-suite',
+				'plugin_file'            => 'wp-security/wp-security.php',
+				'repository_plugin_file' => 'repo-main.php',
+			)
+			)
+		);
+		$manifest = WP_Store_Manifest::all();
+		$this->assertArrayNotHasKey( 'plugin:wp-security', $manifest );
+		$this->assertSame( 'github-exampleorg', $manifest['plugin:security-suite']['source_id'] );
+		$this->assertSame( 'repo-main.php', $manifest['plugin:security-suite']['repository_plugin_file'] );
+	}
+
 }
