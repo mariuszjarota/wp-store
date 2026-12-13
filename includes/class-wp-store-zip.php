@@ -166,10 +166,20 @@ final class WP_Store_Zip {
 			return $error;
 		}
 
-		$valid_metadata        = false;
-		$expected_plugin_file  = '' !== $expected_plugin_file ? basename( $expected_plugin_file ) : '';
-		$expected_plugin_path  = '' !== $expected_plugin_file ? $root . '/' . $expected_plugin_file : '';
-		$manifest              = null;
+		$valid_metadata       = false;
+		$expected_plugin_file = str_replace( '\\', '/', trim( (string) $expected_plugin_file, '/' ) );
+		if ( '' !== $expected_plugin_file ) {
+			$expected_parts = explode( '/', $expected_plugin_file );
+			if ( count( $expected_parts ) > 1 && sanitize_title( $expected_parts[0] ) === $expected_slug ) {
+				array_shift( $expected_parts );
+			}
+			if ( in_array( '..', $expected_parts, true ) || in_array( '.', $expected_parts, true ) || in_array( '', $expected_parts, true ) ) {
+				return new WP_Error( 'wp_store_zip_plugin_path', __( 'The expected plugin entry file path is invalid.', 'wp-store' ) );
+			}
+			$expected_plugin_file = implode( '/', $expected_parts );
+		}
+		$expected_plugin_path = '' !== $expected_plugin_file ? $root . '/' . $expected_plugin_file : '';
+		$manifest             = null;
 		foreach ( $files as $name => $index ) {
 			if ( 'plugin' === $type && 1 === substr_count( $name, '/' ) && preg_match( '/^[^\/]+\.php$/i', substr( $name, strlen( $root ) + 1 ) ) ) {
 				$contents = $archive->getFromIndex( $index );
