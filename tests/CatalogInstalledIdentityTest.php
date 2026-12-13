@@ -394,5 +394,45 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 	}
 
 
+	/**
+	 * A GitHub-owned installation is not offered again as a WordPress.org download.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_catalog_does_not_offer_a_github_owned_install_again() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $this->source['id'],
+					'repo_full_name'         => 'ExampleOrg/wp-security',
+					'type'                   => 'plugin',
+					'slug'                   => 'wp-security',
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => 'wp-security.php',
+				)
+			)
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$item           = $this->item();
+		$item['source'] = 'wordpress.org';
+		unset( $item['repo'] );
+		$state = $this->invoke_view( 'state', array( $item, 'plugin' ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertTrue( $state['source_conflict'] );
+		$this->assertSame( 'custom-dir/wp-security.php', $state['file'] );
+
+		ob_start();
+		$this->invoke_view( 'action', array( $item, 'plugin', $state ) );
+		$action = ob_get_clean();
+		$this->assertStringContainsString( 'Zainstalowana z innego źródła', $action );
+		$this->assertStringNotContainsString( 'wp_store_install', $action );
+		$this->assertStringNotContainsString( 'Pobierz', $action );
+	}
+
+
 
 }

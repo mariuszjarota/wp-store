@@ -741,13 +741,7 @@ final class WP_Store_Views {
 			if ( 'plugin' === $type && 'wordpress.org' === ( isset( $item['source'] ) ? $item['source'] : '' ) ) {
 				$mapping = WP_Store_Manifest::by_file( $entry['file'] );
 				if ( is_array( $mapping ) && isset( $mapping['source_id'] ) && 'wordpress.org' !== $mapping['source_id'] ) {
-					return array(
-						'installed' => false,
-						'file'      => '',
-						'active'    => false,
-						'update'    => false,
-						'version'   => '',
-					);
+					return array_merge( array( 'installed' => true, 'source_conflict' => true ), $entry );
 				}
 			}
 			return array_merge( array( 'installed' => true ), $entry );
