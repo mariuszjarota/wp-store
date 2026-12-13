@@ -20,7 +20,9 @@ final class WP_Store_Update_Badge_Test extends TestCase {
 	private function render_badge( $count ) {
 		$method = new ReflectionMethod( 'WP_Store_Views', 'update_badge' );
 		$method->setAccessible( true );
-		return $method->invoke( null, $count );
+		ob_start();
+		$method->invoke( null, $count );
+		return (string) ob_get_clean();
 	}
 
 	/**
