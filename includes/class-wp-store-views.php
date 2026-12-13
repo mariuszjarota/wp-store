@@ -265,7 +265,7 @@ final class WP_Store_Views {
 							&& 0 === strcasecmp( $mapping['repo_full_name'], $candidate['full'] );
 						if ( $is_current_mapping ) {
 							$candidate_entry = array_merge( $entry, array( 'source_pinned' => true ) );
-						} elseif ( 'wordpress.org' === $mapping['source_id'] ) {
+						} elseif ( isset( $mapping['source_id'] ) && 'wordpress.org' === $mapping['source_id'] ) {
 							// An administrator may explicitly move a WordPress.org install to GitHub.
 							$candidate_entry = array_merge( $entry, array( 'source_candidate' => true ) );
 						} else {
@@ -726,7 +726,7 @@ final class WP_Store_Views {
 			$entry = $index[ $slug ];
 			if ( 'plugin' === $type && 'wordpress.org' === ( isset( $item['source'] ) ? $item['source'] : '' ) ) {
 				$mapping = WP_Store_Manifest::by_file( $entry['file'] );
-				if ( is_array( $mapping ) && 'wordpress.org' !== $mapping['source_id'] ) {
+				if ( is_array( $mapping ) && isset( $mapping['source_id'] ) && 'wordpress.org' !== $mapping['source_id'] ) {
 					return array(
 						'installed' => false,
 						'file'      => '',
