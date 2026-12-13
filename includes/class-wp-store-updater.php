@@ -283,6 +283,23 @@ final class WP_Store_Updater {
 	}
 
 	/**
+	 * Invalidate an offer after GitHub confirms its package is missing or unusable.
+	 *
+	 * @param array $mapping Resource mapping.
+	 * @return void
+	 */
+	public static function invalidate_offer( $mapping ) {
+		if ( empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
+			return;
+		}
+		$resource  = isset( $mapping['slug'] ) ? strtolower( (string) $mapping['slug'] ) : '';
+		$resource .= '|' . ( isset( $mapping['type'] ) ? (string) $mapping['type'] : '' );
+		$cache_key = 'wps_update_offer_' . md5( $mapping['source_id'] . '|' . strtolower( $mapping['repo_full_name'] ) . '|' . $resource );
+		delete_transient( $cache_key );
+		delete_transient( $cache_key . '_stale' );
+	}
+
+	/**
 	 * Update offer for a resource, from local caches only.
 	 *
 	 * @param array $mapping Resource mapping.
