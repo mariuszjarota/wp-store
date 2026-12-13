@@ -722,7 +722,7 @@ final class WP_Store_GitHub {
 				/* translators: 1: HTTP status code, 2: number of attempts. */
 				__( 'GitHub package download failed (HTTP %1$d) after %2$d attempt(s). If the release was just published, wait briefly and try the update again.', 'wp-store' ),
 				$last_status,
-			$attempt
+				$attempts
 			)
 		);
 	}
