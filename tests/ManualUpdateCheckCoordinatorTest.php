@@ -35,6 +35,7 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$GLOBALS['wpdb'] = new class() {
 			public $options       = 'wp_options';
 			public $before_delete = null;
+			public $before_update = null;
 
 			/**
 			 * Conditionally delete an option row in the test store.
@@ -64,6 +65,46 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 					return 0;
 				}
 				unset( $GLOBALS['wp_store_test_options'][ $option_name ] );
+				return 1;
+			}
+
+			/**
+			 * Conditionally update an option row in the test store.
+			 *
+			 * @param string $table Database table.
+			 * @param array  $data Replacement values.
+			 * @param array  $where Where conditions.
+			 * @param array  $format Value formats.
+			 * @param array  $where_format Where value formats.
+			 * @return int|false Number of updated rows.
+			 */
+			public function update( $table, $data, $where, $format = null, $where_format = null ) {
+				unset( $format, $where_format );
+				if ( is_callable( $this->before_update ) ) {
+					$callback            = $this->before_update;
+					$this->before_update = null;
+					call_user_func( $callback );
+				}
+				if ( 'wp_options' !== $table || ! isset( $where['option_name'], $where['option_value'], $data['option_value'] ) ) {
+					return false;
+				}
+				$option_name = $where['option_name'];
+				if ( ! array_key_exists( $option_name, $GLOBALS['wp_store_test_options'] ) ) {
+					return 0;
+				}
+				$current_value = $GLOBALS['wp_store_test_options'][ $option_name ];
+				$stored_value  = is_array( $current_value ) || is_object( $current_value ) ? serialize( $current_value ) : $current_value;
+				if ( $stored_value !== $where['option_value'] ) {
+					return 0;
+				}
+				$new_value = $data['option_value'];
+				if ( is_string( $new_value ) ) {
+					$decoded = @unserialize( $new_value, array( 'allowed_classes' => false ) );
+					if ( false !== $decoded || 'b:0;' === $new_value ) {
+						$new_value = $decoded;
+					}
+				}
+				$GLOBALS['wp_store_test_options'][ $option_name ] = $new_value;
 				return 1;
 			}
 		};
@@ -349,6 +390,42 @@ final class WP_Store_Manual_Update_Check_Coordinator_Test extends TestCase {
 		$this->assertGreaterThan( 0, get_option( 'wp_store_last_check_attempt' ) );
 		$this->assertSame( 12345, get_option( 'wp_store_last_check' ) );
 		$this->assertFalse( get_option( 'wp_store_manual_check_job', false ) );
+		$this->assertFalse( get_option( 'wp_store_manual_check_step_lock', false ) );
+	}
+
+	/**
+	 * A stale worker cannot overwrite a job replaced while it was processing a step.
+	 *
+	 * @return void
+	 */
+	public function test_step_checkpoint_does_not_overwrite_a_replaced_job(): void {
+		$job_id  = 'job-running';
+		$job     = array(
+			'id'      => $job_id,
+			'user_id' => 1,
+			'created' => time(),
+			'updated' => time(),
+			'stage'   => 'plugins',
+		);
+		$new_job = array(
+			'id'      => 'job-replacement',
+			'user_id' => 1,
+			'created' => time(),
+			'updated' => time(),
+			'stage'   => 'github',
+		);
+		add_option( 'wp_store_manual_check_job', $job, '', false );
+		$_POST['job_id'] = $job_id;
+		$GLOBALS['wpdb']->before_update = static function () use ( $new_job ) {
+			$GLOBALS['wp_store_test_options']['wp_store_manual_check_job'] = $new_job;
+		};
+
+		$response = $this->capture_response( array( 'WP_Store_Admin', 'check_updates_step_ajax' ) );
+
+		$this->assertFalse( $response->success );
+		$this->assertSame( 409, $response->status );
+		$this->assertSame( 'wp_store_check_step_lock_lost', $response->data['code'] );
+		$this->assertSame( $new_job, get_option( 'wp_store_manual_check_job' ) );
 		$this->assertFalse( get_option( 'wp_store_manual_check_step_lock', false ) );
 	}
 
