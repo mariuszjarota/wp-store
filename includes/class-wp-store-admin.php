@@ -790,7 +790,8 @@ final class WP_Store_Admin {
 		if ( is_array( $step_lock ) && isset( $step_lock['created'] ) && time() - absint( $step_lock['created'] ) > 60 ) {
 			delete_option( $step_lock_key );
 		}
-		if ( ! add_option( $step_lock_key, array( 'job_id' => $job_id, 'created' => time() ), '', false ) ) {
+		$step_token = wp_generate_uuid4();
+		if ( ! add_option( $step_lock_key, array( 'job_id' => $job_id, 'token' => $step_token, 'created' => time() ), '', false ) ) {
 			wp_send_json_error( array( 'code' => 'wp_store_check_step_in_progress', 'message' => __( 'Poprzedni etap kontroli nadal trwa. Ponawiam sprawdzanie.', 'wp-store' ) ), 409 );
 		}
 
@@ -835,7 +836,10 @@ final class WP_Store_Admin {
 			if ( 'finalize' !== $job['stage'] ) {
 				$job['updated'] = time();
 				update_option( 'wp_store_manual_check_job', $job, false );
-				delete_option( $step_lock_key );
+				$held_step_lock = get_option( $step_lock_key, array() );
+				if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
+					delete_option( $step_lock_key );
+				}
 				wp_send_json_success(
 					array(
 						'job_id'   => $job_id,
@@ -855,7 +859,10 @@ final class WP_Store_Admin {
 				update_option( 'wp_store_last_check', time(), false );
 			}
 			delete_option( 'wp_store_manual_check_job' );
-			delete_option( $step_lock_key );
+			$held_step_lock = get_option( $step_lock_key, array() );
+			if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
+				delete_option( $step_lock_key );
+			}
 			if ( get_option( $lock_key ) === $job_id ) {
 				delete_option( $lock_key );
 			}
@@ -882,10 +889,16 @@ final class WP_Store_Admin {
 					__( 'Kontrola zakończona z błędami źródeł: %s. Poprawne wyniki zostały zachowane; sprawdź konfigurację źródeł i limity API.', 'wp-store' ),
 					implode( ', ', array_slice( array_unique( $failed_sources ), 0, 5 ) )
 				);
-				delete_option( $step_lock_key );
+				$held_step_lock = get_option( $step_lock_key, array() );
+				if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
+					delete_option( $step_lock_key );
+				}
 				wp_send_json_error( $response, 502 );
 			}
-			delete_option( $step_lock_key );
+			$held_step_lock = get_option( $step_lock_key, array() );
+			if ( is_array( $held_step_lock ) && isset( $held_step_lock['token'] ) && hash_equals( $step_token, (string) $held_step_lock['token'] ) ) {
+				delete_option( $step_lock_key );
+			}
 			wp_send_json_success( $response );
 		} catch ( Throwable $exception ) {
 			error_log( '[WP Store] Manual update-check stage ' . sanitize_key( $stage ) . ' failed: ' . get_class( $exception ) );
