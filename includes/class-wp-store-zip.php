@@ -196,13 +196,13 @@ final class WP_Store_Zip {
 			if ( 'plugin' === $type && 1 === substr_count( $name, '/' ) && preg_match( '/^[^\/]+\.php$/i', substr( $name, strlen( $root ) + 1 ) ) ) {
 				$contents = $archive->getFromIndex( $index );
 				$expected = '' === $expected_plugin_path || $expected_plugin_path === $name;
-				if ( $expected && is_string( $contents ) && preg_match( '/^[\s\xEF\xBB\xBF]*<\?php[\s\S]{0,8192}?Plugin Name\s*:/mi', $contents ) ) {
+				if ( $expected && is_string( $contents ) && WP_Store_Sources::is_valid_plugin_entry( $contents ) ) {
 					$valid_metadata = true;
 				}
 			}
 			if ( 'theme' === $type && $root . '/style.css' === $name ) {
 				$contents = $archive->getFromIndex( $index );
-				if ( is_string( $contents ) && preg_match( '/^[\s\xEF\xBB\xBF]*\/\*[\s\S]{0,8192}?Theme Name\s*:\s*[^ \t\r\n*][\s\S]*?\*\/', $contents ) ) {
+				if ( is_string( $contents ) && WP_Store_Sources::is_valid_theme_stylesheet( $contents ) ) {
 					$valid_metadata = true;
 				}
 			}
