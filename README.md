@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.9.10 -->
+<!-- WP_STORE_VERSION=1.10.0 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,12 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.10.0
+
+- **Meaningful, cross-source featured picks** – the "From your sources" section now draws on GitHub publishers and WordPress.org together. Candidates are chosen by deterministic rules (editorial pick, popularity, rating, recent maintenance, matching a common site need such as security, backups, performance, SEO or forms), picks are spread across sources and publishers so none crowds out the others, and every pick shows the reason it was chosen.
+- Maintainers can add editorial picks with the `wp_store_featured_editorial` filter (`slug => label`, or a plain list of slugs). Example: `add_filter( 'wp_store_featured_editorial', fn( $picks, $type ) => 'plugin' === $type ? array( 'my-plugin' => 'Recommended for security' ) : $picks, 10, 2 );`
+- The WordPress.org popularity ranking is cached (12 hours, with a stale fallback), so an outage never slows the catalog down.
 
 ## What's new in 1.9.10
 

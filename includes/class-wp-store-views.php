@@ -487,15 +487,17 @@ final class WP_Store_Views {
 					'repo'        => $repository['full'],
 					'private'     => ! empty( $repository['private'] ),
 					'url'         => isset( $repository['url'] ) ? $repository['url'] : '',
+					'stars'       => isset( $repository['stars'] ) ? (int) $repository['stars'] : 0,
+					'updated_at'  => isset( $repository['updated_at'] ) ? $repository['updated_at'] : '',
 				);
 			}
 		}
 
 		$shown = 0;
+		if ( 1 === $page && '' === $search ) {
+			self::featured( $type, self::featured_picks( $type, $items, $seen, $source, $github, $wporg_on ) );
+		}
 		if ( ! empty( $items ) ) {
-			if ( 1 === $page && '' === $search ) {
-				self::hero( $items[0], $type );
-			}
 			echo '<section class="wps-section"><div class="wps-section-head"><h2>GitHub</h2><span>' . esc_html( (string) count( $items ) ) . '</span></div><div class="wps-grid">';
 			foreach ( $items as $item ) {
 				self::row( $item, $type );
@@ -515,27 +517,7 @@ final class WP_Store_Views {
 					if ( 'all' === $source && isset( $seen[ $entry->slug ] ) ) {
 						continue;
 					}
-					self::row(
-						array(
-							'name'            => $entry->name,
-							'slug'            => $entry->slug,
-							'author'          => $entry->author,
-							'version'         => $entry->version,
-							'description'     => $entry->short_description,
-							'image'           => $entry->image,
-							'tags'            => $entry->tags,
-							'source'          => 'wordpress.org',
-							'repo'            => '',
-							'private'         => false,
-							'url'             => $entry->homepage,
-							'active_installs' => $entry->active_installs,
-							'rating'          => $entry->rating,
-							'tested'          => $entry->tested,
-							'requires'        => $entry->requires,
-							'updated'         => $entry->last_updated,
-						),
-						$type
-					);
+					self::row( self::wporg_item( $entry ), $type );
 					++$shown;
 				}
 				echo '</div>';
@@ -678,6 +660,9 @@ final class WP_Store_Views {
 			'palette'            => self::palette( $item['name'] ),
 			'initial'            => self::initial( $item['name'] ),
 		);
+		if ( ! empty( $item['featured']['label'] ) ) {
+			$payload['featured'] = $item['featured']['label'] . ( ! empty( $item['featured']['detail'] ) ? ' — ' . $item['featured']['detail'] : '' );
+		}
 		return (string) wp_json_encode( $payload );
 	}
 
@@ -719,9 +704,126 @@ final class WP_Store_Views {
 	}
 
 	/**
-	 * Featured card.
+	 * Catalog entry of a WordPress.org record, in the shape rows and the product sheet render.
 	 *
-	 * @param array  $item Catalog item.
+	 * @param object $entry Normalized WordPress.org record.
+	 * @return array
+	 */
+	private static function wporg_item( $entry ) {
+		return array(
+			'name'            => $entry->name,
+			'slug'            => $entry->slug,
+			'author'          => $entry->author,
+			'version'         => $entry->version,
+			'description'     => $entry->short_description,
+			'image'           => $entry->image,
+			'tags'            => $entry->tags,
+			'source'          => 'wordpress.org',
+			'repo'            => '',
+			'private'         => false,
+			'url'             => $entry->homepage,
+			'active_installs' => $entry->active_installs,
+			'rating'          => $entry->rating,
+			'num_ratings'     => $entry->num_ratings,
+			'tested'          => $entry->tested,
+			'requires'        => $entry->requires,
+			'updated'         => $entry->last_updated,
+			'updated_at'      => $entry->last_updated,
+		);
+	}
+
+	/**
+	 * Choose the featured picks from every source the current filter includes.
+	 *
+	 * GitHub entries come from the saved catalog; WordPress.org entries come from its
+	 * popularity ranking. In the combined view a WordPress.org entry never competes with
+	 * a GitHub entry of the same slug, exactly like in the lists below, so a pick always
+	 * offers the same package the list would.
+	 *
+	 * @param string $type     Resource type.
+	 * @param array  $items    GitHub entries for the current filter, in saved source order.
+	 * @param array  $seen     Slugs claimed by GitHub entries.
+	 * @param string $source   Source filter: all, github or wordpress.org.
+	 * @param array  $github   Enabled GitHub sources in saved order.
+	 * @param bool   $wporg_on Whether WordPress.org is enabled.
+	 * @return array Picks in display order, each with a 'featured' reason.
+	 */
+	private static function featured_picks( $type, $items, $seen, $source, $github, $wporg_on ) {
+		$order      = array_flip( array_keys( $github ) );
+		$candidates = array();
+		foreach ( $items as $item ) {
+			$state                = self::state( $item, $type );
+			$item['installed']    = ! empty( $state['installed'] );
+			$item['source_order'] = isset( $order[ $item['source'] ] ) ? $order[ $item['source'] ] : count( $order );
+			$candidates[]         = $item;
+		}
+
+		if ( $wporg_on && ( 'all' === $source || 'wordpress.org' === $source ) ) {
+			$popular = WP_Store_Catalog::wporg_popular( $type );
+			// A failed ranking only means fewer candidates; the WordPress.org list reports its own errors.
+			foreach ( is_wp_error( $popular ) ? array() : $popular as $entry ) {
+				if ( 'all' === $source && isset( $seen[ $entry->slug ] ) ) {
+					continue;
+				}
+				$item                 = self::wporg_item( $entry );
+				$state                = self::state( $item, $type );
+				$item['popular']      = true;
+				$item['installed']    = ! empty( $state['installed'] );
+				$item['source_order'] = count( $order );
+				$candidates[]         = $item;
+			}
+		}
+
+		return WP_Store_Featured::select( $candidates, $type, WP_Store_Featured::LIMIT, time(), WP_Store_Featured::editorial( $type ) );
+	}
+
+	/**
+	 * Why an entry is featured, followed by where it comes from.
+	 *
+	 * @param array $item Catalog entry with a 'featured' reason.
+	 * @return string
+	 */
+	private static function featured_evidence( $item ) {
+		$parts = array();
+		if ( ! empty( $item['featured']['detail'] ) ) {
+			$parts[] = $item['featured']['detail'];
+		}
+		if ( 'wordpress.org' === $item['source'] ) {
+			$parts[] = 'WordPress.org';
+		} else {
+			$parts[] = '' !== (string) $item['repo'] ? 'GitHub: ' . $item['repo'] : 'GitHub';
+		}
+		return implode( ' · ', $parts );
+	}
+
+	/**
+	 * Featured section: one prominent card and compact rows for the remaining picks.
+	 *
+	 * @param string $type  Resource type.
+	 * @param array  $picks Picks from featured_picks().
+	 * @return void
+	 */
+	private static function featured( $type, $picks ) {
+		if ( empty( $picks ) ) {
+			return;
+		}
+		$title = 'theme' === $type ? __( 'Polecane motywy', 'wp-store' ) : __( 'Polecane wtyczki', 'wp-store' );
+		echo '<section class="wps-featured" aria-label="' . esc_attr( $title ) . '">';
+		self::hero( array_shift( $picks ), $type );
+		if ( ! empty( $picks ) ) {
+			echo '<div class="wps-grid wps-picks">';
+			foreach ( $picks as $item ) {
+				self::row( $item, $type );
+			}
+			echo '</div>';
+		}
+		echo '</section>';
+	}
+
+	/**
+	 * Prominent featured card; its eyebrow states why the entry is featured.
+	 *
+	 * @param array  $item Catalog entry with a 'featured' reason.
 	 * @param string $type Resource type.
 	 * @return void
 	 */
@@ -729,8 +831,9 @@ final class WP_Store_Views {
 		$state = self::state( $item, $type );
 		$item  = self::reconcile_item_version( $item, $state );
 		echo '<section class="wps-hero" style="' . esc_attr( self::palette( $item['name'] ) ) . '" data-wps-app="' . esc_attr( self::sheet_data( $item, $type, $state ) ) . '" tabindex="0" role="button" aria-label="' . esc_attr( $item['name'] ) . '">';
-		echo '<div class="wps-hero-copy"><span class="wps-eyebrow">' . esc_html__( 'Z Twoich źródeł', 'wp-store' ) . '</span><h2>' . esc_html( $item['name'] ) . '</h2>';
-		echo '<p>' . esc_html( wp_trim_words( wp_strip_all_tags( (string) $item['description'] ), 22 ) ) . '</p><div class="wps-hero-action">';
+		echo '<div class="wps-hero-copy"><span class="wps-eyebrow">' . esc_html( isset( $item['featured']['label'] ) ? $item['featured']['label'] : '' ) . '</span><h2>' . esc_html( $item['name'] ) . '</h2>';
+		echo '<p class="wps-hero-desc">' . esc_html( wp_trim_words( wp_strip_all_tags( (string) $item['description'] ), 22 ) ) . '</p>';
+		echo '<p class="wps-hero-why">' . esc_html( self::featured_evidence( $item ) ) . '</p><div class="wps-hero-action">';
 		self::action( $item, $type, $state );
 		echo '</div></div>';
 		self::app_icon( $item['name'], $item['image'], 'wps-icon--hero' );
@@ -763,6 +866,9 @@ final class WP_Store_Views {
 		self::app_icon( $item['name'], $item['image'] );
 		echo '<div class="wps-row-body"><h3 class="wps-row-title">' . esc_html( $item['name'] ) . '</h3>';
 		echo '<p class="wps-row-sub">' . esc_html( implode( ' · ', $meta ) ) . '</p>';
+		if ( ! empty( $item['featured']['label'] ) ) {
+			echo '<p class="wps-row-why"><span class="wps-chip-static">' . esc_html( $item['featured']['label'] ) . '</span>' . esc_html( self::featured_evidence( $item ) ) . '</p>';
+		}
 		echo '<p class="wps-row-desc">' . esc_html( wp_trim_words( wp_strip_all_tags( (string) $item['description'] ), 20 ) ) . '</p></div>';
 		echo '<div class="wps-row-action">';
 		self::action( $item, $type, $state );

@@ -140,15 +140,28 @@ function delete_transient( $key ) {
 }
 
 /**
- * Pass a value through unchanged.
+ * Pass a value through unchanged, unless a test configured a filtered value for the hook.
  *
  * @param string $hook  Hook name.
  * @param mixed  $value Value.
  * @return mixed
  */
 function apply_filters( $hook, $value ) {
-	unset( $hook );
+	if ( isset( $GLOBALS['wp_store_test_filter_values'] ) && array_key_exists( $hook, $GLOBALS['wp_store_test_filter_values'] ) ) {
+		return $GLOBALS['wp_store_test_filter_values'][ $hook ];
+	}
 	return $value;
+}
+
+/**
+ * Format a number without localization in tests.
+ *
+ * @param float $number   Number.
+ * @param int   $decimals Decimal places.
+ * @return string
+ */
+function number_format_i18n( $number, $decimals = 0 ) {
+	return number_format( (float) $number, (int) $decimals, '.', ',' );
 }
 
 /**
@@ -463,6 +476,7 @@ require __DIR__ . '/class-wp-store-github.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-updater.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-catalog.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-installer.php';
+require dirname( __DIR__ ) . '/includes/class-wp-store-featured.php';
 require dirname( __DIR__ ) . '/includes/class-wp-store-views.php';
 
 /**

@@ -244,6 +244,7 @@
 			}
 			fact( facts, t.version, versionFact );
 			fact( facts, t.source, app.source );
+			fact( facts, t.featured, app.featured );
 			fact( facts, t.installs, app.installs ? app.installs.toLocaleString() + '+' : '' );
 			fact( facts, t.rating, app.rating ? (app.rating / 20).toFixed( 1 ) + ' / 5' : '' );
 			fact( facts, t.tested, app.tested );

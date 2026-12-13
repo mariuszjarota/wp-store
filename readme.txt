@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.10
+Stable tag: 1.10.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,6 +16,7 @@ WP Store provides a WordPress administration catalog for WordPress.org and GitHu
 
 Features:
 * Browse WordPress.org plugins and themes.
+* See transparent, cross-source featured picks, each with a visible reason.
 * Discover GitHub repositories from configured owners.
 * Install GitHub-hosted plugins and themes after ZIP validation.
 * Track installed source ownership and receive GitHub Release updates.
@@ -48,6 +49,12 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.10.0 =
+* New: the featured section now recommends plugins and themes from every enabled source (GitHub publishers and WordPress.org) using explicit, deterministic rules: editorial picks, popularity, rating, recent maintenance and a matching common site need.
+* New: each featured pick, list row and product sheet shows why it is recommended.
+* New: `wp_store_featured_editorial` filter for maintainer picks.
+* GitHub catalog entries now carry the repository star count (older cached catalogs keep working).
 
 = 1.9.9 =
 * Fix: automatically refresh stale GitHub catalog data when an administrator opens the catalog, even if a scheduled WP-Cron refresh was missed.
