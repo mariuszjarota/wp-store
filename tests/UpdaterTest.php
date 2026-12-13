@@ -126,6 +126,9 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertArrayHasKey( 'sample/sample.php', $result->response );
 		$this->assertSame( '2.0.0', $result->response['sample/sample.php']->new_version );
 		$this->assertSame( true, $result->response['sample/sample.php']->_wp_store_source );
+		$this->assertSame( $source['id'], $result->response['sample/sample.php']->_wp_store_source_id );
+		$this->assertSame( 'ExampleOrg/sample', $result->response['sample/sample.php']->_wp_store_repository );
+		$this->assertSame( 'v2.0.0', $result->response['sample/sample.php']->_wp_store_release_tag );
 	}
 
 	/**
@@ -213,6 +216,9 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertArrayHasKey( 'sample-theme', $result->response );
 		$this->assertSame( '2.0.0', $result->response['sample-theme']['new_version'] );
 		$this->assertSame( true, $result->response['sample-theme']['_wp_store_source'] );
+		$this->assertSame( $source['id'], $result->response['sample-theme']['_wp_store_source_id'] );
+		$this->assertSame( 'ExampleOrg/sample-theme', $result->response['sample-theme']['_wp_store_repository'] );
+		$this->assertSame( 'v2.0.0', $result->response['sample-theme']['_wp_store_release_tag'] );
 	}
 
 	/**
@@ -239,7 +245,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		$first = WP_Store_Updater::plugins( $transient );
 		$this->assertArrayHasKey( 'sample/sample.php', $first->response );
 
-		$cache_key = 'wps_update_offer_' . md5( $source['id'] . '|exampleorg/sample' );
+		$cache_key = 'wps_update_offer_' . md5( $source['id'] . '|exampleorg/sample|sample|plugin' );
 		unset( $GLOBALS['wp_store_test_transients'][ $cache_key ] );
 		$GLOBALS['wp_store_test_release'] = new WP_Error( 'github_unavailable', 'GitHub temporarily unavailable.' );
 
