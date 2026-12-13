@@ -144,11 +144,6 @@ final class WP_Store_Updater {
 	}
 
 	/**
-	 * Resources whose updates come from GitHub, including WP Store itself.
-	 *
-	 * @return array
-	 */
-	/**
 	 * Canonical mapping for WP Store's built-in GitHub update source.
 	 *
 	 * @return array

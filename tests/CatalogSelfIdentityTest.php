@@ -159,6 +159,33 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 	}
 
 	/**
+	 * The exact self file remains discoverable when another plugin has the same derived slug.
+	 *
+	 * @return void
+	 */
+	public function test_self_file_survives_a_duplicate_derived_slug() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-store.php' => array(
+				'Name'    => 'Unrelated root plugin',
+				'Version' => '0.1.0',
+			),
+			'wp-store/wp-store.php' => array(
+				'Name'    => 'WP Store',
+				'Version' => '1.11.0',
+			),
+		);
+		$index = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$index->setValue( null, array() );
+
+		$state = $this->invoke_view( 'state', array( $this->self_item(), 'plugin' ) );
+
+		$this->assertTrue( $state['installed'] );
+		$this->assertSame( 'wp-store/wp-store.php', $state['file'] );
+		$this->assertSame( '1.11.0', $state['version'] );
+	}
+
+	/**
 	 * The exact self repository is not installed when only a different plugin file exists.
 	 *
 	 * @return void

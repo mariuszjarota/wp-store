@@ -158,7 +158,8 @@ final class WP_Store_Views {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			$updates  = get_site_transient( 'update_plugins' );
 			$response = is_object( $updates ) && ! empty( $updates->response ) ? (array) $updates->response : array();
-			foreach ( get_plugins() as $file => $data ) {
+			$plugins = get_plugins();
+			foreach ( $plugins as $file => $data ) {
 				$slug = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 				if ( isset( $map[ $slug ] ) ) {
 					continue;
@@ -168,6 +169,17 @@ final class WP_Store_Views {
 					'active'  => is_plugin_active( $file ),
 					'update'  => isset( $response[ $file ] ),
 					'version' => isset( $data['Version'] ) ? $data['Version'] : '',
+				);
+			}
+			// Preserve the exact self plugin file even if another root-level plugin
+			// produces the same derived slug and wins the normal slug index.
+			$self_file = WP_Store_Updater::self_mapping()['plugin_file'];
+			if ( isset( $plugins[ $self_file ] ) ) {
+				$map['__wp_store_self'] = array(
+					'file'    => $self_file,
+					'active'  => is_plugin_active( $self_file ),
+					'update'  => isset( $response[ $self_file ] ),
+					'version' => isset( $plugins[ $self_file ]['Version'] ) ? $plugins[ $self_file ]['Version'] : '',
 				);
 			}
 		} else {
