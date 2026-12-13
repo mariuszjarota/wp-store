@@ -39,9 +39,18 @@ final class WP_Store_Normalize_Update_Test extends TestCase {
 	 * @return void
 	 */
 	protected function tearDown(): void {
-		foreach ( glob( $this->remote . '/*' ) as $dir ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Disposable fixture.
-			rmdir( $dir );
+		foreach ( glob( $this->remote . '/*' ) as $path ) {
+			if ( is_dir( $path ) ) {
+				foreach ( glob( $path . '/*' ) as $file ) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the disposable fixture.
+					unlink( $file );
+				}
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Disposable fixture.
+				rmdir( $path );
+			} else {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the disposable fixture.
+				unlink( $path );
+			}
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Disposable fixture.
 		rmdir( $this->remote );
@@ -89,4 +98,43 @@ final class WP_Store_Normalize_Update_Test extends TestCase {
 
 		$this->assertSame( $source, $result );
 	}
+	/**
+	 * A GitHub repository may use a different main PHP filename; updates restore
+	 * the installed plugin entry name and directory before WordPress installs it.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_update_restores_installed_entry_filename() {
+		$source = $this->remote . '/security-suite';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Disposable fixture.
+		mkdir( $source, 0777, true );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Disposable fixture.
+		file_put_contents( $source . '/repo-main.php', "<?php\\n/* Plugin Name: WP Security */\\n" );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'              => 'github-exampleorg',
+				'repo_full_name'         => 'ExampleOrg/security-suite',
+				'type'                   => 'plugin',
+				'slug'                   => 'security-suite',
+				'plugin_file'            => 'wp-security/wp-security.php',
+				'repository_plugin_file' => 'repo-main.php',
+			)
+		);
+
+		$result = WP_Store_Zip::normalize(
+			$source,
+			$this->remote . '/',
+			null,
+			array(
+				'action' => 'update',
+				'type'   => 'plugin',
+				'plugin' => 'wp-security/wp-security.php',
+			)
+		);
+
+		$this->assertSame( realpath( $this->remote ) . '/wp-security/', $result );
+		$this->assertFileExists( $this->remote . '/wp-security/wp-security.php' );
+		$this->assertFileDoesNotExist( $source . '/repo-main.php' );
+	}
+
 }
