@@ -1686,7 +1686,7 @@ final class WP_Store_Sources {
 			$name_match        = '' !== $installed_name && '' !== $repository_name && 0 === strcasecmp( $repository_name, $installed_name );
 			$repository_author = isset( $repository['author'] ) ? trim( wp_strip_all_tags( (string) $repository['author'] ) ) : '';
 			$author_match      = '' !== $installed_author && '' !== $repository_author && 0 === strcasecmp( $repository_author, $installed_author );
-			$slug_match        = isset( $repository['repo'] ) && $installed_slug === sanitize_title( $repository['repo'] );
+			$slug_match        = isset( $repository['repo'] ) && sanitize_title( $repository['repo'] ) === $installed_slug;
 
 			if ( ! $file_match && ! ( $name_match && ( $author_match || $slug_match ) ) ) {
 				continue;
