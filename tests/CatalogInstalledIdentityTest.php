@@ -432,4 +432,263 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringNotContainsString( 'wp_store_install', $action );
 		$this->assertStringNotContainsString( 'Pobierz', $action );
 	}
+
+	/**
+	 * WordPress.org ownership is explicit and must not be reported as unresolved.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_owned_install_is_not_reported_as_unassigned() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'wordpress.org',
+					'repo_full_name' => 'wordpress.org/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$resources = $this->invoke_view(
+			'unassigned_resources',
+			array(
+				$GLOBALS['wp_store_test_plugins'],
+				array(),
+				'wp-store/wp-store.php',
+			)
+		);
+		$this->assertCount( 0, $resources );
+	}
+
+	/**
+	 * A GitHub mapping whose publisher no longer exists is not a usable update source.
+	 *
+	 * @return void
+	 */
+	public function test_removed_github_source_is_reported_as_unassigned() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => $this->source['id'],
+					'repo_full_name' => 'ExampleOrg/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		unset( $GLOBALS['wp_store_test_options'][ WP_Store_Sources::OPT ][ $this->source['id'] ] );
+
+		$resources = $this->invoke_view(
+			'unassigned_resources',
+			array( $GLOBALS['wp_store_test_plugins'], array(), 'wp-store/wp-store.php' )
+		);
+		$this->assertCount( 1, $resources );
+		$this->assertSame( 'custom-dir/wp-security.php', $resources[0]['file'] );
+	}
+
+	/**
+	 * The unresolved-resource list reflects zero, one and multiple live resources.
+	 *
+	 * @return void
+	 */
+	public function test_unassigned_resource_list_tracks_zero_one_and_multiple_plugins() {
+		$plugins = array(
+			'custom-dir/wp-security.php' => array( 'Name' => 'WP Security' ),
+		);
+		$this->assertCount(
+			1,
+			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
+		);
+		$plugins['second-plugin/second-plugin.php'] = array( 'Name' => 'Second Plugin' );
+		$this->assertCount(
+			2,
+			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
+		);
+		$this->assertCount(
+			0,
+			$this->invoke_view( 'unassigned_resources', array( array(), array(), 'wp-store/wp-store.php' ) )
+		);
+	}
+
+	/**
+	 * Plugins explicitly marked as administrator-owned are intentionally excluded.
+	 *
+	 * @return void
+	 */
+	public function test_intentionally_user_managed_plugin_is_not_reported_as_unassigned() {
+		$GLOBALS['wp_store_test_options']['wp_store_blocked_plugins'] = array( 'custom-dir/wp-security.php' );
+		$resources = $this->invoke_view(
+			'unassigned_resources',
+			array(
+				$GLOBALS['wp_store_test_plugins'],
+				array(),
+				'wp-store/wp-store.php',
+			)
+		);
+		$this->assertCount( 0, $resources );
+	}
+
+	/**
+	 * The Installed overview warning is absent for zero resources and links every affected row.
+	 *
+	 * @return void
+	 */
+	public function test_unassigned_notice_renders_accurate_count_and_resource_links() {
+		ob_start();
+		$this->invoke_view( 'render_unassigned_notice', array( array() ) );
+		$this->assertSame( '', ob_get_clean() );
+
+		$resources = array(
+			array(
+				'type' => 'plugin',
+				'name' => 'WP Security',
+				'id'   => 'wps-unassigned-plugin-one',
+			),
+			array(
+				'type' => 'plugin',
+				'name' => 'Second <script>alert(1)</script>',
+				'id'   => 'wps-unassigned-plugin-two',
+			),
+			array(
+				'type' => 'theme',
+				'name' => 'Example Theme',
+				'id'   => 'wps-unassigned-theme-three',
+			),
+		);
+
+		ob_start();
+		$this->invoke_view( 'render_unassigned_notice', array( $resources ) );
+		$html = ob_get_clean();
+
+		ob_start();
+		$this->invoke_view( 'render_unassigned_notice', array( array( $resources[0] ) ) );
+		$single_html = ob_get_clean();
+		$this->assertStringContainsString( 'Liczba wtyczek bez przypisanego źródła: 1', $single_html );
+
+		ob_start();
+		$this->invoke_view( 'render_unassigned_notice', array( array( $resources[2] ) ) );
+		$this->assertSame( '', ob_get_clean() );
+
+		$this->assertStringContainsString( 'role="alert"', $html );
+		$this->assertStringContainsString( 'aria-live="polite"', $html );
+		$this->assertStringContainsString( 'Liczba wtyczek bez przypisanego źródła: 2', $html );
+		$this->assertStringContainsString( 'href="#wps-unassigned-plugin-one"', $html );
+		$this->assertStringContainsString( 'href="#wps-unassigned-plugin-two"', $html );
+		$this->assertStringNotContainsString( 'wps-unassigned-theme-three', $html );
+		$this->assertStringContainsString( 'WP Security (wtyczka)', $html );
+		$this->assertStringContainsString( 'Second &lt;script&gt;alert(1)&lt;/script&gt; (wtyczka)', $html );
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringNotContainsString( 'Example Theme (motyw)', $html );
+	}
+
+	/**
+	 * Plugin and theme rows share the same warning treatment without changing assigned labels.
+	 *
+	 * @return void
+	 */
+	public function test_source_status_renders_warning_badge_or_escaped_assigned_source() {
+		ob_start();
+		$this->invoke_view( 'render_source_status', array( array( 'id' => 'unassigned' ), 'Ignored source' ) );
+		$warning = ob_get_clean();
+
+		$this->assertStringContainsString( 'class="wps-source-warning"', $warning );
+		$this->assertStringContainsString( 'role="status"', $warning );
+		$this->assertStringContainsString( 'Nieprzypisano', $warning );
+		$this->assertStringNotContainsString( 'Ignored source', $warning );
+
+		ob_start();
+		$this->invoke_view( 'render_source_status', array( null, 'ExampleOrg/wp-security' ) );
+		$assigned = ob_get_clean();
+
+		$this->assertSame( 'ExampleOrg/wp-security', $assigned );
+		$this->assertStringNotContainsString( 'wps-source-warning', $assigned );
+	}
+
+	/**
+	 * Assigning and later removing a plugin source reconciles the warning from live manifest state.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_warning_disappears_after_assignment_and_returns_after_unassignment() {
+		$plugins = $GLOBALS['wp_store_test_plugins'];
+		$this->assertCount(
+			1,
+			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
+		);
+
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => $this->source['id'],
+					'repo_full_name' => 'ExampleOrg/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$this->assertCount(
+			0,
+			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
+		);
+
+		WP_Store_Manifest::remove( 'plugin', 'wp-security' );
+		$this->assertCount(
+			1,
+			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
+		);
+	}
+
+	/**
+	 * Theme source ownership follows the same assignment and removal lifecycle as plugins.
+	 *
+	 * @return void
+	 */
+	public function test_theme_warning_disappears_after_assignment_and_returns_after_unassignment() {
+		$themes = array( 'example-theme' => 'Example Theme' );
+		$this->assertCount(
+			1,
+			$this->invoke_view( 'unassigned_resources', array( array(), $themes, 'wp-store/wp-store.php' ) )
+		);
+
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => $this->source['id'],
+					'repo_full_name' => 'ExampleOrg/example-theme',
+					'type'           => 'theme',
+					'slug'           => 'example-theme',
+					'stylesheet'     => 'example-theme',
+				)
+			)
+		);
+		$this->assertCount(
+			0,
+			$this->invoke_view( 'unassigned_resources', array( array(), $themes, 'wp-store/wp-store.php' ) )
+		);
+
+		WP_Store_Manifest::remove( 'theme', 'example-theme' );
+		$this->assertCount(
+			1,
+			$this->invoke_view( 'unassigned_resources', array( array(), $themes, 'wp-store/wp-store.php' ) )
+		);
+	}
+
+	/**
+	 * WP Store itself is covered by its built-in updater and is never listed as unassigned.
+	 *
+	 * @return void
+	 */
+	public function test_wp_store_plugin_is_excluded_from_unassigned_resources() {
+		$plugins = array(
+			'wp-store/wp-store.php' => array( 'Name' => 'WP Store' ),
+		);
+		$this->assertCount(
+			0,
+			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
+		);
+	}
+
 }

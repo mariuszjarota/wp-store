@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.11.6 -->
+<!-- WP_STORE_VERSION=1.12.0 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,11 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.12.0
+
+- Highlight installed plugins without an assigned update source with accessible warning badges and an accurate Installed-page summary; keep matching warning treatment on other affected installed-resource rows.
+- Keep source warnings synchronized with explicit GitHub/WordPress.org ownership and administrator-managed plugin exclusions.
 
 ## What's new in 1.11.6
 
