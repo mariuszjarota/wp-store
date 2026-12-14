@@ -144,13 +144,6 @@ final class WP_Store_Views {
 	}
 
 	/**
-	 * Build the stable index key for one configured GitHub repository.
-	 *
-	 * @param string $source_id Source identifier.
-	 * @param string $repo_full_name Canonical owner/repository.
-	 * @return string
-	 */
-	/**
 	 * Resolve an installed plugin's authoritative update mapping.
 	 *
 	 * WP Store uses a built-in mapping rather than a persisted manifest entry.
