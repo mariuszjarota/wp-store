@@ -22,6 +22,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_github_response'] = null;
 		$GLOBALS['wp_store_test_plugins']         = array();
 		$GLOBALS['wp_store_test_option_updates']  = array();
+		$GLOBALS['wp_store_test_fail_option_updates'] = array();
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
@@ -769,6 +770,28 @@ final class WP_Store_Sources_Test extends TestCase {
 			WP_Error::class,
 			WP_Store_Sources::find_plugin_candidate( $source['id'], 'https://example.com/ExampleOrg/security-suite', 'security-suite/security.php', $plugin_data )
 		);
+	}
+
+	/**
+	 * A failed manifest write is returned as an error and does not report success.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_reports_persistence_failures() {
+		$GLOBALS['wp_store_test_fail_option_updates']['wp_store_manifest'] = true;
+		$result = WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'custom-dir/wp-security.php',
+			)
+		);
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'wp_store_manifest_save_failed', $result->get_error_code() );
+		$this->assertSame( array(), WP_Store_Manifest::all() );
 	}
 
 	/**
