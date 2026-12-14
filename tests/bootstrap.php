@@ -10,6 +10,7 @@
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 define( 'WP_STORE_DIR', dirname( __DIR__ ) . '/' );
+define( 'WP_PLUGIN_DIR', dirname( rtrim( WP_STORE_DIR, '/\\' ) ) );
 define( 'WP_STORE_VERSION', '0.0.0-test' );
 define( 'MINUTE_IN_SECONDS', 60 );
 define( 'HOUR_IN_SECONDS', 3600 );
@@ -39,8 +40,12 @@ $GLOBALS['wp_store_test_release']         = array(
  * @return string
  */
 function plugin_basename( $file ) {
-	unset( $file );
-	return 'wp-store/wp-store.php';
+	$file       = str_replace( '\\\\', '/', (string) $file );
+	$plugin_dir = rtrim( str_replace( '\\\\', '/', WP_PLUGIN_DIR ), '/' );
+	if ( 0 === strpos( $file, $plugin_dir . '/' ) ) {
+		return ltrim( substr( $file, strlen( $plugin_dir ) ), '/' );
+	}
+	return basename( $file );
 }
 
 /**
