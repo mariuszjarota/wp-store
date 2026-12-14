@@ -1329,9 +1329,9 @@ final class WP_Store_Views {
 
 		$self_mapping = WP_Store_Updater::self_mapping();
 		$self_file    = $self_mapping['plugin_file'];
-		$plugins     = get_plugins();
-		$themes      = wp_get_themes();
-		$theme_names = array();
+		$plugins      = get_plugins();
+		$themes       = wp_get_themes();
+		$theme_names  = array();
 		foreach ( $themes as $stylesheet => $theme ) {
 			$theme_names[ $stylesheet ] = (string) $theme->get( 'Name' );
 		}
@@ -1358,8 +1358,8 @@ final class WP_Store_Views {
 				$preferred = WP_Store_Sources::preferred_repo( $slug, 'plugin' );
 				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : '';
 			}
-			$state = self::installed_index( 'plugin' );
-			$info  = self::installed_plugin_state( $file, $slug, $state );
+			$state   = self::installed_index( 'plugin' );
+			$info    = self::installed_plugin_state( $file, $slug, $state );
 			$warning = isset( $unassigned_index[ 'plugin:' . $file ] ) ? $unassigned_index[ 'plugin:' . $file ] : null;
 			$row_id  = $warning ? $warning['id'] : '';
 			echo '<li class="wps-list-row' . ( $warning ? ' is-unassigned' : '' ) . '"' . ( $warning ? ' id="' . esc_attr( $row_id ) . '"' : '' ) . '>';

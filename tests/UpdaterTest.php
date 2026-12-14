@@ -97,10 +97,13 @@ final class WP_Store_Updater_Test extends TestCase {
 				),
 			),
 		);
-		$self_file = WP_Store_Updater::self_mapping()['plugin_file'];
+		$self_file                        = WP_Store_Updater::self_mapping()['plugin_file'];
 		$this->assertSame( 'wp-store/wp-store.php', $self_file );
 		$GLOBALS['wp_store_test_plugins'] = array(
-			$self_file => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
+			$self_file => array(
+				'Name'    => 'WP Store',
+				'Version' => '1.12.1',
+			),
 		);
 		$other_offer                      = (object) array( 'new_version' => '2.0.0' );
 		$transient                        = (object) array(
@@ -140,7 +143,10 @@ final class WP_Store_Updater_Test extends TestCase {
 	 */
 	public function test_cached_transient_read_serves_the_warmed_self_update() {
 		$GLOBALS['wp_store_test_plugins'] = array(
-			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
+			'wp-store/wp-store.php' => array(
+				'Name'    => 'WP Store',
+				'Version' => '1.12.1',
+			),
 		);
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
 		WP_Store_Updater::refresh_all( true, 0 );
@@ -164,7 +170,10 @@ final class WP_Store_Updater_Test extends TestCase {
 	 */
 	public function test_cached_self_update_is_not_offered_after_installed_version_catches_up() {
 		$GLOBALS['wp_store_test_plugins'] = array(
-			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.13.0' ),
+			'wp-store/wp-store.php' => array(
+				'Name'    => 'WP Store',
+				'Version' => '1.13.0',
+			),
 		);
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
 		WP_Store_Updater::refresh_all( true, 0 );
@@ -186,7 +195,7 @@ final class WP_Store_Updater_Test extends TestCase {
 	 */
 	public function test_self_update_requires_the_exact_wordpress_checked_basename() {
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
-		$result = WP_Store_Updater::plugins(
+		$result                           = WP_Store_Updater::plugins(
 			(object) array(
 				'checked'  => array( 'other/wp-store.php' => '1.12.1' ),
 				'response' => array(),
@@ -203,7 +212,10 @@ final class WP_Store_Updater_Test extends TestCase {
 	 */
 	public function test_watcher_counts_self_update_from_installed_plugin_header() {
 		$GLOBALS['wp_store_test_plugins'] = array(
-			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
+			'wp-store/wp-store.php' => array(
+				'Name'    => 'WP Store',
+				'Version' => '1.12.1',
+			),
 		);
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
 
@@ -228,7 +240,10 @@ final class WP_Store_Updater_Test extends TestCase {
 
 		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
 
-		$github_offer = (object) array( 'new_version' => '1.13.0', '_wp_store_source' => true );
+		$github_offer = (object) array(
+			'new_version'      => '1.13.0',
+			'_wp_store_source' => true,
+		);
 		$transient    = (object) array(
 			'response' => array( 'wp-store/wp-store.php' => $github_offer ),
 		);
@@ -751,7 +766,10 @@ final class WP_Store_Updater_Test extends TestCase {
 	 */
 	public function test_refresh_after_update_rechecks_the_current_self_plugin_version() {
 		$GLOBALS['wp_store_test_plugins'] = array(
-			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.13.0' ),
+			'wp-store/wp-store.php' => array(
+				'Name'    => 'WP Store',
+				'Version' => '1.13.0',
+			),
 		);
 		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
 		WP_Store_Updater::refresh_after_update();

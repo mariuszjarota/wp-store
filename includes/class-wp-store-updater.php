@@ -84,7 +84,7 @@ final class WP_Store_Updater {
 		if ( is_array( $mapping ) && '__self' === ( isset( $mapping['source_id'] ) ? $mapping['source_id'] : '' ) && ! empty( $mapping['repo_full_name'] ) ) {
 			$repo_parts = explode( '/', (string) $mapping['repo_full_name'], 2 );
 			$source_id  = 'github-' . strtolower( $repo_parts[0] );
-			$image     = WP_Store_Sources::repository_image( $source_id, $mapping['repo_full_name'], isset( $mapping['type'] ) ? $mapping['type'] : '' );
+			$image      = WP_Store_Sources::repository_image( $source_id, $mapping['repo_full_name'], isset( $mapping['type'] ) ? $mapping['type'] : '' );
 			if ( '' !== $image ) {
 				return $image;
 			}
@@ -594,7 +594,7 @@ final class WP_Store_Updater {
 			}
 			unset( $transient->response[ $mapping['plugin_file'] ] );
 			if ( $offer && version_compare( $offer['version'], $transient->checked[ $mapping['plugin_file'] ], '>' ) ) {
-				$entry = array(
+				$entry                     = array(
 					'slug'                    => $mapping['slug'],
 					'plugin'                  => $mapping['plugin_file'],
 					'new_version'             => $offer['version'],

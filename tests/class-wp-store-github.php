@@ -113,11 +113,11 @@ class WP_Store_GitHub {
 	 */
 	public static function download( $url, $source, $type = '', $slug = '', $expected_plugin_file = '' ) {
 		$GLOBALS['wp_store_test_downloads'][] = array(
-			'url'                   => $url,
-			'source'                => $source,
-			'type'                  => $type,
-			'slug'                  => $slug,
-			'expected_plugin_file'  => $expected_plugin_file,
+			'url'                  => $url,
+			'source'               => $source,
+			'type'                 => $type,
+			'slug'                 => $slug,
+			'expected_plugin_file' => $expected_plugin_file,
 		);
 		return isset( $GLOBALS['wp_store_test_download_result'] ) ? $GLOBALS['wp_store_test_download_result'] : '/tmp/wp-store-test-package.zip';
 	}

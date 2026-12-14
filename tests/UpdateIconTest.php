@@ -47,7 +47,7 @@ final class WP_Store_Update_Icon_Test extends TestCase {
 	public function test_self_mapping_resolves_the_wp_store_repository_icon() {
 		$GLOBALS['wp_store_test_options']    = array();
 		$GLOBALS['wp_store_test_transients'] = array();
-		$source                             = WP_Store_Sources::add( 'mariuszjarota' );
+		$source                              = WP_Store_Sources::add( 'mariuszjarota' );
 		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
 			array(
 				'full'  => 'mariuszjarota/wp-store',
