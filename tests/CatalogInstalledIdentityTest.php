@@ -462,6 +462,33 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 	}
 
 	/**
+	 * A GitHub mapping whose publisher no longer exists is not a usable update source.
+	 *
+	 * @return void
+	 */
+	public function test_removed_github_source_is_reported_as_unassigned() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => $this->source['id'],
+					'repo_full_name' => 'ExampleOrg/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		unset( $GLOBALS['wp_store_test_options'][ WP_Store_Sources::OPT ][ $this->source['id'] ] );
+
+		$resources = $this->invoke_view(
+			'unassigned_resources',
+			array( $GLOBALS['wp_store_test_plugins'], array(), 'wp-store/wp-store.php' )
+		);
+		$this->assertCount( 1, $resources );
+		$this->assertSame( 'custom-dir/wp-security.php', $resources[0]['file'] );
+	}
+
+	/**
 	 * The unresolved-resource list reflects zero, one and multiple live resources.
 	 *
 	 * @return void
