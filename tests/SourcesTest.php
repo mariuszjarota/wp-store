@@ -956,6 +956,68 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * The admin assignment persistence path stores the selected WP Security candidate.
+	 *
+	 * @return void
+	 */
+	public function test_admin_assignment_persists_verified_wp_security_candidate() {
+		$source = WP_Store_Sources::add( 'mariuszjarota' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'repo'            => 'wp-security',
+				'full'             => 'mariuszjarota/wp-security',
+				'type'             => 'plugin',
+				'metadata_schema'  => WP_Store_Sources::META_SCHEMA,
+				'label'            => 'WP Security',
+				'author'           => 'Mariusz Jarota',
+				'plugin_file'      => 'wp-security.php',
+			),
+		);
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'removed-wp-security/wp-security.php',
+			),
+		);
+		$candidate = WP_Store_Sources::find_plugin_candidate(
+			$source['id'],
+			'https://github.com/mariuszjarota/wp-security.git',
+			'custom-dir/wp-security.php',
+			array(
+				'Name'   => 'WP Security',
+				'Author' => 'Mariusz Jarota',
+			)
+		);
+		$this->assertIsArray( $candidate );
+
+		$method = new ReflectionMethod( 'WP_Store_Admin', 'persist_pinned_source' );
+		$method->setAccessible( true );
+		$result = $method->invoke(
+			null,
+			array(
+				'type'        => 'plugin',
+				'slug'        => 'wp-security',
+				'plugin_file' => 'custom-dir/wp-security.php',
+				'version'     => '1.5.14',
+			),
+			$candidate
+		);
+
+		$this->assertTrue( $result );
+		$manifest = WP_Store_Manifest::all();
+		$this->assertCount( 1, $manifest );
+		$this->assertSame( $source['id'], $manifest['plugin:wp-security']['source_id'] );
+		$this->assertSame( 'mariuszjarota/wp-security', $manifest['plugin:wp-security']['repo_full_name'] );
+		$this->assertSame( 'custom-dir/wp-security.php', $manifest['plugin:wp-security']['plugin_file'] );
+		$this->assertSame( 'wp-security.php', $manifest['plugin:wp-security']['repository_plugin_file'] );
+		$this->assertTrue( $manifest['plugin:wp-security']['source_pinned'] );
+	}
+
+	/**
 	 * The WP Security candidate can replace an orphaned WordPress.org slug mapping.
 	 *
 	 * @return void
