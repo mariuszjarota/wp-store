@@ -17,11 +17,11 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options']         = array();
-		$GLOBALS['wp_store_test_transients']      = array();
-		$GLOBALS['wp_store_test_github_response'] = null;
-		$GLOBALS['wp_store_test_plugins']         = array();
-		$GLOBALS['wp_store_test_option_updates']  = array();
+		$GLOBALS['wp_store_test_options']             = array();
+		$GLOBALS['wp_store_test_transients']          = array();
+		$GLOBALS['wp_store_test_github_response']     = null;
+		$GLOBALS['wp_store_test_plugins']             = array();
+		$GLOBALS['wp_store_test_option_updates']      = array();
 		$GLOBALS['wp_store_test_fail_option_updates'] = array();
 	}
 	/**
@@ -740,12 +740,12 @@ final class WP_Store_Sources_Test extends TestCase {
 			array(
 				'source_id'       => $source['id'],
 				'repo'            => 'security-suite',
-				'full'             => 'ExampleOrg/security-suite',
-				'type'             => 'plugin',
-				'metadata_schema'  => WP_Store_Sources::META_SCHEMA,
-				'label'            => 'Security Suite',
-				'author'           => 'Example Author',
-				'plugin_file'      => 'security-suite.php',
+				'full'            => 'ExampleOrg/security-suite',
+				'type'            => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'label'           => 'Security Suite',
+				'author'          => 'Example Author',
+				'plugin_file'     => 'security-suite.php',
 			),
 		);
 		$plugin_data = array(
@@ -800,7 +800,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_manifest_reclaims_slug_owned_by_a_missing_plugin_file() {
-		$GLOBALS['wp_store_test_plugins'] = array();
+		$GLOBALS['wp_store_test_plugins']                      = array();
 		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
 			'plugin:wp-security' => array(
 				'source_id'      => 'wordpress.org',
@@ -848,11 +848,11 @@ final class WP_Store_Sources_Test extends TestCase {
 			WP_Store_Manifest::put(
 				array(
 					'source_id'      => 'github-exampleorg',
-				'repo_full_name' => 'ExampleOrg/wp-security',
-				'type'           => 'plugin',
-				'slug'           => 'wp-security',
-				'plugin_file'    => 'custom-dir/wp-security.php',
-			)
+					'repo_full_name' => 'ExampleOrg/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
 			)
 		);
 		$this->assertSame( 'github-exampleorg', WP_Store_Manifest::all()['plugin:wp-security']['source_id'] );
@@ -872,7 +872,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'slug'           => 'old-security',
 				'plugin_file'    => 'custom-dir' . chr( 92 ) . 'wp-security.php',
 			),
-			'plugin:wp-security' => array(
+			'plugin:wp-security'  => array(
 				'source_id'      => 'github-exampleorg',
 				'repo_full_name' => 'ExampleOrg/wp-security',
 				'type'           => 'plugin',
@@ -922,8 +922,8 @@ final class WP_Store_Sources_Test extends TestCase {
 			'source_pinned'  => true,
 		);
 		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
-		$before       = WP_Store_Manifest::all();
-		$update_count = count( $GLOBALS['wp_store_test_option_updates'] );
+		$before                    = WP_Store_Manifest::all();
+		$update_count              = count( $GLOBALS['wp_store_test_option_updates'] );
 		$mapping['repo_full_name'] = 'EXAMPLEORG/WP-SECURITY';
 
 		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
@@ -966,15 +966,15 @@ final class WP_Store_Sources_Test extends TestCase {
 			array(
 				'source_id'       => $source['id'],
 				'repo'            => 'wp-security',
-				'full'             => 'mariuszjarota/wp-security',
-				'type'             => 'plugin',
-				'metadata_schema'  => WP_Store_Sources::META_SCHEMA,
-				'label'            => 'WP Security',
-				'author'           => 'Mariusz Jarota',
-				'plugin_file'      => 'wp-security.php',
+				'full'            => 'mariuszjarota/wp-security',
+				'type'            => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'plugin_file'     => 'wp-security.php',
 			),
 		);
-		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+		$GLOBALS['wp_store_test_options']['wp_store_manifest']                        = array(
 			'plugin:legacy-wp-security' => array(
 				'source_id'      => 'wordpress.org',
 				'repo_full_name' => 'wordpress/wp-security',
@@ -982,7 +982,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'slug'           => 'legacy-wp-security',
 				'plugin_file'    => 'custom-dir/wp-security.php',
 			),
-			'plugin:wp-security' => array(
+			'plugin:wp-security'        => array(
 				'source_id'      => 'wordpress.org',
 				'repo_full_name' => 'wordpress/wp-security',
 				'type'           => 'plugin',
@@ -1043,7 +1043,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'plugin_file'     => 'wp-security.php',
 			),
 		);
-		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+		$GLOBALS['wp_store_test_options']['wp_store_manifest']                        = array(
 			'plugin:wp-security' => array(
 				'source_id'      => 'wordpress.org',
 				'repo_full_name' => 'wordpress/wp-security',

@@ -32,9 +32,9 @@ final class WP_Store_Manifest {
 			return isset( $mapping['stylesheet'] ) ? trim( (string) $mapping['stylesheet'] ) : '';
 		}
 
-		$file = isset( $mapping['plugin_file'] ) ? (string) $mapping['plugin_file'] : '';
-		$file = function_exists( 'wp_normalize_path' ) ? wp_normalize_path( $file ) : str_replace( chr( 92 ), '/', $file );
-		$file = ltrim( $file, '/' );
+		$file  = isset( $mapping['plugin_file'] ) ? (string) $mapping['plugin_file'] : '';
+		$file  = function_exists( 'wp_normalize_path' ) ? wp_normalize_path( $file ) : str_replace( chr( 92 ), '/', $file );
+		$file  = ltrim( $file, '/' );
 		$parts = array();
 		foreach ( explode( '/', $file ) as $part ) {
 			if ( '' === $part || '.' === $part ) {
@@ -106,7 +106,7 @@ final class WP_Store_Manifest {
 		}
 		$mapping['slug'] = sanitize_title( $mapping['slug'] );
 		$key             = $mapping['type'] . ':' . $mapping['slug'];
-		$items = self::all();
+		$items           = self::all();
 		if ( isset( $items[ $key ]['repo_full_name'] ) && 0 === strcasecmp( $items[ $key ]['repo_full_name'], $mapping['repo_full_name'] ) ) {
 			$mapping['repo_full_name'] = $items[ $key ]['repo_full_name'];
 		}
