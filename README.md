@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.12.0 -->
+<!-- WP_STORE_VERSION=1.12.1 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,11 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.12.1
+
+- Show mutually clear source labels across Installed and Updates: GitHub assignments retain their canonical repository, WordPress.org assignments display WordPress.org, and administrator-managed plugins retain a separate policy label without a redundant suffix.
+- Preserve the WordPress.org update-block setting and its updater behavior.
 
 ## What's new in 1.12.0
 
