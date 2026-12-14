@@ -475,7 +475,7 @@ final class WP_Store_Sources {
 		if ( 0 === stripos( $repository, 'git@github.com:' ) ) {
 			$repository = substr( $repository, strlen( 'git@github.com:' ) );
 		} elseif ( preg_match( '#^https?://#i', $repository ) || 0 === stripos( $repository, 'ssh://git@github.com/' ) ) {
-			$parts = parse_url( $repository );
+			$parts = wp_parse_url( $repository );
 			if ( ! is_array( $parts ) || empty( $parts['host'] ) || 'github.com' !== strtolower( $parts['host'] ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) || ( isset( $parts['user'] ) && 'git' !== $parts['user'] ) || isset( $parts['pass'] ) ) {
 				return '';
 			}
