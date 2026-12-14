@@ -1316,9 +1316,18 @@ final class WP_Store_Admin {
 					'Author'     => $theme->get( 'Author' ),
 					'TextDomain' => $theme->get( 'TextDomain' ),
 				);
+				$verified_repository = WP_Store_Sources::verify_theme_repository( $source_id, $repo );
+				if ( is_wp_error( $verified_repository ) ) {
+					self::go( 'installed', '', $verified_repository->get_error_message() );
+				}
 				$selected_repository = WP_Store_Sources::find_theme_candidate( $source_id, $repo, $installed_file, $theme_data );
 				if ( is_wp_error( $selected_repository ) ) {
-					self::go( 'installed', '', $selected_repository->get_error_message() );
+					// The live GitHub inspection is authoritative; when cached candidate
+					// metadata is stale, retain the explicit administrator selection as manual.
+					$selected_repository = $verified_repository;
+					$selected_repository['manual_assignment'] = true;
+				} else {
+					$selected_repository = array_merge( $selected_repository, $verified_repository );
 				}
 			}
 		}

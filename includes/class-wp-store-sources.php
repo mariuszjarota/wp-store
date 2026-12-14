@@ -1137,12 +1137,12 @@ final class WP_Store_Sources {
 	 * @param array $repository Slim repository record.
 	 * @return array|WP_Error
 	 */
-	private static function repository_metadata( $source, $repository ) {
+	private static function repository_metadata( $source, $repository, $force = false ) {
 		$full_name = $source['owner'] . '/' . $repository['name'];
 		$cache_key = 'wps_repo_meta_' . md5( strtolower( $full_name ) );
 		$cached    = get_transient( $cache_key );
 		$signature = $repository['pushed_at'] . '|' . $repository['updated_at'] . '|' . $repository['default_branch'] . '|' . implode( ',', $repository['topics'] ) . '|' . $repository['description'];
-		if ( is_array( $cached ) && isset( $cached['signature'], $cached['schema'], $cached['valid'] ) && $cached['signature'] === $signature && self::META_SCHEMA === $cached['schema'] ) {
+		if ( ! $force && is_array( $cached ) && isset( $cached['signature'], $cached['schema'], $cached['valid'] ) && $cached['signature'] === $signature && self::META_SCHEMA === $cached['schema'] ) {
 			if ( true === $cached['valid'] ) {
 				return $cached;
 			}
@@ -1848,6 +1848,57 @@ final class WP_Store_Sources {
 			$candidates[] = $repository;
 		}
 		return $candidates;
+	}
+
+
+	/**
+	 * Revalidate one selected repository against GitHub's current files.
+	 *
+	 * The repository listing is refreshed first and metadata-cache reuse is bypassed,
+	 * so a stale catalog cannot authorize a repository that has stopped being a valid
+	 * WordPress theme. The inspection checks style.css headers and theme structure.
+	 *
+	 * @param string $source_id Source key.
+	 * @param string $repo_full_name Exact owner/repository.
+	 * @return array|WP_Error Verified normalized theme repository.
+	 */
+	public static function verify_theme_repository( $source_id, $repo_full_name ) {
+		$source_id      = sanitize_key( $source_id );
+		$repo_full_name = self::normalize_repository_name( sanitize_text_field( $repo_full_name ) );
+		$source         = self::get( $source_id );
+		$parts          = explode( '/', $repo_full_name );
+		if ( ! $source || empty( $source['enabled'] ) || 2 !== count( $parts ) || 0 !== strcasecmp( $parts[0], $source['owner'] ) ) {
+			return new WP_Error( 'wp_store_theme_source_invalid', __( 'Wybrane źródło GitHub jest niedostępne lub nie należy do niego to repozytorium.', 'wp-store' ) );
+		}
+		$repositories = self::repos( $source_id, true );
+		if ( is_wp_error( $repositories ) ) {
+			return $repositories;
+		}
+		foreach ( $repositories as $repository ) {
+			if ( ! isset( $repository['name'] ) || 0 !== strcasecmp( $repository['name'], $parts[1] ) ) {
+				continue;
+			}
+			$metadata = self::repository_metadata( $source, $repository, true );
+			if ( is_wp_error( $metadata ) ) {
+				return $metadata;
+			}
+			if ( empty( $metadata['valid'] ) || 'theme' !== $metadata['type'] ) {
+				return new WP_Error( 'wp_store_theme_repository_invalid', __( 'Wybrane repozytorium nie zawiera prawidłowego motywu WordPress.', 'wp-store' ) );
+			}
+			return array(
+				'source_id'   => $source_id,
+				'repo'        => $repository['name'],
+				'full'        => $source['owner'] . '/' . $repository['name'],
+				'private'     => ! empty( $repository['private'] ),
+				'type'        => 'theme',
+				'label'       => isset( $metadata['name'] ) ? $metadata['name'] : '',
+				'author'      => isset( $metadata['author'] ) ? $metadata['author'] : '',
+				'text_domain' => isset( $metadata['text_domain'] ) ? $metadata['text_domain'] : '',
+				'template'    => isset( $metadata['template'] ) ? $metadata['template'] : '',
+				'plugin_file' => '',
+			);
+		}
+		return new WP_Error( 'wp_store_theme_repository_missing', __( 'Wybranego repozytorium nie ma już w odświeżonym źródle GitHub.', 'wp-store' ) );
 	}
 
 	/**
