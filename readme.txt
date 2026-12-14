@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.12.1
+Stable tag: 1.13.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,13 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.13.0 =
+* Add explicit source assignment and discovery for installed themes from GitHub and WordPress.org.
+* Match reliable theme identity using Text Domain, name and author; support manual selection from validated theme repositories.
+* Revalidate the selected GitHub repository's live style.css headers and theme structure before persisting ownership.
+* Preserve source-bound theme updates and keep WordPress.org update offers separate from GitHub-owned themes.
+
 
 = 1.12.1 =
 * Show GitHub repository and WordPress.org source labels consistently without conflating source identity with the administrator's WordPress.org update-block policy.

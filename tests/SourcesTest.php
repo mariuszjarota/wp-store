@@ -23,6 +23,8 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_plugins']             = array();
 		$GLOBALS['wp_store_test_option_updates']      = array();
 		$GLOBALS['wp_store_test_fail_option_updates'] = array();
+		$GLOBALS['wp_store_test_api_response'] = false;
+		$GLOBALS['wp_store_test_site_transients'] = array();
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
@@ -259,6 +261,283 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Theme discovery matches canonical Text Domain even when repository slug differs.
+	 *
+	 * @return void
+	 */
+	public function test_theme_candidates_match_canonical_text_domain_and_exact_name() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'theme-source',
+				'full'            => 'ExampleOrg/theme-source',
+				'label'           => 'Example Theme',
+				'author'          => 'Example Author',
+				'text_domain'     => 'installed-theme',
+			),
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'theme-source-fork',
+				'full'            => 'ExampleOrg/theme-source-fork',
+				'label'           => 'Example Theme',
+				'author'          => 'Different Author',
+				'text_domain'     => 'installed-theme',
+			),
+		);
+		$candidates = WP_Store_Sources::theme_candidates(
+			'installed-theme',
+			array( 'Name' => 'Example Theme', 'Author' => 'Different Author', 'TextDomain' => 'installed-theme' )
+		);
+		$this->assertCount( 2, $candidates );
+		$this->assertSame( 'ExampleOrg/theme-source', $candidates[0]['full'] );
+		$this->assertSame( 'ExampleOrg/theme-source-fork', $candidates[1]['full'] );
+	}
+
+	/**
+	 * Theme discovery rejects name-only matches and plugin catalog entries.
+	 *
+	 * @return void
+	 */
+	public function test_theme_candidates_reject_name_only_and_wrong_resource_types() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'unrelated',
+				'full'            => 'ExampleOrg/unrelated',
+				'label'           => 'Example Theme',
+				'author'          => 'Someone Else',
+				'text_domain'     => 'unrelated',
+			),
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'plugin',
+				'repo'            => 'installed-theme',
+				'full'            => 'ExampleOrg/installed-theme',
+				'label'           => 'Example Theme',
+				'author'          => 'Example Author',
+			),
+		);
+		$this->assertSame(
+			array(),
+			WP_Store_Sources::theme_candidates(
+				'installed-theme',
+				array( 'Name' => 'Example Theme', 'Author' => 'Example Author', 'TextDomain' => 'installed-theme' )
+			)
+		);
+	}
+
+	/**
+	 * Exact repository slug fallback still requires matching name and author headers.
+	 *
+	 * @return void
+	 */
+	public function test_theme_candidates_require_author_for_slug_fallback() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'installed-theme',
+				'full'            => 'ExampleOrg/installed-theme',
+				'label'           => 'Example Theme',
+				'author'          => 'Example Author',
+				'text_domain'     => '',
+			),
+		);
+		$candidates = WP_Store_Sources::theme_candidates(
+			'installed-theme',
+			array( 'Name' => 'Example Theme', 'Author' => 'Example Author', 'TextDomain' => 'installed-theme' )
+		);
+		$this->assertCount( 1, $candidates );
+	}
+
+	/**
+	 * A WordPress.org theme is offered only after the directory confirms its canonical slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_candidate_requires_exact_directory_slug() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'installed-theme', 'name' => 'Installed Theme' );
+		$candidate = WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true );
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
+		$this->assertSame( 'wordpress.org/installed-theme', $candidate['repo_full_name'] );
+		$this->assertSame( 'wordpress.org/installed-theme', $candidate['full'] );
+
+		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'another-theme', 'name' => 'Installed Theme' );
+		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
+	}
+
+
+
+	/**
+	 * Detect WordPress.org themes from the authoritative core update transient without a page-load API request.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_candidate_detects_response_and_no_update_entries() {
+		$GLOBALS['wp_store_test_site_transients']['update_themes'] = (object) array(
+			'response'  => array( 'theme-with-update' => (object) array( 'new_version' => '2.0.0' ) ),
+			'no_update' => array( 'theme-without-update' => (object) array( 'new_version' => '1.0.0' ) ),
+		);
+		$with_update = WP_Store_Sources::wordpress_org_theme_candidate( 'theme-with-update' );
+		$without_update = WP_Store_Sources::wordpress_org_theme_candidate( 'theme-without-update' );
+		$this->assertSame( 'wordpress.org/theme-with-update', $with_update['repo_full_name'] );
+		$this->assertSame( 'wordpress.org/theme-without-update', $without_update['repo_full_name'] );
+	}
+
+	/**
+	 * Normal theme-row rendering never performs a remote WordPress.org lookup.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_candidate_requires_explicit_refresh_when_uncached() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'uncached-theme', 'name' => 'Uncached Theme' );
+		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'uncached-theme' ) );
+	}
+
+	/**
+	 * WordPress.org directory outages never create a source candidate.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_candidate_rejects_api_errors() {
+		$GLOBALS['wp_store_test_api_response'] = new WP_Error( 'directory_unavailable', 'Unavailable' );
+		$this->assertInstanceOf( WP_Error::class, WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
+	}
+
+	/**
+	 * Explicit manual selection accepts only repositories already validated as themes.
+	 *
+	 * @return void
+	 */
+	public function test_find_theme_candidate_allows_explicit_validated_manual_selection() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'custom-theme-repo',
+				'full'            => 'ExampleOrg/custom-theme-repo',
+				'label'           => 'Unrelated Theme Name',
+				'author'          => 'Another Author',
+				'text_domain'     => 'another-theme',
+			),
+		);
+		$candidate = WP_Store_Sources::find_theme_candidate(
+			$source['id'],
+			'ExampleOrg/custom-theme-repo',
+			'installed-theme',
+			array( 'Name' => 'Installed Theme', 'Author' => 'Installed Author', 'TextDomain' => 'installed-theme' )
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertTrue( $candidate['manual_assignment'] );
+	}
+
+	/**
+	 * Manual theme selection cannot select a plugin or an unvalidated repository.
+	 *
+	 * @return void
+	 */
+	public function test_find_theme_candidate_rejects_plugin_and_unknown_repositories() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'plugin',
+				'repo'            => 'sample-plugin',
+				'full'            => 'ExampleOrg/sample-plugin',
+				'label'           => 'Sample Plugin',
+				'plugin_file'     => 'sample-plugin.php',
+			),
+		);
+		$result = WP_Store_Sources::find_theme_candidate(
+			$source['id'],
+			'ExampleOrg/sample-plugin',
+			'installed-theme',
+			array( 'Name' => 'Installed Theme', 'Author' => 'Installed Author', 'TextDomain' => 'installed-theme' )
+		);
+		$this->assertInstanceOf( WP_Error::class, $result );
+	}
+
+	/**
+	 * Reassigning a theme to a different repository slug preserves stylesheet ownership.
+	 *
+	 * @return void
+	 */
+	public function test_theme_manifest_can_change_repository_slug_for_same_stylesheet() {
+		$first = WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'github-first',
+				'repo_full_name' => 'FirstOrg/old-repository',
+				'type'           => 'theme',
+				'slug'           => 'old-repository',
+				'stylesheet'     => 'installed-theme',
+			)
+		);
+		$this->assertTrue( $first );
+
+		$second = WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'github-second',
+				'repo_full_name' => 'SecondOrg/new-repository',
+				'type'           => 'theme',
+				'slug'           => 'new-repository',
+				'stylesheet'     => 'installed-theme',
+			)
+		);
+		$this->assertTrue( $second );
+		$this->assertCount( 1, WP_Store_Manifest::all() );
+		$mappings = WP_Store_Manifest::all();
+		$mapping  = reset( $mappings );
+		$this->assertSame( 'SecondOrg/new-repository', $mapping['repo_full_name'] );
+		$this->assertSame( 'installed-theme', $mapping['stylesheet'] );
+	}
+
+	/**
+	 * Theme identity headers are normalized for candidate discovery.
+	 *
+	 * @return void
+	 */
+	public function test_theme_header_parser_reads_text_domain_and_template() {
+		$headers = WP_Store_Sources::parse_headers(
+			"/*\nTheme Name: Child Theme\nText Domain: child-theme\nTemplate: parent-theme\n*/",
+			'theme'
+		);
+		$this->assertSame( 'child-theme', $headers['text_domain'] );
+		$this->assertSame( 'parent-theme', $headers['template'] );
+	}
+
+
+	/**
+	 * Live theme verification rejects repositories outside the selected source owner.
+	 *
+	 * @return void
+	 */
+	public function test_theme_repository_verification_rejects_wrong_owner_and_disabled_source() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$result = WP_Store_Sources::verify_theme_repository( $source['id'], 'OtherOrg/sample-theme' );
+		$this->assertInstanceOf( WP_Error::class, $result );
+
+		WP_Store_Sources::set_enabled( $source['id'], false );
+		$result = WP_Store_Sources::verify_theme_repository( $source['id'], 'ExampleOrg/sample-theme' );
+		$this->assertInstanceOf( WP_Error::class, $result );
+	}
+
+	/**
 	 * A manifest declaration cannot replace valid WordPress files.
 	 *
 	 * @return void
@@ -394,7 +673,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertArrayNotHasKey( 'priority', WP_Store_Sources::get( $third['id'] ) );
 	}
 
-
 	/**
 	 * Deduplicate by stable source key, owner/repository and resource type.
 	 *
@@ -472,7 +750,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'all', WP_Store_Sources::get( $source['id'] )['scope'] );
 		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::set_scope( $source['id'], 'nope' ) );
 	}
-
 
 	/**
 	 * WordPress.org enablement is controlled by the unified source registry.
