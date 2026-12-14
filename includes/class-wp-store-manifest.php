@@ -28,7 +28,7 @@ final class WP_Store_Manifest {
 	 * @return string
 	 */
 	private static function resource_file( $mapping ) {
-		if ( 'plugin' !== $mapping['type'] ) {
+		if ( ! isset( $mapping['type'] ) || 'plugin' !== $mapping['type'] ) {
 			return isset( $mapping['stylesheet'] ) ? trim( (string) $mapping['stylesheet'] ) : '';
 		}
 
@@ -59,7 +59,7 @@ final class WP_Store_Manifest {
 	 */
 	private static function resource_exists( $mapping ) {
 		$file = self::resource_file( $mapping );
-		if ( '' === $file ) {
+		if ( '' === $file || ! isset( $mapping['type'] ) ) {
 			return true;
 		}
 		if ( 'plugin' === $mapping['type'] ) {
@@ -212,6 +212,9 @@ final class WP_Store_Manifest {
 				'plugin_file' => $plugin_file,
 			)
 		);
+		if ( '' === $identity ) {
+			return null;
+		}
 		foreach ( self::all() as $mapping ) {
 			if ( isset( $mapping['type'] ) && 'plugin' === $mapping['type'] && self::resource_file( $mapping ) === $identity ) {
 				return $mapping;
