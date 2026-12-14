@@ -1135,6 +1135,43 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Resolve the user-facing label for an explicitly assigned update source.
+	 *
+	 * WordPress.org is a provider label, not a repository identity. GitHub
+	 * assignments retain their canonical owner/repository identifier.
+	 *
+	 * @param array|null $mapping Ownership mapping.
+	 * @param string     $fallback Label used when no source is assigned.
+	 * @return string
+	 */
+	private static function source_label( $mapping, $fallback ) {
+		if ( ! is_array( $mapping ) ) {
+			return (string) $fallback;
+		}
+
+		if ( isset( $mapping['source_id'] ) && 'wordpress.org' === $mapping['source_id'] ) {
+			return __( 'WordPress.org', 'wp-store' );
+		}
+
+		return ! empty( $mapping['repo_full_name'] ) ? (string) $mapping['repo_full_name'] : (string) $fallback;
+	}
+
+	/**
+	 * Resolve an installed plugin label without conflating source and update policy.
+	 *
+	 * @param array|null $mapping Explicit source ownership.
+	 * @param bool       $blocked Whether WordPress.org updates are disabled by the administrator.
+	 * @return string
+	 */
+	private static function installed_plugin_source_label( $mapping, $blocked ) {
+		if ( is_array( $mapping ) && ! empty( $mapping['source_id'] ) && ! empty( $mapping['repo_full_name'] ) ) {
+			return self::source_label( $mapping, __( 'Nieprzypisano', 'wp-store' ) );
+		}
+
+		return $blocked ? __( 'Własna wtyczka', 'wp-store' ) : __( 'Nieprzypisano', 'wp-store' );
+	}
+
+	/**
 	 * Determine whether a manifest entry contains explicit source ownership.
 	 *
 	 * WordPress.org is a valid owner too; a missing GitHub mapping alone is not
@@ -1247,10 +1284,8 @@ final class WP_Store_Views {
 		foreach ( $plugins as $file => $plugin ) {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$slug    = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
-			$source  = isset( $mapping['repo_full_name'] ) ? $mapping['repo_full_name'] : __( 'Nieprzypisano', 'wp-store' );
-			if ( ! is_array( $mapping ) && in_array( $file, WP_Store_Updater::blocked(), true ) ) {
-				$source = __( 'Własna wtyczka', 'wp-store' );
-			}
+			$is_blocked = in_array( $file, WP_Store_Updater::blocked(), true );
+			$source     = self::installed_plugin_source_label( $mapping, $is_blocked );
 			if ( $file === $self_file ) {
 				// WP Store updates itself from its own release through a built-in mapping.
 				$source = 'mariuszjarota/wp-store';
@@ -1271,9 +1306,6 @@ final class WP_Store_Views {
 			self::app_icon( $plugin['Name'], $image, 'wps-icon--sm' );
 			echo '<div class="wps-list-body"><strong>' . esc_html( $plugin['Name'] ) . '</strong><span>v' . esc_html( $plugin['Version'] ) . ' · ';
 			self::render_source_status( $warning, $source );
-			if ( in_array( $file, WP_Store_Updater::blocked(), true ) ) {
-				echo ' · ' . esc_html__( 'bez WordPress.org', 'wp-store' );
-			}
 			echo '</span></div><div class="wps-list-controls">';
 			if ( ! empty( $info['update'] ) && current_user_can( 'update_plugins' ) ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-action="update" data-type="plugin" data-file="' . esc_attr( $file ) . '">' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>';
@@ -1295,7 +1327,7 @@ final class WP_Store_Views {
 					break;
 				}
 			}
-			$source = isset( $mapping['repo_full_name'] ) ? $mapping['repo_full_name'] : __( 'Nieprzypisano', 'wp-store' );
+			$source = self::source_label( $mapping, __( 'Nieprzypisano', 'wp-store' ) );
 			if ( ! is_array( $mapping ) ) {
 				$preferred = WP_Store_Sources::preferred_repo( $stylesheet, 'theme' );
 				if ( $preferred ) {
@@ -1535,7 +1567,7 @@ final class WP_Store_Views {
 					'name'    => $installed[ $file ]['Name'],
 					'from'    => $installed[ $file ]['Version'],
 					'to'      => isset( $offer->new_version ) ? (string) $offer->new_version : '',
-					'source'  => is_array( $mapping ) ? $mapping['repo_full_name'] : ( ! empty( $offer->_wp_store_source ) || 'wp-store/wp-store.php' === $file ? 'GitHub' : 'WordPress.org' ),
+					'source'  => self::source_label( $mapping, ( ! empty( $offer->_wp_store_source ) || 'wp-store/wp-store.php' === $file ? 'GitHub' : 'WordPress.org' ) ),
 					'url'     => isset( $offer->url ) ? (string) $offer->url : '',
 					'notes'   => is_array( $cached ) && ! empty( $cached['notes'] ) ? $cached['notes'] : '',
 					'icon'    => WP_Store_Updater::mapped_icon( $mapping, WP_Store_Updater::offer_icon( $offer ) ),
@@ -1565,7 +1597,7 @@ final class WP_Store_Views {
 					'name'    => (string) $theme->get( 'Name' ),
 					'from'    => (string) $theme->get( 'Version' ),
 					'to'      => isset( $offer['new_version'] ) ? (string) $offer['new_version'] : '',
-					'source'  => ! empty( $offer['_wp_store_source'] ) ? 'GitHub' : 'WordPress.org',
+					'source'  => self::source_label( $mapping, ! empty( $offer['_wp_store_source'] ) ? 'GitHub' : 'WordPress.org' ),
 					'url'     => isset( $offer['url'] ) ? (string) $offer['url'] : '',
 					'notes'   => '',
 					'icon'    => WP_Store_Updater::mapped_icon( $mapping, (string) $theme->get_screenshot() ),

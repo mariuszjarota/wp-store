@@ -690,4 +690,78 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
 		);
 	}
+
+	/**
+	 * A GitHub assignment remains the displayed source when the administrator blocks WP.org offers.
+	 *
+	 * @return void
+	 */
+	public function test_blocked_github_plugin_displays_only_its_canonical_repository_source() {
+		$mapping = array(
+			'source_id'      => $this->source['id'],
+			'repo_full_name' => 'ExampleOrg/wp-security',
+		);
+
+		$this->assertSame(
+			'ExampleOrg/wp-security',
+			$this->invoke_view( 'installed_plugin_source_label', array( $mapping, true ) )
+		);
+	}
+
+	/**
+	 * An explicit WordPress.org assignment uses the provider name, not a repository-shaped label.
+	 *
+	 * @return void
+	 */
+	public function test_blocked_wordpress_org_plugin_displays_wordpress_org_source() {
+		$mapping = array(
+			'source_id'      => 'wordpress.org',
+			'repo_full_name' => 'wordpress.org/wp-security',
+		);
+
+		$this->assertSame(
+			'WordPress.org',
+			$this->invoke_view( 'installed_plugin_source_label', array( $mapping, true ) )
+		);
+		$this->assertSame(
+			'WordPress.org',
+			$this->invoke_view( 'source_label', array( $mapping, 'Fallback' ) )
+		);
+	}
+
+	/**
+	 * An intentionally managed plugin stays distinct from a genuinely unassigned plugin.
+	 *
+	 * @return void
+	 */
+	public function test_installed_plugin_source_label_distinguishes_blocked_and_unassigned_plugins() {
+		$this->assertSame(
+			'Własna wtyczka',
+			$this->invoke_view( 'installed_plugin_source_label', array( null, true ) )
+		);
+		$this->assertSame(
+			'Nieprzypisano',
+			$this->invoke_view( 'installed_plugin_source_label', array( null, false ) )
+		);
+	}
+
+	/**
+	 * Theme and update rows share canonical source labels for both supported providers.
+	 *
+	 * @return void
+	 */
+	public function test_source_label_is_consistent_for_github_and_wordpress_org_resources() {
+		$github = array(
+			'source_id'      => $this->source['id'],
+			'repo_full_name' => 'ExampleOrg/example-theme',
+		);
+		$wporg  = array(
+			'source_id'      => 'wordpress.org',
+			'repo_full_name' => 'wordpress.org/example-theme',
+		);
+
+		$this->assertSame( 'ExampleOrg/example-theme', $this->invoke_view( 'source_label', array( $github, 'Fallback' ) ) );
+		$this->assertSame( 'WordPress.org', $this->invoke_view( 'source_label', array( $wporg, 'Fallback' ) ) );
+		$this->assertSame( 'Fallback', $this->invoke_view( 'source_label', array( null, 'Fallback' ) ) );
+	}
 }
