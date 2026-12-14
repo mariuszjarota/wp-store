@@ -102,6 +102,27 @@ class WP_Store_GitHub {
 	}
 
 	/**
+	 * Capture validated package downloads without making network requests.
+	 *
+	 * @param string $url Package URL.
+	 * @param array  $source GitHub source.
+	 * @param string $type Resource type.
+	 * @param string $slug Resource slug.
+	 * @param string $expected_plugin_file Expected plugin entry file.
+	 * @return string|WP_Error
+	 */
+	public static function download( $url, $source, $type = '', $slug = '', $expected_plugin_file = '' ) {
+		$GLOBALS['wp_store_test_downloads'][] = array(
+			'url'                   => $url,
+			'source'                => $source,
+			'type'                  => $type,
+			'slug'                  => $slug,
+			'expected_plugin_file'  => $expected_plugin_file,
+		);
+		return isset( $GLOBALS['wp_store_test_download_result'] ) ? $GLOBALS['wp_store_test_download_result'] : '/tmp/wp-store-test-package.zip';
+	}
+
+	/**
 	 * Sources are never rate limited in tests.
 	 *
 	 * @param array $source Source.

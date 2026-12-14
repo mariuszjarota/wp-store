@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.13.0 -->
+<!-- WP_STORE_VERSION=1.13.1 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.13.1
+
+- Fix WP Store self-update identity across Installed and Updates, resolve its repository icon consistently, validate the self-release package through the canonical source, and refresh version state after upgrades.
 
 ## What's new in 1.13.0
 

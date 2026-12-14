@@ -40,6 +40,44 @@ final class WP_Store_Update_Icon_Test extends TestCase {
 	}
 
 	/**
+	 * The built-in WP Store mapping resolves its own repository image.
+	 *
+	 * @return void
+	 */
+	public function test_self_mapping_resolves_the_wp_store_repository_icon() {
+		$GLOBALS['wp_store_test_options']    = array();
+		$GLOBALS['wp_store_test_transients'] = array();
+		$source                             = WP_Store_Sources::add( 'mariuszjarota' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'full'  => 'mariuszjarota/wp-store',
+				'type'  => 'plugin',
+				'image' => 'https://avatars.githubusercontent.com/u/365460294?v=4',
+			),
+		);
+
+		$this->assertSame(
+			'https://avatars.githubusercontent.com/u/365460294?v=4',
+			WP_Store_Updater::mapped_icon( WP_Store_Updater::self_mapping() )
+		);
+	}
+
+	/**
+	 * The built-in mapping falls back to the packaged WP Store logo when repository artwork is unavailable.
+	 *
+	 * @return void
+	 */
+	public function test_self_mapping_uses_the_bundled_logo_when_repository_image_is_missing() {
+		$GLOBALS['wp_store_test_options']    = array();
+		$GLOBALS['wp_store_test_transients'] = array();
+
+		$this->assertSame(
+			'https://example.test/wp-store/assets/logo.svg',
+			WP_Store_Updater::mapped_icon( WP_Store_Updater::self_mapping() )
+		);
+	}
+
+	/**
 	 * Insecure or missing icons fall back to the letter glyph (empty string).
 	 *
 	 * @return void

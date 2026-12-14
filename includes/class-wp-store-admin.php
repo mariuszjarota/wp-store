@@ -1223,7 +1223,7 @@ final class WP_Store_Admin {
 		if ( 'plugin' === $type && current_user_can( 'delete_plugins' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			$plugin_file = self::post( 'plugin_file' );
-			if ( plugin_basename( dirname( __DIR__ ) . '/wp-store.php' ) === $plugin_file ) {
+			if ( WP_Store_Updater::self_mapping()['plugin_file'] === $plugin_file ) {
 				self::go( 'installed', '', __( 'WP Store nie może usunąć samego siebie.', 'wp-store' ) );
 			}
 			if ( '' !== $plugin_file && 0 === validate_file( $plugin_file ) ) {

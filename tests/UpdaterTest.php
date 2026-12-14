@@ -28,6 +28,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		);
 		$GLOBALS['wp_store_test_filters']         = array();
 		$GLOBALS['wp_store_test_release_calls']   = 0;
+		$GLOBALS['wp_store_test_downloads']       = array();
 		$GLOBALS['wp_store_test_plugins']         = array();
 		$GLOBALS['wp_store_test_release']         = array(
 			'tag_name' => 'v2.0.0',
@@ -87,25 +88,172 @@ final class WP_Store_Updater_Test extends TestCase {
 	 */
 	public function test_wp_store_updates_itself_from_its_github_release() {
 		$GLOBALS['wp_store_test_release'] = array(
-			'tag_name' => 'v1.4.2',
-			'html_url' => 'https://github.com/mariuszjarota/wp-store/releases/tag/v1.4.2',
+			'tag_name' => 'v1.13.0',
+			'html_url' => 'https://github.com/mariuszjarota/wp-store/releases/tag/v1.13.0',
 			'assets'   => array(
 				array(
-					'name'                 => 'wp-store-1.4.2.zip',
-					'browser_download_url' => 'https://github.com/mariuszjarota/wp-store/releases/download/v1.4.2/wp-store-1.4.2.zip',
+					'name'                 => 'wp-store-1.13.0.zip',
+					'browser_download_url' => 'https://github.com/mariuszjarota/wp-store/releases/download/v1.13.0/wp-store-1.13.0.zip',
 				),
 			),
 		);
+		$self_file = WP_Store_Updater::self_mapping()['plugin_file'];
+		$this->assertSame( 'wp-store/wp-store.php', $self_file );
+		$GLOBALS['wp_store_test_plugins'] = array(
+			$self_file => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
+		);
+		$other_offer                      = (object) array( 'new_version' => '2.0.0' );
 		$transient                        = (object) array(
-			'checked'  => array( 'wp-store/wp-store.php' => '1.4.0' ),
-			'response' => array(),
+			'checked'  => array( $self_file => '1.12.1' ),
+			'response' => array( 'other/other.php' => $other_offer ),
 		);
 
 		$result = WP_Store_Updater::plugins( $transient );
 
-		$this->assertArrayHasKey( 'wp-store/wp-store.php', $result->response );
-		$this->assertSame( '1.4.2', $result->response['wp-store/wp-store.php']->new_version );
-		$this->assertSame( 'https://github.com/mariuszjarota/wp-store/releases/download/v1.4.2/wp-store-1.4.2.zip', $result->response['wp-store/wp-store.php']->package );
+		$this->assertArrayHasKey( $self_file, $result->response );
+		$this->assertSame( '1.13.0', $result->response[ $self_file ]->new_version );
+		$this->assertSame( 'https://github.com/mariuszjarota/wp-store/releases/download/v1.13.0/wp-store-1.13.0.zip', $result->response[ $self_file ]->package );
+		$this->assertTrue( $result->response[ $self_file ]->_wp_store_source );
+		$this->assertSame( '__self', $result->response[ $self_file ]->_wp_store_source_id );
+		$this->assertSame( $other_offer, $result->response['other/other.php'] );
+
+		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = $result;
+		$download = WP_Store_Installer::pre_download(
+			false,
+			$result->response[ $self_file ]->package,
+			null,
+			array(
+				'type'   => 'plugin',
+				'plugin' => $self_file,
+			)
+		);
+		$this->assertSame( '/tmp/wp-store-test-package.zip', $download );
+		$this->assertSame( 'mariuszjarota', $GLOBALS['wp_store_test_downloads'][0]['source']['owner'] );
+		$this->assertSame( 'wp-store.php', $GLOBALS['wp_store_test_downloads'][0]['expected_plugin_file'] );
+		$this->assertSame( $result->response[ $self_file ]->package, $GLOBALS['wp_store_test_downloads'][0]['url'] );
+	}
+
+	/**
+	 * A warmed self release is served from cache on transient reads without another request.
+	 *
+	 * @return void
+	 */
+	public function test_cached_transient_read_serves_the_warmed_self_update() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
+		);
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
+		WP_Store_Updater::refresh_all( true, 0 );
+		$GLOBALS['wp_store_test_release_calls'] = 0;
+
+		$result = WP_Store_Updater::cached_plugins(
+			(object) array(
+				'checked'  => array( 'wp-store/wp-store.php' => '1.12.1' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertSame( '1.13.0', $result->response['wp-store/wp-store.php']->new_version );
+		$this->assertSame( 0, $GLOBALS['wp_store_test_release_calls'] );
+	}
+
+	/**
+	 * A cached self offer disappears once the installed plugin header reaches that release.
+	 *
+	 * @return void
+	 */
+	public function test_cached_self_update_is_not_offered_after_installed_version_catches_up() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.13.0' ),
+		);
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
+		WP_Store_Updater::refresh_all( true, 0 );
+
+		$result = WP_Store_Updater::cached_plugins(
+			(object) array(
+				'checked'  => array( 'wp-store/wp-store.php' => '1.13.0' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
+	}
+
+	/**
+	 * A self-update is not injected for a different or stale checked plugin basename.
+	 *
+	 * @return void
+	 */
+	public function test_self_update_requires_the_exact_wordpress_checked_basename() {
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
+		$result = WP_Store_Updater::plugins(
+			(object) array(
+				'checked'  => array( 'other/wp-store.php' => '1.12.1' ),
+				'response' => array(),
+			)
+		);
+		$this->assertArrayNotHasKey( 'other/wp-store.php', $result->response );
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
+	}
+
+	/**
+	 * The watcher compares the self release with the version in the installed plugin header.
+	 *
+	 * @return void
+	 */
+	public function test_watcher_counts_self_update_from_installed_plugin_header() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
+		);
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
+
+		$result = WP_Store_Updater::refresh_all( true, 0 );
+
+		$this->assertSame( 1, $result['checked'] );
+		$this->assertSame( 1, $result['available'] );
+	}
+
+	/**
+	 * The built-in self plugin never retains a WordPress.org update offer.
+	 *
+	 * @return void
+	 */
+	public function test_self_plugin_rejects_wordpress_org_update_offers() {
+		$wordpress_offer = (object) array( 'new_version' => '99.0.0' );
+		$transient       = (object) array(
+			'response' => array( 'wp-store/wp-store.php' => $wordpress_offer ),
+		);
+
+		$result = WP_Store_Updater::guard_plugins( $transient );
+
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
+
+		$github_offer = (object) array( 'new_version' => '1.13.0', '_wp_store_source' => true );
+		$transient    = (object) array(
+			'response' => array( 'wp-store/wp-store.php' => $github_offer ),
+		);
+		$result       = WP_Store_Updater::guard_plugins( $transient );
+
+		$this->assertSame( $github_offer, $result->response['wp-store/wp-store.php'] );
+
+		$array_offer = array( 'new_version' => '99.0.0' );
+		$result      = WP_Store_Updater::guard_plugins(
+			(object) array( 'response' => array( 'wp-store/wp-store.php' => $array_offer ) )
+		);
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
+	}
+
+	/**
+	 * The self-update source remains available independently of configured publishers.
+	 *
+	 * @return void
+	 */
+	public function test_self_mapping_resolves_its_builtin_public_source() {
+		$source = WP_Store_Updater::source_for( WP_Store_Updater::self_mapping() );
+
+		$this->assertSame( '__self', $source['id'] );
+		$this->assertSame( 'mariuszjarota', $source['owner'] );
+		$this->assertSame( '', $source['token'] );
 	}
 
 	/**
@@ -594,6 +742,29 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( 2, $result['checked'] );
 		$this->assertSame( 1, $result['available'] );
 		$this->assertSame( 2, $GLOBALS['wp_store_test_release_calls'] );
+	}
+
+	/**
+	 * A successful upgrade refresh cannot leave a self update offer after the header changes.
+	 *
+	 * @return void
+	 */
+	public function test_refresh_after_update_rechecks_the_current_self_plugin_version() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.13.0' ),
+		);
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
+		WP_Store_Updater::refresh_after_update();
+
+		$result = WP_Store_Updater::plugins(
+			(object) array(
+				'checked'  => array( 'wp-store/wp-store.php' => '1.13.0' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
+		$this->assertSame( 1, $GLOBALS['wp_store_test_update_checks']['plugins'] );
 	}
 
 	/**

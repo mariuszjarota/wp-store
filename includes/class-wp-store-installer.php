@@ -84,7 +84,8 @@ final class WP_Store_Installer {
 		$type    = isset( $hook_extra['type'] ) ? sanitize_key( $hook_extra['type'] ) : '';
 		$mapping = null;
 		if ( 'plugin' === $type && ! empty( $hook_extra['plugin'] ) ) {
-			$mapping = WP_Store_Manifest::by_file( $hook_extra['plugin'] );
+			$self_mapping = WP_Store_Updater::self_mapping();
+			$mapping      = $hook_extra['plugin'] === $self_mapping['plugin_file'] ? $self_mapping : WP_Store_Manifest::by_file( $hook_extra['plugin'] );
 		} elseif ( 'theme' === $type && ! empty( $hook_extra['theme'] ) ) {
 			foreach ( WP_Store_Manifest::all() as $item ) {
 				if ( 'theme' === $item['type'] && $hook_extra['theme'] === $item['stylesheet'] ) {
@@ -112,7 +113,7 @@ final class WP_Store_Installer {
 		if ( is_wp_error( $offer_valid ) ) {
 			return $offer_valid;
 		}
-		$source = WP_Store_Sources::get( $mapping['source_id'] );
+		$source = WP_Store_Updater::source_for( $mapping );
 		if ( ! $source ) {
 			return new WP_Error( 'wp_store_update_source', __( 'The GitHub update source is no longer configured.', 'wp-store' ) );
 		}

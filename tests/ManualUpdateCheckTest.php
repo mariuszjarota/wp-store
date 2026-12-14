@@ -18,6 +18,7 @@ final class WP_Store_Manual_Update_Check_Test extends TestCase {
 	 */
 	protected function setUp(): void {
 		$GLOBALS['wp_store_test_options']          = array();
+		$GLOBALS['wp_store_test_plugins']          = array();
 		$GLOBALS['wp_store_test_transients']       = array();
 		$GLOBALS['wp_store_test_site_transients']  = array();
 		$GLOBALS['wp_store_test_release_calls']    = 0;
