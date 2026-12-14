@@ -84,10 +84,8 @@ final class WP_Store_Installer {
 		$type    = isset( $hook_extra['type'] ) ? sanitize_key( $hook_extra['type'] ) : '';
 		$mapping = null;
 		if ( 'plugin' === $type && ! empty( $hook_extra['plugin'] ) ) {
-			$mapping = WP_Store_Manifest::by_file( $hook_extra['plugin'] );
-			if ( ! is_array( $mapping ) && $hook_extra['plugin'] === WP_Store_Updater::self_mapping()['plugin_file'] ) {
-				$mapping = WP_Store_Updater::self_mapping();
-			}
+			$self_mapping = WP_Store_Updater::self_mapping();
+			$mapping      = $hook_extra['plugin'] === $self_mapping['plugin_file'] ? $self_mapping : WP_Store_Manifest::by_file( $hook_extra['plugin'] );
 		} elseif ( 'theme' === $type && ! empty( $hook_extra['theme'] ) ) {
 			foreach ( WP_Store_Manifest::all() as $item ) {
 				if ( 'theme' === $item['type'] && $hook_extra['theme'] === $item['stylesheet'] ) {
