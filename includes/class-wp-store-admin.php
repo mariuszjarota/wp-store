@@ -1309,6 +1309,9 @@ final class WP_Store_Admin {
 			}
 			if ( 'wordpress.org' === $source_id ) {
 				$org_candidate = WP_Store_Sources::wordpress_org_theme_candidate( $installed_file, true );
+				if ( is_wp_error( $org_candidate ) ) {
+					self::go( 'installed', '', $org_candidate->get_error_message() );
+				}
 				if ( ! is_array( $org_candidate ) || 0 !== strcasecmp( $org_candidate['repo_full_name'], $repo ) ) {
 					self::go( 'installed', '', __( 'Nie udało się potwierdzić tego motywu w katalogu WordPress.org. Źródło nie zostało zmienione.', 'wp-store' ) );
 				}
@@ -1428,12 +1431,15 @@ final class WP_Store_Admin {
 			self::go( 'installed', '', __( 'Nieprawidłowy plik zainstalowanego motywu.', 'wp-store' ) );
 		}
 		$result = WP_Store_Sources::refresh_catalogs( 15, true );
-		WP_Store_Sources::wordpress_org_theme_candidate( $stylesheet, true );
 		if ( ! $result['done'] ) {
 			$error = '' !== $result['error'] ? $result['error'] : __( 'Nie udało się odświeżyć wszystkich źródeł. Spróbuj ponownie.', 'wp-store' );
 			self::go( 'installed', '', $error );
 		}
-		self::go( 'installed', __( 'Katalogi GitHub zostały odświeżone. Ponownie otwórz menu motywu, aby sprawdzić kandydatów.', 'wp-store' ) );
+		$org_candidate = WP_Store_Sources::wordpress_org_theme_candidate( $stylesheet, true );
+		if ( is_wp_error( $org_candidate ) ) {
+			self::go( 'installed', '', $org_candidate->get_error_message() );
+		}
+		self::go( 'installed', __( 'Katalogi GitHub i WordPress.org zostały sprawdzone. Ponownie otwórz menu motywu, aby wybrać źródło.', 'wp-store' ) );
 	}
 
 	/**

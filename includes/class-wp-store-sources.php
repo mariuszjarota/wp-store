@@ -2018,7 +2018,10 @@ final class WP_Store_Sources {
 				),
 			)
 		);
-		if ( is_wp_error( $result ) || ! is_object( $result ) || empty( $result->slug ) || sanitize_title( $result->slug ) !== $stylesheet ) {
+		if ( is_wp_error( $result ) ) {
+			return new WP_Error( 'wp_store_wporg_theme_lookup_failed', __( 'Nie udało się zweryfikować motywu w katalogu WordPress.org. Spróbuj ponownie.', 'wp-store' ) );
+		}
+		if ( ! is_object( $result ) || empty( $result->slug ) || sanitize_title( $result->slug ) !== $stylesheet ) {
 			return false;
 		}
 		$candidate = array(

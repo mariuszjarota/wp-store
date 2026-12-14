@@ -396,7 +396,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 */
 	public function test_wordpress_org_theme_candidate_rejects_api_errors() {
 		$GLOBALS['wp_store_test_api_response'] = new WP_Error( 'directory_unavailable', 'Unavailable' );
-		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
+		$this->assertInstanceOf( WP_Error::class, WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
 	}
 
 	/**
