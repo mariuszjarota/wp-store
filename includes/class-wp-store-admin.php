@@ -1300,6 +1300,9 @@ final class WP_Store_Admin {
 			}
 		} else {
 			require_once ABSPATH . 'wp-admin/includes/theme.php';
+			if ( 0 !== validate_file( $installed_file ) ) {
+				self::go( 'installed', '', __( 'Nieprawidłowy identyfikator zainstalowanego motywu.', 'wp-store' ) );
+			}
 			$theme = wp_get_theme( $installed_file );
 			if ( ! $theme->exists() ) {
 				self::go( 'installed', '', __( 'Zainstalowany motyw nie istnieje.', 'wp-store' ) );
