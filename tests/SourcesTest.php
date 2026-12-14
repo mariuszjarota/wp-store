@@ -278,13 +278,24 @@ final class WP_Store_Sources_Test extends TestCase {
 				'author'          => 'Example Author',
 				'text_domain'     => 'installed-theme',
 			),
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'theme-source-fork',
+				'full'            => 'ExampleOrg/theme-source-fork',
+				'label'           => 'Example Theme',
+				'author'          => 'Different Author',
+				'text_domain'     => 'installed-theme',
+			),
 		);
 		$candidates = WP_Store_Sources::theme_candidates(
 			'installed-theme',
 			array( 'Name' => 'Example Theme', 'Author' => 'Different Author', 'TextDomain' => 'installed-theme' )
 		);
-		$this->assertCount( 1, $candidates );
+		$this->assertCount( 2, $candidates );
 		$this->assertSame( 'ExampleOrg/theme-source', $candidates[0]['full'] );
+		$this->assertSame( 'ExampleOrg/theme-source-fork', $candidates[1]['full'] );
 	}
 
 	/**

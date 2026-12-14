@@ -1914,6 +1914,28 @@ final class WP_Store_Sources {
 	 * @return array Matching validated repositories in configured source order.
 	 */
 	public static function theme_candidates( $stylesheet, $theme_data ) {
+		$candidates = array();
+		foreach ( self::all_repos( 'theme' ) as $repository ) {
+			if ( self::theme_identity_matches( $stylesheet, $theme_data, $repository ) ) {
+				$candidates[] = $repository;
+			}
+		}
+		return $candidates;
+	}
+
+
+	/**
+	 * Compare a repository's validated theme headers with an installed theme identity.
+	 *
+	 * @param string $stylesheet Installed stylesheet directory.
+	 * @param array  $theme_data Installed or freshly inspected theme headers.
+	 * @param array  $repository Validated repository metadata.
+	 * @return bool
+	 */
+	public static function theme_identity_matches( $stylesheet, $theme_data, $repository ) {
+		if ( ! isset( $repository['type'] ) || 'theme' !== $repository['type'] ) {
+			return false;
+		}
 		$stylesheet       = sanitize_title( $stylesheet );
 		$installed_name   = isset( $theme_data['Name'] ) ? trim( sanitize_text_field( (string) $theme_data['Name'] ) ) : '';
 		$installed_author = isset( $theme_data['Author'] ) ? trim( wp_strip_all_tags( (string) $theme_data['Author'] ) ) : '';
@@ -1921,20 +1943,14 @@ final class WP_Store_Sources {
 		if ( '' === $installed_domain ) {
 			$installed_domain = $stylesheet;
 		}
-		$candidates = array();
-		foreach ( self::all_repos( 'theme' ) as $repository ) {
-			$repository_name   = isset( $repository['label'] ) ? trim( sanitize_text_field( (string) $repository['label'] ) ) : '';
-			$repository_author = isset( $repository['author'] ) ? trim( wp_strip_all_tags( (string) $repository['author'] ) ) : '';
-			$repository_domain = isset( $repository['text_domain'] ) ? sanitize_title( (string) $repository['text_domain'] ) : '';
-			$name_match        = '' !== $installed_name && '' !== $repository_name && 0 === strcasecmp( $repository_name, $installed_name );
-			$author_match      = '' !== $installed_author && '' !== $repository_author && 0 === strcasecmp( $repository_author, $installed_author );
-			$domain_match      = '' !== $repository_domain && ( $repository_domain === $installed_domain || $repository_domain === $stylesheet );
-			$slug_match        = isset( $repository['repo'] ) && sanitize_title( $repository['repo'] ) === $stylesheet;
-			if ( $name_match && ( $domain_match || ( $slug_match && $author_match ) ) ) {
-				$candidates[] = $repository;
-			}
-		}
-		return $candidates;
+		$repository_name   = isset( $repository['label'] ) ? trim( sanitize_text_field( (string) $repository['label'] ) ) : '';
+		$repository_author = isset( $repository['author'] ) ? trim( wp_strip_all_tags( (string) $repository['author'] ) ) : '';
+		$repository_domain = isset( $repository['text_domain'] ) ? sanitize_title( (string) $repository['text_domain'] ) : '';
+		$name_match        = '' !== $installed_name && '' !== $repository_name && 0 === strcasecmp( $repository_name, $installed_name );
+		$author_match      = '' !== $installed_author && '' !== $repository_author && 0 === strcasecmp( $repository_author, $installed_author );
+		$domain_match      = '' !== $repository_domain && ( $repository_domain === $installed_domain || $repository_domain === $stylesheet );
+		$slug_match        = isset( $repository['repo'] ) && sanitize_title( $repository['repo'] ) === $stylesheet;
+		return $name_match && ( $domain_match || ( $slug_match && $author_match ) );
 	}
 
 	/**
