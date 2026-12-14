@@ -481,7 +481,9 @@ final class WP_Store_Sources {
 			}
 			$repository = isset( $parts['path'] ) ? trim( $parts['path'], '/' ) : '';
 		}
-		$repository = preg_replace( '/\\.git$/i', '', $repository );
+		if ( 4 <= strlen( $repository ) && '.git' === strtolower( substr( $repository, -4 ) ) ) {
+			$repository = substr( $repository, 0, -4 );
+		}
 		$parts      = explode( '/', trim( $repository, '/' ) );
 		if ( 2 !== count( $parts ) || ! preg_match( '/^[A-Za-z0-9_.-]{1,100}$/', $parts[0] ) || ! preg_match( '/^[A-Za-z0-9_.-]{1,100}$/', $parts[1] ) ) {
 			return '';
