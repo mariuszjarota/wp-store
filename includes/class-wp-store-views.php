@@ -160,6 +160,35 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Build the Updates row from the installed header and the selected update offer.
+	 *
+	 * @param string $plugin_file Installed plugin basename.
+	 * @param object $offer       WordPress update transient offer.
+	 * @param array  $installed   Installed plugin header data.
+	 * @return array
+	 */
+	private static function plugin_update_row( $plugin_file, $offer, $installed ) {
+		$mapping          = self::plugin_update_mapping( $plugin_file );
+		$cached           = is_array( $mapping ) ? WP_Store_Updater::cached_offer( $mapping ) : false;
+		$is_self_mapping  = is_array( $mapping ) && '__self' === $mapping['source_id'];
+		$is_github_update = ! empty( $offer->_wp_store_source ) || $is_self_mapping;
+
+		return array(
+			'type'    => 'plugin',
+			'file'    => $plugin_file,
+			'name'    => $installed['Name'],
+			'from'    => $installed['Version'],
+			'to'      => isset( $offer->new_version ) ? (string) $offer->new_version : '',
+			'source'  => self::source_label( $mapping, $is_github_update ? 'GitHub' : 'WordPress.org' ),
+			'url'     => isset( $offer->url ) ? (string) $offer->url : '',
+			'notes'   => is_array( $cached ) && ! empty( $cached['notes'] ) ? $cached['notes'] : '',
+			'icon'    => WP_Store_Updater::mapped_icon( $mapping, WP_Store_Updater::offer_icon( $offer ) ),
+			'compat'  => self::compat( $offer ),
+			'preview' => '',
+		);
+	}
+
+	/**
 	 * Build the stable index key for one configured GitHub repository.
 	 *
 	 * @param string $source_id Source identifier.
@@ -1620,23 +1649,7 @@ final class WP_Store_Views {
 				if ( ! isset( $installed[ $file ] ) ) {
 					continue;
 				}
-				$mapping          = self::plugin_update_mapping( $file );
-				$cached           = is_array( $mapping ) ? WP_Store_Updater::cached_offer( $mapping ) : false;
-				$is_self_mapping  = is_array( $mapping ) && '__self' === $mapping['source_id'];
-				$is_github_update = ! empty( $offer->_wp_store_source ) || $is_self_mapping;
-				$rows[]           = array(
-					'type'    => 'plugin',
-					'file'    => $file,
-					'name'    => $installed[ $file ]['Name'],
-					'from'    => $installed[ $file ]['Version'],
-					'to'      => isset( $offer->new_version ) ? (string) $offer->new_version : '',
-					'source'  => self::source_label( $mapping, $is_github_update ? 'GitHub' : 'WordPress.org' ),
-					'url'     => isset( $offer->url ) ? (string) $offer->url : '',
-					'notes'   => is_array( $cached ) && ! empty( $cached['notes'] ) ? $cached['notes'] : '',
-					'icon'    => WP_Store_Updater::mapped_icon( $mapping, WP_Store_Updater::offer_icon( $offer ) ),
-					'compat'  => self::compat( $offer ),
-					'preview' => '',
-				);
+				$rows[] = self::plugin_update_row( $file, $offer, $installed[ $file ] );
 			}
 		}
 		$themes = get_site_transient( 'update_themes' );
