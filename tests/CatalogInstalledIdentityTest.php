@@ -547,9 +547,14 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 				'id'   => 'wps-unassigned-plugin-one',
 			),
 			array(
+				'type' => 'plugin',
+				'name' => 'Second Plugin',
+				'id'   => 'wps-unassigned-plugin-two',
+			),
+			array(
 				'type' => 'theme',
 				'name' => 'Example Theme',
-				'id'   => 'wps-unassigned-theme-two',
+				'id'   => 'wps-unassigned-theme-three',
 			),
 		);
 
@@ -560,13 +565,18 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		ob_start();
 		$this->invoke_view( 'render_unassigned_notice', array( array( $resources[0] ) ) );
 		$single_html = ob_get_clean();
-		$this->assertStringContainsString( 'Zasoby bez przypisanego źródła aktualizacji: 1', $single_html );
+		$this->assertStringContainsString( 'Liczba wtyczek bez przypisanego źródła: 1', $single_html );
+
+		ob_start();
+		$this->invoke_view( 'render_unassigned_notice', array( array( $resources[2] ) ) );
+		$this->assertSame( '', ob_get_clean() );
 
 		$this->assertStringContainsString( 'role="alert"', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
 		$this->assertStringContainsString( 'Zasoby bez przypisanego źródła aktualizacji: 2', $html );
 		$this->assertStringContainsString( 'href="#wps-unassigned-plugin-one"', $html );
-		$this->assertStringContainsString( 'href="#wps-unassigned-theme-two"', $html );
+		$this->assertStringContainsString( 'href="#wps-unassigned-plugin-two"', $html );
+		$this->assertStringNotContainsString( 'wps-unassigned-theme-three', $html );
 		$this->assertStringContainsString( 'WP Security (wtyczka)', $html );
 		$this->assertStringContainsString( 'Example Theme (motyw)', $html );
 	}
