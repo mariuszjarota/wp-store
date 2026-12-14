@@ -63,6 +63,21 @@ final class WP_Store_Update_Icon_Test extends TestCase {
 	}
 
 	/**
+	 * The built-in mapping falls back to the packaged WP Store logo when repository artwork is unavailable.
+	 *
+	 * @return void
+	 */
+	public function test_self_mapping_uses_the_bundled_logo_when_repository_image_is_missing() {
+		$GLOBALS['wp_store_test_options']    = array();
+		$GLOBALS['wp_store_test_transients'] = array();
+
+		$this->assertSame(
+			'https://example.test/wp-store/assets/logo.svg',
+			WP_Store_Updater::mapped_icon( WP_Store_Updater::self_mapping() )
+		);
+	}
+
+	/**
 	 * Insecure or missing icons fall back to the letter glyph (empty string).
 	 *
 	 * @return void
