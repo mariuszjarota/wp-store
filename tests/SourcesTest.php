@@ -729,6 +729,48 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Canonical GitHub URL and SSH forms resolve to the same repository candidate.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_candidate_normalizes_github_repository_url_variants() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'repo'            => 'security-suite',
+				'full'             => 'ExampleOrg/security-suite',
+				'type'             => 'plugin',
+				'metadata_schema'  => WP_Store_Sources::META_SCHEMA,
+				'label'            => 'Security Suite',
+				'author'           => 'Example Author',
+				'plugin_file'      => 'security-suite.php',
+			),
+		);
+		$plugin_data = array(
+			'Name'   => 'Security Suite',
+			'Author' => 'Example Author',
+		);
+
+		foreach ( array(
+			'ExampleOrg/security-suite',
+			'https://github.com/ExampleOrg/security-suite',
+			'https://github.com/ExampleOrg/security-suite.git',
+			'git@github.com:ExampleOrg/security-suite.git',
+			'ssh://git@github.com/ExampleOrg/security-suite.git',
+		) as $reference ) {
+			$this->assertIsArray(
+				WP_Store_Sources::find_plugin_candidate( $source['id'], $reference, 'security-suite/security.php', $plugin_data ),
+				$reference
+			);
+		}
+		$this->assertInstanceOf(
+			WP_Error::class,
+			WP_Store_Sources::find_plugin_candidate( $source['id'], 'https://example.com/ExampleOrg/security-suite', 'security-suite/security.php', $plugin_data )
+		);
+	}
+
+	/**
 	 * Reclaim a repository slug when its previous installed owner was removed.
 	 *
 	 * @return void
