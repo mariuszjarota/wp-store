@@ -1620,15 +1620,17 @@ final class WP_Store_Views {
 				if ( ! isset( $installed[ $file ] ) ) {
 					continue;
 				}
-				$mapping = self::plugin_update_mapping( $file );
-				$cached  = is_array( $mapping ) ? WP_Store_Updater::cached_offer( $mapping ) : false;
-				$rows[]  = array(
+				$mapping          = self::plugin_update_mapping( $file );
+				$cached           = is_array( $mapping ) ? WP_Store_Updater::cached_offer( $mapping ) : false;
+				$is_self_mapping  = is_array( $mapping ) && '__self' === $mapping['source_id'];
+				$is_github_update = ! empty( $offer->_wp_store_source ) || $is_self_mapping;
+				$rows[]           = array(
 					'type'    => 'plugin',
 					'file'    => $file,
 					'name'    => $installed[ $file ]['Name'],
 					'from'    => $installed[ $file ]['Version'],
 					'to'      => isset( $offer->new_version ) ? (string) $offer->new_version : '',
-					'source'  => self::source_label( $mapping, ( ! empty( $offer->_wp_store_source ) || ( is_array( $mapping ) && '__self' === $mapping['source_id'] ) ? 'GitHub' : 'WordPress.org' ) ),
+					'source'  => self::source_label( $mapping, $is_github_update ? 'GitHub' : 'WordPress.org' ),
 					'url'     => isset( $offer->url ) ? (string) $offer->url : '',
 					'notes'   => is_array( $cached ) && ! empty( $cached['notes'] ) ? $cached['notes'] : '',
 					'icon'    => WP_Store_Updater::mapped_icon( $mapping, WP_Store_Updater::offer_icon( $offer ) ),
