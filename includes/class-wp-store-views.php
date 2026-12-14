@@ -1282,8 +1282,8 @@ final class WP_Store_Views {
 
 		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Wtyczki', 'wp-store' ) . '</h2><ul class="wps-list">';
 		foreach ( $plugins as $file => $plugin ) {
-			$mapping = WP_Store_Manifest::by_file( $file );
-			$slug    = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
+			$mapping    = WP_Store_Manifest::by_file( $file );
+			$slug       = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 			$is_blocked = in_array( $file, WP_Store_Updater::blocked(), true );
 			$source     = self::installed_plugin_source_label( $mapping, $is_blocked );
 			if ( $file === $self_file ) {
