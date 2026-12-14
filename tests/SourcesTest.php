@@ -379,6 +379,17 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
 	}
 
+
+	/**
+	 * Normal theme-row rendering never performs a remote WordPress.org lookup.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_candidate_requires_explicit_refresh_when_uncached() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'uncached-theme', 'name' => 'Uncached Theme' );
+		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'uncached-theme' ) );
+	}
+
 	/**
 	 * WordPress.org directory outages never create a source candidate.
 	 *

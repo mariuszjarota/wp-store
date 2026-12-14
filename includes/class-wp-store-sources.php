@@ -2001,8 +2001,8 @@ final class WP_Store_Sources {
 		}
 		$key    = 'wps_wporg_theme_' . md5( $stylesheet );
 		$cached = get_transient( $key );
-		if ( ! $refresh && is_array( $cached ) && isset( $cached['slug'] ) ) {
-			return $cached;
+		if ( ! $refresh ) {
+			return is_array( $cached ) && isset( $cached['slug'] ) ? $cached : false;
 		}
 		$result = themes_api(
 			'theme_information',
