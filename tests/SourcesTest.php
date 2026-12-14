@@ -697,6 +697,9 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_manifest_rejects_repository_slug_collision_between_plugins() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'security/security.php' => array( 'Name' => 'Security' ),
+		);
 		$this->assertTrue(
 			WP_Store_Manifest::put(
 				array(
@@ -719,6 +722,98 @@ final class WP_Store_Sources_Test extends TestCase {
 		);
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'security/security.php', WP_Store_Manifest::all()['plugin:security']['plugin_file'] );
+	}
+
+	/**
+	 * Reclaim a repository slug when its previous installed owner was removed.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_reclaims_slug_owned_by_a_missing_plugin_file() {
+		$GLOBALS['wp_store_test_plugins'] = array();
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'removed-security/wp-security.php',
+			),
+		);
+
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'github-exampleorg',
+					'repo_full_name' => 'ExampleOrg/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$manifest = WP_Store_Manifest::all();
+		$this->assertCount( 1, $manifest );
+		$this->assertSame( 'custom-dir/wp-security.php', $manifest['plugin:wp-security']['plugin_file'] );
+		$this->assertSame( 'github-exampleorg', $manifest['plugin:wp-security']['source_id'] );
+	}
+
+	/**
+	 * Equivalent plugin-file path spellings identify the same installed resource.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_normalizes_plugin_file_identity_before_collision_checks() {
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => './custom-dir\\\\wp-security.php',
+			),
+		);
+
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'custom-dir/wp-security.php',
+			)
+			)
+		);
+		$this->assertSame( 'github-exampleorg', WP_Store_Manifest::all()['plugin:wp-security']['source_id'] );
+	}
+
+	/**
+	 * Removing a plugin clears every legacy alias for its canonical installed file.
+	 *
+	 * @return void
+	 */
+	public function test_remove_by_file_clears_all_manifest_aliases() {
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:old-security' => array(
+				'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'old-security',
+				'plugin_file'    => 'custom-dir\\\\wp-security.php',
+			),
+			'plugin:wp-security' => array(
+				'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'custom-dir/wp-security.php',
+			),
+		);
+
+		WP_Store_Manifest::remove_by_file( 'custom-dir/wp-security.php' );
+
+		$this->assertSame( array(), WP_Store_Manifest::all() );
 	}
 
 	/**
