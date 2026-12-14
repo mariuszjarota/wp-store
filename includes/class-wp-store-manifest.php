@@ -33,7 +33,7 @@ final class WP_Store_Manifest {
 		}
 
 		$file = isset( $mapping['plugin_file'] ) ? (string) $mapping['plugin_file'] : '';
-		$file = function_exists( 'wp_normalize_path' ) ? wp_normalize_path( $file ) : str_replace( '\\\\', '/', $file );
+		$file = function_exists( 'wp_normalize_path' ) ? wp_normalize_path( $file ) : str_replace( chr( 92 ), '/', $file );
 		$file = ltrim( $file, '/' );
 		$parts = array();
 		foreach ( explode( '/', $file ) as $part ) {
