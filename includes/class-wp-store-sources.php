@@ -470,13 +470,13 @@ final class WP_Store_Sources {
 	 * @param string $repository Repository name or canonical GitHub URL.
 	 * @return string
 	 */
-	private static function normalize_repository_name( $repository ) {
+	public static function normalize_repository_name( $repository ) {
 		$repository = trim( (string) $repository );
 		if ( 0 === stripos( $repository, 'git@github.com:' ) ) {
 			$repository = substr( $repository, strlen( 'git@github.com:' ) );
 		} elseif ( preg_match( '#^https?://#i', $repository ) || 0 === stripos( $repository, 'ssh://git@github.com/' ) ) {
 			$parts = parse_url( $repository );
-			if ( ! is_array( $parts ) || empty( $parts['host'] ) || 'github.com' !== strtolower( $parts['host'] ) || ! empty( $parts['query'] ) || ! empty( $parts['fragment'] ) ) {
+			if ( ! is_array( $parts ) || empty( $parts['host'] ) || 'github.com' !== strtolower( $parts['host'] ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) ) {
 				return '';
 			}
 			$repository = isset( $parts['path'] ) ? trim( $parts['path'], '/' ) : '';
