@@ -975,6 +975,13 @@ final class WP_Store_Sources_Test extends TestCase {
 			),
 		);
 		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:legacy-wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'legacy-wp-security',
+				'plugin_file'    => 'custom-dir/wp-security.php',
+			),
 			'plugin:wp-security' => array(
 				'source_id'      => 'wordpress.org',
 				'repo_full_name' => 'wordpress/wp-security',
