@@ -23,6 +23,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_plugins']             = array();
 		$GLOBALS['wp_store_test_option_updates']      = array();
 		$GLOBALS['wp_store_test_fail_option_updates'] = array();
+		$GLOBALS['wp_store_test_themes_api_response'] = false;
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
@@ -347,6 +348,35 @@ final class WP_Store_Sources_Test extends TestCase {
 			array( 'Name' => 'Example Theme', 'Author' => 'Example Author', 'TextDomain' => 'installed-theme' )
 		);
 		$this->assertCount( 1, $candidates );
+	}
+
+
+	/**
+	 * A WordPress.org theme is offered only after the directory confirms its canonical slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_candidate_requires_exact_directory_slug() {
+		$GLOBALS['wp_store_test_themes_api_response'] = (object) array( 'slug' => 'installed-theme', 'name' => 'Installed Theme' );
+		$candidate = WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' );
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
+		$this->assertSame( 'wordpress.org/installed-theme', $candidate['repo_full_name'] );
+		$this->assertSame( 'wordpress.org/installed-theme', $candidate['full'] );
+
+		$GLOBALS['wp_store_test_transients'] = array();
+		$GLOBALS['wp_store_test_themes_api_response'] = (object) array( 'slug' => 'another-theme', 'name' => 'Installed Theme' );
+		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' ) );
+	}
+
+	/**
+	 * WordPress.org directory outages never create a source candidate.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_candidate_rejects_api_errors() {
+		$GLOBALS['wp_store_test_themes_api_response'] = new WP_Error( 'directory_unavailable', 'Unavailable' );
+		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' ) );
 	}
 
 	/**

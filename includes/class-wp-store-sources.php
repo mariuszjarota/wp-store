@@ -1945,6 +1945,7 @@ final class WP_Store_Sources {
 		$candidate = array(
 			'source_id'      => 'wordpress.org',
 			'repo_full_name' => 'wordpress.org/' . $stylesheet,
+			'full'           => 'wordpress.org/' . $stylesheet,
 			'repo'           => $stylesheet,
 			'slug'           => $stylesheet,
 			'label'          => isset( $result->name ) ? sanitize_text_field( $result->name ) : $stylesheet,

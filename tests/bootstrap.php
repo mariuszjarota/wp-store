@@ -661,6 +661,19 @@ function wp_get_update_data() {
 }
 
 
+/**
+ * Return the configured WordPress.org theme-directory API response.
+ *
+ * @param string $action API action.
+ * @param array  $args   API arguments.
+ * @return mixed
+ */
+function themes_api( $action, $args = array() ) {
+	unset( $action, $args );
+	return isset( $GLOBALS['wp_store_test_themes_api_response'] ) ? $GLOBALS['wp_store_test_themes_api_response'] : false;
+}
+
+
 require dirname( __DIR__ ) . '/includes/class-wp-store-admin.php';
 
 /**
