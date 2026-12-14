@@ -100,7 +100,8 @@ final class WP_Store_Manifest {
 				);
 			}
 		}
-		if ( ! in_array( $mapping['type'], array( 'plugin', 'theme' ), true ) || ! preg_match( '#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $mapping['repo_full_name'] ) ) {
+		$mapping['repo_full_name'] = WP_Store_Sources::normalize_repository_name( $mapping['repo_full_name'] );
+		if ( ! in_array( $mapping['type'], array( 'plugin', 'theme' ), true ) || '' === $mapping['repo_full_name'] ) {
 			return new WP_Error( 'wp_store_manifest_invalid', __( 'Invalid resource mapping.', 'wp-store' ) );
 		}
 		$mapping['slug'] = sanitize_title( $mapping['slug'] );
