@@ -1393,6 +1393,9 @@ final class WP_Store_Admin {
 			return $result;
 		}
 		WP_Store_Updater::invalidate_offer( $mapping );
+		if ( 'theme' === $mapping['type'] ) {
+			WP_Store_Updater::invalidate_theme_update_cache();
+		}
 		return true;
 	}
 

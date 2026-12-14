@@ -335,6 +335,22 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( 'v2.0.0', $result->response['sample-theme']['_wp_store_release_tag'] );
 	}
 
+
+	/**
+	 * Changing a theme's assigned source invalidates the cached WordPress Core theme offers only.
+	 *
+	 * @return void
+	 */
+	public function test_theme_source_assignment_invalidates_core_theme_update_cache() {
+		$GLOBALS['wp_store_test_site_transients']['update_themes'] = (object) array( 'response' => array( 'sample-theme' => array( 'new_version' => '2.0.0' ) ) );
+		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array( 'response' => array( 'sample-plugin' => array( 'new_version' => '2.0.0' ) ) );
+
+		WP_Store_Updater::invalidate_theme_update_cache();
+
+		$this->assertFalse( get_site_transient( 'update_themes' ) );
+		$this->assertNotFalse( get_site_transient( 'update_plugins' ) );
+	}
+
 	/**
 	 * Preserve native WordPress.org theme updates for explicitly WordPress.org-owned themes.
 	 *

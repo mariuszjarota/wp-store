@@ -448,6 +448,16 @@ final class WP_Store_Updater {
 		return $offer;
 	}
 
+
+	/**
+	 * Invalidate WordPress Core's theme update transient after a source assignment changes.
+	 *
+	 * @return void
+	 */
+	public static function invalidate_theme_update_cache() {
+		delete_site_transient( 'update_themes' );
+	}
+
 	/**
 	 * Invalidate an offer after GitHub confirms its package is missing or unusable.
 	 *
