@@ -87,8 +87,8 @@ final class WP_Store_Updater {
 			if ( '' !== $image ) {
 				return $image;
 			}
-			if ( '' !== (string) $fallback ) {
-				return is_string( $fallback ) ? $fallback : '';
+			if ( is_string( $fallback ) && '' !== $fallback ) {
+				return $fallback;
 			}
 			return defined( 'WP_STORE_URL' ) ? WP_STORE_URL . 'assets/logo.svg' : '';
 		}
@@ -322,6 +322,7 @@ final class WP_Store_Updater {
 		}
 		return $result;
 	}
+
 	/**
 	 * Read the actual installed version for a watched resource.
 	 *
@@ -370,6 +371,9 @@ final class WP_Store_Updater {
 	 * @return array|null
 	 */
 	public static function source_for( $mapping ) {
+		if ( ! is_array( $mapping ) || empty( $mapping['source_id'] ) ) {
+			return null;
+		}
 		if ( '__self' === $mapping['source_id'] ) {
 			return array(
 				'id'    => '__self',
