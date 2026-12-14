@@ -148,6 +148,19 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
+	 * The self-update source remains available independently of configured publishers.
+	 *
+	 * @return void
+	 */
+	public function test_self_mapping_resolves_its_builtin_public_source() {
+		$source = WP_Store_Updater::source_for( WP_Store_Updater::self_mapping() );
+
+		$this->assertSame( '__self', $source['id'] );
+		$this->assertSame( 'mariuszjarota', $source['owner'] );
+		$this->assertSame( '', $source['token'] );
+	}
+
+	/**
 	 * Never infer a plugin's installation origin from a matching GitHub slug.
 	 * A WordPress.org update remains intact until an explicit GitHub install/pin
 	 * writes an ownership mapping.
