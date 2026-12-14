@@ -23,7 +23,8 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_plugins']             = array();
 		$GLOBALS['wp_store_test_option_updates']      = array();
 		$GLOBALS['wp_store_test_fail_option_updates'] = array();
-		$GLOBALS['wp_store_test_themes_api_response'] = false;
+		$GLOBALS['wp_store_test_api_response'] = false;
+		$GLOBALS['wp_store_test_api_response'] = false;
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
@@ -355,7 +356,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_wordpress_org_theme_candidate_requires_exact_directory_slug() {
-		$GLOBALS['wp_store_test_themes_api_response'] = (object) array( 'slug' => 'installed-theme', 'name' => 'Installed Theme' );
+		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'installed-theme', 'name' => 'Installed Theme' );
 		$candidate = WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' );
 		$this->assertIsArray( $candidate );
 		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
@@ -363,7 +364,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'wordpress.org/installed-theme', $candidate['full'] );
 
 		$GLOBALS['wp_store_test_transients'] = array();
-		$GLOBALS['wp_store_test_themes_api_response'] = (object) array( 'slug' => 'another-theme', 'name' => 'Installed Theme' );
+		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'another-theme', 'name' => 'Installed Theme' );
 		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' ) );
 	}
 
@@ -373,7 +374,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_wordpress_org_theme_candidate_rejects_api_errors() {
-		$GLOBALS['wp_store_test_themes_api_response'] = new WP_Error( 'directory_unavailable', 'Unavailable' );
+		$GLOBALS['wp_store_test_api_response'] = new WP_Error( 'directory_unavailable', 'Unavailable' );
 		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' ) );
 	}
 
