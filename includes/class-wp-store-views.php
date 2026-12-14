@@ -150,6 +150,14 @@ final class WP_Store_Views {
 	 * @param string $repo_full_name Canonical owner/repository.
 	 * @return string
 	 */
+	/**
+	 * Resolve an installed plugin's authoritative update mapping.
+	 *
+	 * WP Store uses a built-in mapping rather than a persisted manifest entry.
+	 *
+	 * @param string $plugin_file Installed plugin basename.
+	 * @return array|null
+	 */
 	private static function plugin_update_mapping( $plugin_file ) {
 		$self_mapping = WP_Store_Updater::self_mapping();
 		if ( isset( $self_mapping['plugin_file'] ) && $plugin_file === $self_mapping['plugin_file'] ) {
@@ -884,6 +892,23 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Resolve a plugin row's state without allowing a slug collision to shadow WP Store.
+	 *
+	 * @param string $plugin_file Installed plugin basename.
+	 * @param string $slug        Derived plugin slug.
+	 * @param array  $state       Installed plugin index.
+	 * @return array
+	 */
+	private static function installed_plugin_state( $plugin_file, $slug, $state ) {
+		$self_mapping = WP_Store_Updater::self_mapping();
+		$key          = $plugin_file === $self_mapping['plugin_file'] ? '__wp_store_self' : $slug;
+		return isset( $state[ $key ] ) ? $state[ $key ] : array(
+			'update' => false,
+			'active' => false,
+		);
+	}
+
+	/**
 	 * Reconcile a catalog version with the installed resource version.
 	 *
 	 * When installed code is newer than cached GitHub metadata, revalidate that
@@ -1311,12 +1336,8 @@ final class WP_Store_Views {
 				$preferred = WP_Store_Sources::preferred_repo( $slug, 'plugin' );
 				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : '';
 			}
-			$state     = self::installed_index( 'plugin' );
-			$state_key = $file === $self_file ? '__wp_store_self' : $slug;
-			$info      = isset( $state[ $state_key ] ) ? $state[ $state_key ] : array(
-				'update' => false,
-				'active' => false,
-			);
+			$state = self::installed_index( 'plugin' );
+			$info  = self::installed_plugin_state( $file, $slug, $state );
 			$warning = isset( $unassigned_index[ 'plugin:' . $file ] ) ? $unassigned_index[ 'plugin:' . $file ] : null;
 			$row_id  = $warning ? $warning['id'] : '';
 			echo '<li class="wps-list-row' . ( $warning ? ' is-unassigned' : '' ) . '"' . ( $warning ? ' id="' . esc_attr( $row_id ) . '"' : '' ) . '>';
