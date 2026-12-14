@@ -433,7 +433,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertInstanceOf( WP_Error::class, $result );
 	}
 
-
 	/**
 	 * Reassigning a theme to a different repository slug preserves stylesheet ownership.
 	 *
@@ -462,9 +461,24 @@ final class WP_Store_Sources_Test extends TestCase {
 		);
 		$this->assertTrue( $second );
 		$this->assertCount( 1, WP_Store_Manifest::all() );
-		$mapping = reset( WP_Store_Manifest::all() );
+		$mappings = WP_Store_Manifest::all();
+		$mapping  = reset( $mappings );
 		$this->assertSame( 'SecondOrg/new-repository', $mapping['repo_full_name'] );
 		$this->assertSame( 'installed-theme', $mapping['stylesheet'] );
+	}
+
+	/**
+	 * Theme identity headers are normalized for candidate discovery.
+	 *
+	 * @return void
+	 */
+	public function test_theme_header_parser_reads_text_domain_and_template() {
+		$headers = WP_Store_Sources::parse_headers(
+			"/*\nTheme Name: Child Theme\nText Domain: child-theme\nTemplate: parent-theme\n*/",
+			'theme'
+		);
+		$this->assertSame( 'child-theme', $headers['text_domain'] );
+		$this->assertSame( 'parent-theme', $headers['template'] );
 	}
 
 	/**
