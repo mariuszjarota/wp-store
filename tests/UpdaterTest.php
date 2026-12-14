@@ -115,7 +115,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( '__self', $result->response['wp-store/wp-store.php']->_wp_store_source_id );
 		$this->assertSame( $other_offer, $result->response['other/other.php'] );
 
-		set_site_transient( 'update_plugins', $result );
+		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = $result;
 		$download = WP_Store_Installer::pre_download(
 			false,
 			$result->response['wp-store/wp-store.php']->package,
