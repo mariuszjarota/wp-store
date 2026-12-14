@@ -1094,17 +1094,23 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function render_unassigned_notice( $unassigned ) {
-		if ( empty( $unassigned ) ) {
+		$unassigned_plugins = array_filter(
+			$unassigned,
+			function ( $resource ) {
+				return isset( $resource['type'] ) && 'plugin' === $resource['type'];
+			}
+		);
+		if ( empty( $unassigned_plugins ) ) {
 			return;
 		}
 
-		$count = count( $unassigned );
+		$count = count( $unassigned_plugins );
 		echo '<div class="wps-callout is-danger" role="alert" aria-live="polite"><div>';
 		echo '<strong>' . esc_html__( 'Wymagane przypisanie źródła aktualizacji', 'wp-store' ) . '</strong>';
-		/* translators: %d: number of installed plugins and themes without an update source. */
-		echo '<span>' . sprintf( esc_html__( 'Zasoby bez przypisanego źródła aktualizacji: %d. Mogą nie otrzymywać aktualizacji zarządzanych przez WP Store.', 'wp-store' ), absint( $count ) ) . '</span>';
+		/* translators: %d: number of installed plugins without an update source. */
+		echo '<span>' . sprintf( esc_html__( 'Liczba wtyczek bez przypisanego źródła: %d. Mogą nie otrzymywać aktualizacji zarządzanych przez WP Store.', 'wp-store' ), absint( $count ) ) . '</span>';
 		echo '<ul class="wps-unassigned-links">';
-		foreach ( $unassigned as $resource ) {
+		foreach ( $unassigned_plugins as $resource ) {
 			/* translators: %s: resource type (plugin or theme). */
 			$type_label = 'plugin' === $resource['type'] ? __( 'wtyczka', 'wp-store' ) : __( 'motyw', 'wp-store' );
 			echo '<li><a href="#' . esc_attr( $resource['id'] ) . '">' . esc_html( $resource['name'] . ' (' . $type_label . ')' ) . '</a></li>';
