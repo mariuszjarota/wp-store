@@ -1138,9 +1138,19 @@ final class WP_Store_Views {
 	 * @return bool
 	 */
 	private static function has_source_assignment( $mapping ) {
-		return is_array( $mapping )
-			&& ! empty( $mapping['source_id'] )
-			&& ! empty( $mapping['repo_full_name'] );
+		if ( ! is_array( $mapping ) || empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
+			return false;
+		}
+
+		$source_id = (string) $mapping['source_id'];
+		$repository = strtolower( trim( (string) $mapping['repo_full_name'] ) );
+		if ( 'wordpress.org' === $source_id ) {
+			return 0 === strpos( $repository, 'wordpress.org/' );
+		}
+
+		// A persisted GitHub mapping is not usable when its publisher has been removed.
+		// Disabled publishers remain valid because they are still present in the registry.
+		return is_array( WP_Store_Sources::get( $source_id ) );
 	}
 
 	/**
@@ -1230,6 +1240,9 @@ final class WP_Store_Views {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$slug    = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 			$source  = isset( $mapping['repo_full_name'] ) ? $mapping['repo_full_name'] : __( 'Nieprzypisano', 'wp-store' );
+			if ( ! is_array( $mapping ) && in_array( $file, WP_Store_Updater::blocked(), true ) ) {
+				$source = __( 'Własna wtyczka', 'wp-store' );
+			}
 			if ( $file === $self_file ) {
 				// WP Store updates itself from its own release through a built-in mapping.
 				$source = 'mariuszjarota/wp-store';
