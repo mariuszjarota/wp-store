@@ -82,7 +82,8 @@ final class WP_Store_Updater {
 	 */
 	public static function mapped_icon( $mapping, $fallback = '' ) {
 		if ( is_array( $mapping ) && '__self' === ( isset( $mapping['source_id'] ) ? $mapping['source_id'] : '' ) && ! empty( $mapping['repo_full_name'] ) ) {
-			$source_id = 'github-' . strtolower( strtok( (string) $mapping['repo_full_name'], '/' ) );
+			$repo_parts = explode( '/', (string) $mapping['repo_full_name'], 2 );
+			$source_id  = 'github-' . strtolower( $repo_parts[0] );
 			$image     = WP_Store_Sources::repository_image( $source_id, $mapping['repo_full_name'], isset( $mapping['type'] ) ? $mapping['type'] : '' );
 			if ( '' !== $image ) {
 				return $image;
@@ -336,7 +337,9 @@ final class WP_Store_Updater {
 		if ( '__self' === ( isset( $mapping['source_id'] ) ? $mapping['source_id'] : '' ) && ! empty( $mapping['plugin_file'] ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			$plugins = get_plugins();
-			return isset( $plugins[ $mapping['plugin_file'] ]['Version'] ) ? (string) $plugins[ $mapping['plugin_file'] ]['Version'] : '';
+			return isset( $plugins[ $mapping['plugin_file'] ]['Version'] )
+				? (string) $plugins[ $mapping['plugin_file'] ]['Version']
+				: '';
 		}
 		return isset( $mapping['version'] ) ? (string) $mapping['version'] : '';
 	}
