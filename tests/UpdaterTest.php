@@ -148,6 +148,30 @@ final class WP_Store_Updater_Test extends TestCase {
 	}
 
 	/**
+	 * The built-in self plugin never retains a WordPress.org update offer.
+	 *
+	 * @return void
+	 */
+	public function test_self_plugin_rejects_wordpress_org_update_offers() {
+		$wordpress_offer = (object) array( 'new_version' => '99.0.0' );
+		$transient       = (object) array(
+			'response' => array( 'wp-store/wp-store.php' => $wordpress_offer ),
+		);
+
+		$result = WP_Store_Updater::guard_plugins( $transient );
+
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
+
+		$github_offer = (object) array( 'new_version' => '1.13.0', '_wp_store_source' => true );
+		$transient    = (object) array(
+			'response' => array( 'wp-store/wp-store.php' => $github_offer ),
+		);
+		$result       = WP_Store_Updater::guard_plugins( $transient );
+
+		$this->assertSame( $github_offer, $result->response['wp-store/wp-store.php'] );
+	}
+
+	/**
 	 * The self-update source remains available independently of configured publishers.
 	 *
 	 * @return void
