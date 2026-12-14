@@ -342,7 +342,7 @@ final class WP_Store_Updater_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_theme_source_assignment_invalidates_core_theme_update_cache() {
-		$GLOBALS['wp_store_test_site_transients']['update_themes'] = (object) array( 'response' => array( 'sample-theme' => array( 'new_version' => '2.0.0' ) ) );
+		$GLOBALS['wp_store_test_site_transients']['update_themes']  = (object) array( 'response' => array( 'sample-theme' => array( 'new_version' => '2.0.0' ) ) );
 		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array( 'response' => array( 'sample-plugin' => array( 'new_version' => '2.0.0' ) ) );
 
 		WP_Store_Updater::invalidate_theme_update_cache();
@@ -369,7 +369,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		$transient = (object) array(
 			'response' => array( 'sample-theme' => array( 'new_version' => '2.0.0' ) ),
 		);
-		$result = WP_Store_Updater::guard_themes( $transient );
+		$result    = WP_Store_Updater::guard_themes( $transient );
 		$this->assertArrayHasKey( 'sample-theme', $result->response );
 		$this->assertSame( '2.0.0', $result->response['sample-theme']['new_version'] );
 	}
@@ -393,7 +393,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		$transient = (object) array(
 			'response' => array( 'sample-theme' => array( 'new_version' => '2.0.0' ) ),
 		);
-		$result = WP_Store_Updater::guard_themes( $transient );
+		$result    = WP_Store_Updater::guard_themes( $transient );
 		$this->assertArrayNotHasKey( 'sample-theme', $result->response );
 	}
 

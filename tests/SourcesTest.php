@@ -23,8 +23,8 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_plugins']             = array();
 		$GLOBALS['wp_store_test_option_updates']      = array();
 		$GLOBALS['wp_store_test_fail_option_updates'] = array();
-		$GLOBALS['wp_store_test_api_response'] = false;
-		$GLOBALS['wp_store_test_site_transients'] = array();
+		$GLOBALS['wp_store_test_api_response']        = false;
+		$GLOBALS['wp_store_test_site_transients']     = array();
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
@@ -291,7 +291,11 @@ final class WP_Store_Sources_Test extends TestCase {
 		);
 		$candidates = WP_Store_Sources::theme_candidates(
 			'installed-theme',
-			array( 'Name' => 'Example Theme', 'Author' => 'Different Author', 'TextDomain' => 'installed-theme' )
+			array(
+				'Name'       => 'Example Theme',
+				'Author'     => 'Different Author',
+				'TextDomain' => 'installed-theme',
+			)
 		);
 		$this->assertCount( 2, $candidates );
 		$this->assertSame( 'ExampleOrg/theme-source', $candidates[0]['full'] );
@@ -330,7 +334,11 @@ final class WP_Store_Sources_Test extends TestCase {
 			array(),
 			WP_Store_Sources::theme_candidates(
 				'installed-theme',
-				array( 'Name' => 'Example Theme', 'Author' => 'Example Author', 'TextDomain' => 'installed-theme' )
+				array(
+					'Name'       => 'Example Theme',
+					'Author'     => 'Example Author',
+					'TextDomain' => 'installed-theme',
+				)
 			)
 		);
 	}
@@ -356,7 +364,11 @@ final class WP_Store_Sources_Test extends TestCase {
 		);
 		$candidates = WP_Store_Sources::theme_candidates(
 			'installed-theme',
-			array( 'Name' => 'Example Theme', 'Author' => 'Example Author', 'TextDomain' => 'installed-theme' )
+			array(
+				'Name'       => 'Example Theme',
+				'Author'     => 'Example Author',
+				'TextDomain' => 'installed-theme',
+			)
 		);
 		$this->assertCount( 1, $candidates );
 	}
@@ -367,15 +379,21 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_wordpress_org_theme_candidate_requires_exact_directory_slug() {
-		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'installed-theme', 'name' => 'Installed Theme' );
-		$candidate = WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true );
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'installed-theme',
+			'name' => 'Installed Theme',
+		);
+		$candidate                             = WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true );
 		$this->assertIsArray( $candidate );
 		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
 		$this->assertSame( 'wordpress.org/installed-theme', $candidate['repo_full_name'] );
 		$this->assertSame( 'wordpress.org/installed-theme', $candidate['full'] );
 
-		$GLOBALS['wp_store_test_transients'] = array();
-		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'another-theme', 'name' => 'Installed Theme' );
+		$GLOBALS['wp_store_test_transients']   = array();
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'another-theme',
+			'name' => 'Installed Theme',
+		);
 		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
 	}
 
@@ -391,7 +409,7 @@ final class WP_Store_Sources_Test extends TestCase {
 			'response'  => array( 'theme-with-update' => (object) array( 'new_version' => '2.0.0' ) ),
 			'no_update' => array( 'theme-without-update' => (object) array( 'new_version' => '1.0.0' ) ),
 		);
-		$with_update = WP_Store_Sources::wordpress_org_theme_candidate( 'theme-with-update' );
+		$with_update    = WP_Store_Sources::wordpress_org_theme_candidate( 'theme-with-update' );
 		$without_update = WP_Store_Sources::wordpress_org_theme_candidate( 'theme-without-update' );
 		$this->assertSame( 'wordpress.org/theme-with-update', $with_update['repo_full_name'] );
 		$this->assertSame( 'wordpress.org/theme-without-update', $without_update['repo_full_name'] );
@@ -403,7 +421,10 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_wordpress_org_theme_candidate_requires_explicit_refresh_when_uncached() {
-		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'uncached-theme', 'name' => 'Uncached Theme' );
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'uncached-theme',
+			'name' => 'Uncached Theme',
+		);
 		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'uncached-theme' ) );
 	}
 
@@ -440,7 +461,11 @@ final class WP_Store_Sources_Test extends TestCase {
 			$source['id'],
 			'ExampleOrg/custom-theme-repo',
 			'installed-theme',
-			array( 'Name' => 'Installed Theme', 'Author' => 'Installed Author', 'TextDomain' => 'installed-theme' )
+			array(
+				'Name'       => 'Installed Theme',
+				'Author'     => 'Installed Author',
+				'TextDomain' => 'installed-theme',
+			)
 		);
 		$this->assertIsArray( $candidate );
 		$this->assertTrue( $candidate['manual_assignment'] );
@@ -468,7 +493,11 @@ final class WP_Store_Sources_Test extends TestCase {
 			$source['id'],
 			'ExampleOrg/sample-plugin',
 			'installed-theme',
-			array( 'Name' => 'Installed Theme', 'Author' => 'Installed Author', 'TextDomain' => 'installed-theme' )
+			array(
+				'Name'       => 'Installed Theme',
+				'Author'     => 'Installed Author',
+				'TextDomain' => 'installed-theme',
+			)
 		);
 		$this->assertInstanceOf( WP_Error::class, $result );
 	}

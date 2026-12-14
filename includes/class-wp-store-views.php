@@ -1392,12 +1392,12 @@ final class WP_Store_Views {
 			require_once ABSPATH . 'wp-admin/includes/theme.php';
 			$theme = wp_get_theme( $file );
 			if ( $theme->exists() ) {
-				$theme_data = array(
+				$theme_data           = array(
 					'Name'       => $theme->get( 'Name' ),
 					'Author'     => $theme->get( 'Author' ),
 					'TextDomain' => $theme->get( 'TextDomain' ),
 				);
-				$candidates = WP_Store_Sources::theme_candidates( $file, $theme_data );
+				$candidates           = WP_Store_Sources::theme_candidates( $file, $theme_data );
 				$matched_repositories = array();
 				foreach ( $candidates as $candidate ) {
 					$matched_repositories[ strtolower( $candidate['source_id'] . '|' . $candidate['full'] ) ] = true;
@@ -1406,7 +1406,7 @@ final class WP_Store_Views {
 					$key = strtolower( $repository['source_id'] . '|' . $repository['full'] );
 					if ( ! isset( $matched_repositories[ $key ] ) ) {
 						$repository['manual_assignment'] = true;
-						$candidates[] = $repository;
+						$candidates[]                    = $repository;
 					}
 				}
 				$org_candidate = WP_Store_Sources::wordpress_org_theme_candidate( $file );
@@ -1426,7 +1426,7 @@ final class WP_Store_Views {
 			$is_current = isset( $current['source_id'], $current['repo_full_name'] )
 				&& $current['source_id'] === $repository['source_id']
 				&& 0 === strcasecmp( $current['repo_full_name'], $full );
-			$label = 'wordpress.org' === $repository['source_id'] ? 'WordPress.org' : $full;
+			$label      = 'wordpress.org' === $repository['source_id'] ? 'WordPress.org' : $full;
 			if ( ! empty( $repository['manual_assignment'] ) ) {
 				$label .= ' — ' . __( 'wybór ręczny', 'wp-store' );
 			}

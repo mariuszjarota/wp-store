@@ -1317,7 +1317,7 @@ final class WP_Store_Admin {
 				}
 				$selected_repository = $org_candidate;
 			} else {
-				$theme_data = array(
+				$theme_data          = array(
 					'Name'       => $theme->get( 'Name' ),
 					'Author'     => $theme->get( 'Author' ),
 					'TextDomain' => $theme->get( 'TextDomain' ),
