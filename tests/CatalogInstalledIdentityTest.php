@@ -548,7 +548,7 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 			),
 			array(
 				'type' => 'plugin',
-				'name' => 'Second Plugin',
+				'name' => 'Second <script>alert(1)</script>',
 				'id'   => 'wps-unassigned-plugin-two',
 			),
 			array(
@@ -578,6 +578,8 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringContainsString( 'href="#wps-unassigned-plugin-two"', $html );
 		$this->assertStringNotContainsString( 'wps-unassigned-theme-three', $html );
 		$this->assertStringContainsString( 'WP Security (wtyczka)', $html );
+		$this->assertStringContainsString( 'Second &lt;script&gt;alert(1)&lt;/script&gt; (wtyczka)', $html );
+		$this->assertStringNotContainsString( '<script>', $html );
 		$this->assertStringContainsString( 'Example Theme (motyw)', $html );
 	}
 
