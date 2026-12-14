@@ -20,6 +20,8 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_options']         = array();
 		$GLOBALS['wp_store_test_transients']      = array();
 		$GLOBALS['wp_store_test_github_response'] = null;
+		$GLOBALS['wp_store_test_plugins']         = array();
+		$GLOBALS['wp_store_test_option_updates']  = array();
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
@@ -721,6 +723,8 @@ final class WP_Store_Sources_Test extends TestCase {
 			)
 		);
 		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'wp_store_manifest_conflict', $result->get_error_code() );
+		$this->assertStringContainsString( 'security/security.php', $result->get_error_message() );
 		$this->assertSame( 'security/security.php', WP_Store_Manifest::all()['plugin:security']['plugin_file'] );
 	}
 
