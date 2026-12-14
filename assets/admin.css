@@ -304,3 +304,55 @@
 .wps-source-warning{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#b42318;color:#fff!important;font-size:11.5px;font-weight:700;line-height:1.5;vertical-align:middle}
 .wps-list-row.is-unassigned{scroll-margin-top:32px}
 @media(max-width:600px){.wps-callout.is-danger{align-items:stretch}.wps-unassigned-links{flex-direction:column;gap:6px}}
+
+/* Design tokens — spacing, radii, elevation and motion shared by every component below. */
+.wps{--wps-space-1:4px;--wps-space-2:8px;--wps-space-3:12px;--wps-space-4:16px;--wps-space-5:24px;--wps-radius-sm:10px;--wps-radius-md:14px;--wps-radius-lg:20px;--wps-surface:var(--wps-card);--wps-surface-sunken:rgba(120,120,128,.08);--wps-warn-bg:#fff6e5;--wps-warn-line:rgba(199,106,0,.28);--wps-danger-bg:#fff1f1;--wps-danger-line:rgba(180,35,24,.28);--wps-ok-bg:rgba(29,155,79,.1);--wps-ok-line:rgba(29,155,79,.28);--wps-elev-1:0 1px 2px rgba(0,0,0,.05);--wps-elev-2:0 2px 4px rgba(0,0,0,.05),0 12px 28px rgba(0,0,0,.1);--wps-ease:cubic-bezier(.2,.8,.2,1);--wps-fast:.15s;--wps-base:.25s}
+
+/* Catalog cards — each app is a surface of its own instead of a bare list row. */
+.wps-grid{row-gap:var(--wps-space-3);column-gap:var(--wps-space-4)}
+.wps-row{padding:var(--wps-space-4);border:1px solid var(--wps-line);border-radius:var(--wps-radius-md);background:var(--wps-surface);box-shadow:var(--wps-elev-1);transition:box-shadow var(--wps-base) var(--wps-ease),transform var(--wps-base) var(--wps-ease),border-color var(--wps-fast)}
+.wps-row:hover{background:var(--wps-surface);box-shadow:var(--wps-elev-2);transform:translateY(-1px);border-color:rgba(0,113,227,.22)}
+.wps-row-stats{display:flex;flex-wrap:wrap;gap:2px var(--wps-space-3);margin:3px 0 0;padding:0;font-size:12px;color:var(--wps-muted)}
+.wps-stat{white-space:nowrap}
+.wps-stat:first-child:not(:only-child){color:var(--wps-orange);font-weight:600}
+
+/* Status panel — one summary surface per screen (state, manual action, live result, fallback route). */
+.wps-status{display:flex;align-items:center;gap:var(--wps-space-4);margin:0 0 var(--wps-space-5);padding:var(--wps-space-5);border:1px solid var(--wps-ok-line);border-radius:var(--wps-radius-lg);background:linear-gradient(135deg,var(--wps-ok-bg),var(--wps-surface) 70%);box-shadow:var(--wps-elev-1)}
+.wps-status.is-pending{border-color:rgba(0,113,227,.3);background:linear-gradient(135deg,var(--wps-fill),var(--wps-surface) 70%)}
+.wps-status.is-attention{border-color:var(--wps-warn-line);background:linear-gradient(135deg,var(--wps-warn-bg),var(--wps-surface) 70%)}
+.wps-status-icon{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:16px;background:var(--wps-ok-bg);color:var(--wps-green)}
+.wps-status.is-pending .wps-status-icon{background:var(--wps-fill);color:var(--wps-blue)}
+.wps-status.is-attention .wps-status-icon{background:rgba(199,106,0,.14);color:var(--wps-orange)}
+.wps-status-icon .wps-i{width:28px;height:28px}
+.wps-status-copy{flex:1;min-width:0}
+.wps-status-title{margin:0;padding:0;font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.015em;color:var(--wps-text)}
+.wps-status-text{margin:4px 0 0;font-size:14px;color:var(--wps-text)}
+.wps-status-meta{margin:2px 0 0;font-size:12.5px;color:var(--wps-muted)}
+.wps-status-live{margin:var(--wps-space-2) 0 0;font-size:13px;font-weight:600;color:var(--wps-blue)}
+.wps-status-live:empty{display:none}
+.wps-status-live.is-error{color:#9b0011}
+.wps-status-live.is-success{color:#12622f}
+.wps-status-actions{display:flex;flex-direction:column;align-items:flex-end;gap:var(--wps-space-2);flex:none}
+.wps-status-actions .wps-btn{height:36px;padding:0 20px}
+.wps-status-actions .wps-link:focus-visible{outline:2px solid var(--wps-blue);outline-offset:2px;border-radius:4px}
+
+/* Update channels — one card per source with health and quota. */
+.wps-channels{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--wps-space-3)}
+.wps-channel{display:flex;align-items:center;gap:var(--wps-space-3);margin:0;padding:var(--wps-space-4);border:1px solid var(--wps-line);border-radius:var(--wps-radius-md);background:var(--wps-surface);box-shadow:var(--wps-elev-1)}
+.wps-channel.is-warn{border-color:var(--wps-warn-line);background:var(--wps-warn-bg)}
+.wps-channel.is-error{border-color:var(--wps-danger-line);background:var(--wps-danger-bg)}
+.wps-channel-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wps-channel-body>strong{font-size:14.5px;font-weight:600;overflow-wrap:anywhere}
+.wps-channel-body>span{font-size:12.5px;color:var(--wps-muted);overflow-wrap:anywhere}
+.wps-channel-quota{margin-top:6px}
+
+/* Lists share the card language. */
+.wps-list{border:1px solid var(--wps-line);border-radius:var(--wps-radius-md)}
+.wps-banner.is-success,.wps-banner.is-error{border:1px solid var(--wps-ok-line)}
+.wps-banner.is-error{border-color:var(--wps-danger-line)}
+
+@media (max-width:960px){
+.wps-status{flex-direction:column;align-items:flex-start}
+.wps-status-actions{flex-direction:row;flex-wrap:wrap;align-items:center}
+.wps-channels{grid-template-columns:1fr}
+}

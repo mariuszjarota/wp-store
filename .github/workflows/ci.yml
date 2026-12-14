@@ -57,6 +57,11 @@ jobs:
       - name: JavaScript syntax
         run: node --check assets/admin.js
 
+      - name: JavaScript behaviour tests
+        run: |
+          npm ci --prefix tests/js --no-audit --no-fund
+          npm test --prefix tests/js
+
       - name: Apply automatic WPCS formatting fixes
         run: vendor/bin/phpcbf --standard=phpcs.xml.dist . || true
 

@@ -3,3 +3,4 @@
 /dist/
 *.zip
 .phpunit.cache/
+/tests/js/node_modules/

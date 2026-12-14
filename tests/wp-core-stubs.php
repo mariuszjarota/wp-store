@@ -79,3 +79,41 @@ if ( ! function_exists( 'do_action' ) ) {
 	 */
 	function do_action() {}
 }
+if ( ! function_exists( 'esc_html_e' ) ) {
+	/**
+	 * Echo untranslated labels in rendered markup assertions.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Translation domain.
+	 * @return void
+	 */
+	function esc_html_e( $text, $domain = 'default' ) {
+		unset( $domain );
+		echo $text; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Test double echoes static test labels.
+	}
+}
+if ( ! function_exists( 'human_time_diff' ) ) {
+	/**
+	 * Deterministic relative time in tests.
+	 *
+	 * @param int $from From timestamp.
+	 * @param int $to   To timestamp.
+	 * @return string
+	 */
+	function human_time_diff( $from, $to = 0 ) {
+		return (string) max( 1, (int) round( abs( ( $to ? $to : time() ) - $from ) / 60 ) ) . ' min';
+	}
+}
+if ( ! function_exists( 'esc_attr__' ) ) {
+	/**
+	 * Return untranslated attribute labels in rendered markup assertions.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Translation domain.
+	 * @return string
+	 */
+	function esc_attr__( $text, $domain = 'default' ) {
+		unset( $domain );
+		return (string) $text;
+	}
+}

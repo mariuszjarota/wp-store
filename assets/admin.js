@@ -72,6 +72,24 @@
 	}
 
 	/**
+	 * Write the manual update-check state into the Updates status panel.
+	 *
+	 * The region is looked up on every call because the panel is re-rendered
+	 * whenever the Updates screen is refreshed.
+	 *
+	 * @param {string} text Status text; empty clears the region.
+	 * @param {string} kind Optional state: error or success.
+	 * @return {void}
+	 */
+	function checkStatus(text, kind) {
+		var live = $( '.wps-status-live' );
+		if ( ! live) {
+			return; }
+		live.className   = 'wps-status-live' + (kind ? ' is-' + kind : '');
+		live.textContent = text || '';
+	}
+
+	/**
 	 * Refresh the Updates screen without navigating or reloading the document.
 	 *
 	 * @return {Promise<{ok: boolean, message: string}>}
@@ -586,6 +604,7 @@
 			if ( ! check) {
 				return; }
 			busy( check, true );
+			checkStatus( t.checking );
 
 			var startAttempts = 0;
 			var recoveries    = 0;
@@ -594,10 +613,13 @@
 				busy( check, false );
 				var data = res && res.data ? res.data : {};
 				if ( data.status === 'partial' || ( data.done && data.errors && data.errors.length ) ) {
+					checkStatus( message( res ), 'error' );
 					toast( message( res ), true );
 				} else if ( res && res.success ) {
+					checkStatus( t.checked, 'success' );
 					toast( t.checked );
 				} else {
+					checkStatus( message( res ), 'error' );
 					toast( message( res ), true );
 				}
 				window.setTimeout(
@@ -620,7 +642,12 @@
 							}
 							if ( res.success && data.job_id === jobId ) {
 								retries = 0;
-								check.setAttribute( 'aria-label', fmt( t.checkProgress || t.checking, [data.checked || 0, data.total || 0] ) );
+								// Only backend-reported counters are shown; no percentage is derived.
+								if ( data.total > 0 ) {
+									var progress = fmt( t.checkProgress || t.checking, [data.checked || 0, data.total] );
+									check.setAttribute( 'aria-label', progress );
+									checkStatus( progress );
+								}
 								window.setTimeout( advance, 250 );
 								return;
 							}
@@ -644,6 +671,7 @@
 								}
 							}
 							busy( check, false );
+							checkStatus( message( res ), 'error' );
 							toast( message( res ), true );
 						}
 					);
@@ -667,6 +695,7 @@
 							return;
 						}
 						busy( check, false );
+						checkStatus( message( started ), 'error' );
 						toast( message( started ), true );
 					}
 				);

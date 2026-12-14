@@ -56,6 +56,7 @@ final class WP_Store_Views {
 			'up'        => '<path d="m6 14 6-6 6 6"/>',
 			'down'      => '<path d="m6 10 6 6 6-6"/>',
 			'close'     => '<path d="M6 6l12 12M18 6 6 18"/>',
+			'alert'     => '<path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/>',
 			'github'    => '<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6M18 11.2c0 3-3 3.3-6 3.6-2.5.3-4 .8-5.4 1.7"/>',
 			'wordpress' => '<circle cx="12" cy="12" r="9"/><path d="M4 9.5h4.2M7 9.5l3.8 9.3 2.7-6.8M13.5 12 11 9.5h6.5"/>',
 		);
@@ -1115,6 +1116,35 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Marketplace statistics a source actually reports; nothing is estimated or invented.
+	 *
+	 * @param array $item Catalog item.
+	 * @return string[] Display strings (rating, installs, stars).
+	 */
+	private static function row_stats( $item ) {
+		$stats = array();
+		$rate  = isset( $item['rating'] ) ? (int) $item['rating'] : 0;
+		$count = isset( $item['num_ratings'] ) ? (int) $item['num_ratings'] : 0;
+		if ( $rate > 0 && $rate <= 100 ) {
+			$text = '★ ' . number_format_i18n( $rate / 20, 1 );
+			if ( $count > 0 ) {
+				$text .= ' (' . number_format_i18n( $count ) . ')';
+			}
+			$stats[] = $text;
+		}
+		$installs = isset( $item['active_installs'] ) ? (int) $item['active_installs'] : 0;
+		if ( $installs > 0 ) {
+			/* translators: %s: number of active installations. */
+			$stats[] = sprintf( __( '%s+ instalacji', 'wp-store' ), number_format_i18n( $installs ) );
+		}
+		$stars = isset( $item['stars'] ) ? (int) $item['stars'] : 0;
+		if ( $stars > 0 ) {
+			$stats[] = '☆ ' . number_format_i18n( $stars );
+		}
+		return $stats;
+	}
+
+	/**
 	 * Catalog row.
 	 *
 	 * @param array  $item Catalog item.
@@ -1136,10 +1166,18 @@ final class WP_Store_Views {
 		} elseif ( isset( $item['version_status'] ) && 'available' === $item['version_status'] ) {
 			$meta[] = __( 'W repozytorium', 'wp-store' );
 		}
+		$stats = self::row_stats( $item );
 		echo '<article class="wps-row" data-wps-app="' . esc_attr( self::sheet_data( $item, $type, $state ) ) . '" tabindex="0">';
 		self::app_icon( $item['name'], $item['image'] );
 		echo '<div class="wps-row-body"><h3 class="wps-row-title">' . esc_html( $item['name'] ) . '</h3>';
 		echo '<p class="wps-row-sub">' . esc_html( implode( ' · ', $meta ) ) . '</p>';
+		if ( ! empty( $stats ) ) {
+			echo '<p class="wps-row-stats">';
+			foreach ( $stats as $stat ) {
+				echo '<span class="wps-stat">' . esc_html( $stat ) . '</span>';
+			}
+			echo '</p>';
+		}
 		if ( ! empty( $item['featured']['label'] ) ) {
 			echo '<p class="wps-row-why"><span class="wps-chip-static">' . esc_html( $item['featured']['label'] ) . '</span>' . esc_html( self::featured_evidence( $item ) ) . '</p>';
 		}
@@ -1620,7 +1658,6 @@ final class WP_Store_Views {
 		}
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
-		$counts       = self::update_counts();
 		$last         = absint( get_option( 'wp_store_last_check', 0 ) );
 		$last_attempt = absint( get_option( 'wp_store_last_check_attempt', 0 ) );
 		$check_result = (string) get_option( 'wp_store_last_check_result', '' );
@@ -1638,8 +1675,7 @@ final class WP_Store_Views {
 			);
 		}
 
-		$button = '<button type="button" class="wps-btn wps-btn--soft wps-check-updates">' . esc_html__( 'Sprawdź teraz', 'wp-store' ) . '</button>';
-		self::head( __( 'Aktualizacje', 'wp-store' ), $subtitle, $button );
+		self::head( __( 'Aktualizacje', 'wp-store' ), __( 'Wtyczki, motywy i WordPress w jednym miejscu.', 'wp-store' ) );
 
 		$rows    = array();
 		$plugins = get_site_transient( 'update_plugins' );
@@ -1683,16 +1719,14 @@ final class WP_Store_Views {
 			}
 		}
 
-		$core = self::core_offer();
+		$core    = self::core_offer();
+		$pending = count( $rows ) + ( null === $core ? 0 : 1 );
+		self::update_status_panel( self::update_status( $pending, $check_result ), $subtitle );
 		if ( null !== $core ) {
 			self::core_row( $core );
 		}
 
-		if ( empty( $rows ) && null === $core ) {
-			echo '<div class="wps-empty">';
-			self::icon( 'installed', 'wps-empty-icon is-ok' );
-			echo '<h2>' . esc_html__( 'Wszystko jest aktualne', 'wp-store' ) . '</h2><p>' . esc_html__( 'Nowe wersje pojawią się tutaj automatycznie.', 'wp-store' ) . '</p></div>';
-		} else {
+		if ( $pending > 0 && ! empty( $rows ) ) {
 			echo '<section class="wps-group"><div class="wps-section-head"><h2 class="wps-group-title">' . esc_html__( 'Dostępne aktualizacje', 'wp-store' ) . '</h2>';
 			if ( count( $rows ) > 1 ) {
 				echo '<button type="button" class="wps-btn wps-btn--update wps-update-all">' . esc_html__( 'Aktualizuj wszystko', 'wp-store' ) . '</button>';
@@ -1719,30 +1753,11 @@ final class WP_Store_Views {
 			echo '</ul></section>';
 		}
 
-		// A dependable route that does not depend on WP-Store.
-		if ( current_user_can( 'update_core' ) || current_user_can( 'update_plugins' ) || current_user_can( 'update_themes' ) ) {
-			echo '<p class="wps-footnote">' . esc_html__( 'Jeśli aktualizacja w WP-Store się nie powiedzie, możesz użyć', 'wp-store' ) . ' <a href="' . esc_url( admin_url( 'update-core.php' ) ) . '">' . esc_html__( 'natywnego ekranu aktualizacji WordPress', 'wp-store' ) . '</a>.</p>';
-		}
-
 		// Health of the GitHub connection.
-		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Kanały aktualizacji', 'wp-store' ) . '</h2><ul class="wps-list">';
+		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Kanały aktualizacji', 'wp-store' ) . '</h2><ul class="wps-channels">';
 		$interval = (int) ( WP_Store_Updater::interval() / MINUTE_IN_SECONDS );
 		foreach ( WP_Store_Sources::ordered() as $source ) {
-			$quota = WP_Store_GitHub::quota( $source );
-			$limit = WP_Store_GitHub::limited_until( $source );
-			echo '<li class="wps-list-row"><span class="wps-icon wps-icon--sm wps-icon--plain">';
-			self::icon( 'github' );
-			echo '</span><div class="wps-list-body"><strong>' . esc_html( $source['owner'] ) . '</strong><span>';
-			if ( $limit > 0 ) {
-				/* translators: %s: time until GitHub API access resumes. */
-				echo esc_html( sprintf( __( 'Limit GitHub API — wznowienie za %s', 'wp-store' ), human_time_diff( time(), $limit ) ) );
-			} elseif ( $quota ) {
-				/* translators: 1: remaining requests, 2: request limit. */
-				echo esc_html( sprintf( __( 'Limit API: pozostało %1$d z %2$d', 'wp-store' ), $quota['remaining'], $quota['limit'] ) );
-			} else {
-				esc_html_e( 'Publiczne repozytoria są sprawdzane bez zużycia limitu API.', 'wp-store' );
-			}
-			echo '</span></div></li>';
+			self::channel_card( $source );
 		}
 		echo '</ul><p class="wps-footnote">' . esc_html(
 			sprintf(
@@ -1751,6 +1766,108 @@ final class WP_Store_Views {
 				$interval
 			)
 		) . '</p></section>';
+	}
+
+	/**
+	 * Classify the Updates screen into one presentation state.
+	 *
+	 * The state comes only from the live pending count and the recorded result of the
+	 * last manual or background check; nothing is inferred from elapsed time.
+	 *
+	 * @param int    $pending      Number of pending update rows (including Core).
+	 * @param string $check_result Result of the last check: failed, incomplete, partial or empty.
+	 * @return array state, title and text.
+	 */
+	private static function update_status( $pending, $check_result ) {
+		$pending = max( 0, (int) $pending );
+		if ( in_array( $check_result, array( 'failed', 'incomplete', 'partial' ), true ) ) {
+			return array(
+				'state' => 'attention',
+				'title' => __( 'Nie udało się w pełni sprawdzić aktualizacji', 'wp-store' ),
+				'text'  => $pending > 0
+					/* translators: %d: number of pending updates. */
+					? sprintf( __( 'Znane aktualizacje (%d) są poniżej, ale lista może być niekompletna. Spróbuj sprawdzić ponownie.', 'wp-store' ), $pending )
+					: __( 'Lista może być niekompletna. Spróbuj sprawdzić ponownie albo użyj natywnego ekranu WordPress.', 'wp-store' ),
+			);
+		}
+		if ( $pending > 0 ) {
+			return array(
+				'state' => 'pending',
+				/* translators: %d: number of pending updates. */
+				'title' => sprintf( _n( 'Dostępna aktualizacja: %d', 'Dostępne aktualizacje: %d', $pending, 'wp-store' ), $pending ),
+				'text'  => __( 'Zaktualizuj wybrane pozycje poniżej lub wszystkie naraz.', 'wp-store' ),
+			);
+		}
+		return array(
+			'state' => 'ok',
+			'title' => __( 'Wszystko jest aktualne', 'wp-store' ),
+			'text'  => __( 'Nowe wersje pojawią się tutaj automatycznie.', 'wp-store' ),
+		);
+	}
+
+	/**
+	 * Status panel of the Updates screen: state, manual check, live progress and fallback route.
+	 *
+	 * @param array  $status   Result of update_status().
+	 * @param string $subtitle Last-check sentence.
+	 * @return void
+	 */
+	private static function update_status_panel( $status, $subtitle ) {
+		$icon = 'ok' === $status['state'] ? 'installed' : ( 'attention' === $status['state'] ? 'alert' : 'updates' );
+		echo '<section class="wps-status is-' . esc_attr( $status['state'] ) . '" aria-labelledby="wps-status-title">';
+		echo '<span class="wps-status-icon" aria-hidden="true">';
+		self::icon( $icon );
+		echo '</span><div class="wps-status-copy"><h2 id="wps-status-title" class="wps-status-title">' . esc_html( $status['title'] ) . '</h2>';
+		echo '<p class="wps-status-text">' . esc_html( $status['text'] ) . '</p>';
+		echo '<p class="wps-status-meta">' . esc_html( $subtitle ) . '</p>';
+		echo '<p class="wps-status-live" role="status" aria-live="polite" aria-atomic="true"></p></div>';
+		echo '<div class="wps-status-actions"><button type="button" class="wps-btn wps-btn--update wps-check-updates">' . esc_html__( 'Sprawdź teraz', 'wp-store' ) . '</button>';
+		if ( current_user_can( 'update_core' ) || current_user_can( 'update_plugins' ) || current_user_can( 'update_themes' ) ) {
+			echo '<a class="wps-link" href="' . esc_url( admin_url( 'update-core.php' ) ) . '">' . esc_html__( 'Natywny ekran aktualizacji WordPress', 'wp-store' ) . '</a>';
+		}
+		echo '</div></section>';
+	}
+
+	/**
+	 * One update channel (GitHub source) with its health and API quota.
+	 *
+	 * @param array $source Source.
+	 * @return void
+	 */
+	private static function channel_card( $source ) {
+		$quota  = WP_Store_GitHub::quota( $source );
+		$limit  = WP_Store_GitHub::limited_until( $source );
+		$status = WP_Store_Sources::status( $source['id'] );
+		$state  = 'ok';
+		$label  = __( 'Działa', 'wp-store' );
+		if ( $limit > 0 ) {
+			$state = 'warn';
+			$label = __( 'Limit API', 'wp-store' );
+		} elseif ( is_array( $status ) && isset( $status['state'] ) && 'ok' !== $status['state'] ) {
+			$state = 'error';
+			$label = __( 'Błąd', 'wp-store' );
+		}
+		echo '<li class="wps-channel is-' . esc_attr( $state ) . '"><span class="wps-icon wps-icon--sm wps-icon--plain">';
+		self::icon( 'github' );
+		echo '</span><div class="wps-channel-body"><strong>' . esc_html( $source['owner'] ) . '</strong><span>';
+		if ( $limit > 0 ) {
+			/* translators: %s: time until GitHub API access resumes. */
+			echo esc_html( sprintf( __( 'Limit GitHub API — wznowienie za %s', 'wp-store' ), human_time_diff( time(), $limit ) ) );
+		} elseif ( is_array( $status ) && isset( $status['state'], $status['message'] ) && 'ok' !== $status['state'] ) {
+			echo esc_html( (string) $status['message'] );
+		} elseif ( $quota ) {
+			/* translators: 1: remaining requests, 2: request limit. */
+			echo esc_html( sprintf( __( 'Limit API: pozostało %1$d z %2$d', 'wp-store' ), $quota['remaining'], $quota['limit'] ) );
+		} else {
+			esc_html_e( 'Publiczne repozytoria są sprawdzane bez zużycia limitu API.', 'wp-store' );
+		}
+		echo '</span>';
+		if ( $quota && $quota['limit'] > 0 ) {
+			$ratio = (int) round( 100 * $quota['remaining'] / $quota['limit'] );
+			$ratio = max( 0, min( 100, $ratio ) );
+			echo '<div class="wps-progress wps-channel-quota" role="progressbar" aria-label="' . esc_attr__( 'Pozostały limit API', 'wp-store' ) . '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . esc_attr( (string) $ratio ) . '"><span style="width:' . esc_attr( (string) $ratio ) . '%"></span></div>';
+		}
+		echo '</div><span class="wps-chip-static' . ( 'ok' === $state ? ' is-private' : ' is-warn' ) . '">' . esc_html( $label ) . '</span></li>';
 	}
 
 	/**
