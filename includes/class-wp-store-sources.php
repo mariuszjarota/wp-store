@@ -2002,7 +2002,31 @@ final class WP_Store_Sources {
 		$key    = 'wps_wporg_theme_' . md5( $stylesheet );
 		$cached = get_transient( $key );
 		if ( ! $refresh ) {
-			return is_array( $cached ) && isset( $cached['slug'] ) ? $cached : false;
+			if ( is_array( $cached ) && isset( $cached['slug'] ) ) {
+				return $cached;
+			}
+			$updates = get_site_transient( 'update_themes' );
+			if ( is_object( $updates ) ) {
+				$directory_entry = false;
+				if ( isset( $updates->response ) && is_array( $updates->response ) && isset( $updates->response[ $stylesheet ] ) ) {
+					$directory_entry = $updates->response[ $stylesheet ];
+				} elseif ( isset( $updates->no_update ) && is_array( $updates->no_update ) && isset( $updates->no_update[ $stylesheet ] ) ) {
+					$directory_entry = $updates->no_update[ $stylesheet ];
+				}
+				if ( false !== $directory_entry ) {
+					$candidate = array(
+						'source_id'      => 'wordpress.org',
+						'repo_full_name' => 'wordpress.org/' . $stylesheet,
+					'full'           => 'wordpress.org/' . $stylesheet,
+					'repo'           => $stylesheet,
+					'slug'           => $stylesheet,
+					'label'          => 'WordPress.org',
+					);
+					set_transient( $key, $candidate, 12 * HOUR_IN_SECONDS );
+					return $candidate;
+				}
+			}
+			return false;
 		}
 		$result = themes_api(
 			'theme_information',

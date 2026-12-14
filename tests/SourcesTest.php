@@ -24,6 +24,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_option_updates']      = array();
 		$GLOBALS['wp_store_test_fail_option_updates'] = array();
 		$GLOBALS['wp_store_test_api_response'] = false;
+		$GLOBALS['wp_store_test_site_transients'] = array();
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
@@ -378,6 +379,23 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
 	}
 
+
+
+	/**
+	 * Detect WordPress.org themes from the authoritative core update transient without a page-load API request.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_candidate_detects_response_and_no_update_entries() {
+		$GLOBALS['wp_store_test_site_transients']['update_themes'] = (object) array(
+			'response'  => array( 'theme-with-update' => (object) array( 'new_version' => '2.0.0' ) ),
+			'no_update' => array( 'theme-without-update' => (object) array( 'new_version' => '1.0.0' ) ),
+		);
+		$with_update = WP_Store_Sources::wordpress_org_theme_candidate( 'theme-with-update' );
+		$without_update = WP_Store_Sources::wordpress_org_theme_candidate( 'theme-without-update' );
+		$this->assertSame( 'wordpress.org/theme-with-update', $with_update['repo_full_name'] );
+		$this->assertSame( 'wordpress.org/theme-without-update', $without_update['repo_full_name'] );
+	}
 
 	/**
 	 * Normal theme-row rendering never performs a remote WordPress.org lookup.
