@@ -821,6 +821,88 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Repeating an identical repository assignment does not rewrite the manifest.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_assignment_is_idempotent() {
+		$mapping = array(
+			'source_id'      => 'github-exampleorg',
+			'repo_full_name' => 'ExampleOrg/wp-security',
+			'type'           => 'plugin',
+			'slug'           => 'wp-security',
+			'plugin_file'    => 'custom-dir/wp-security.php',
+			'updated_at'     => 1234567890,
+			'source_pinned'  => true,
+		);
+		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
+		$before       = WP_Store_Manifest::all();
+		$update_count = count( $GLOBALS['wp_store_test_option_updates'] );
+
+		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
+		$this->assertSame( $before, WP_Store_Manifest::all() );
+		$this->assertSame( $update_count, count( $GLOBALS['wp_store_test_option_updates'] ) );
+	}
+
+	/**
+	 * The WP Security candidate can replace an orphaned WordPress.org slug mapping.
+	 *
+	 * @return void
+	 */
+	public function test_wp_security_candidate_can_be_persisted_after_stale_slug_cleanup() {
+		$source = WP_Store_Sources::add( 'mariuszjarota' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'repo'            => 'wp-security',
+				'full'            => 'mariuszjarota/wp-security',
+				'type'            => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'plugin_file'     => 'wp-security.php',
+			),
+		);
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'removed-wp-security/wp-security.php',
+			),
+		);
+
+		$candidate = WP_Store_Sources::find_plugin_candidate(
+			$source['id'],
+			'mariuszjarota/wp-security',
+			'custom-dir/wp-security.php',
+			array(
+				'Name'   => 'WP Security',
+				'Author' => 'Mariusz Jarota',
+			)
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $candidate['source_id'],
+					'repo_full_name'         => $candidate['full'],
+					'type'                   => 'plugin',
+					'slug'                   => $candidate['repo'],
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => $candidate['plugin_file'],
+					'source_pinned'          => true,
+				)
+			)
+		);
+		$manifest = WP_Store_Manifest::all();
+		$this->assertCount( 1, $manifest );
+		$this->assertSame( 'mariuszjarota/wp-security', $manifest['plugin:wp-security']['repo_full_name'] );
+		$this->assertSame( 'custom-dir/wp-security.php', $manifest['plugin:wp-security']['plugin_file'] );
+	}
+
+	/**
 	 * Exact Plugin Name and author metadata can identify a repository when its
 	 * main PHP filename differs from the installed plugin entry filename.
 	 *
