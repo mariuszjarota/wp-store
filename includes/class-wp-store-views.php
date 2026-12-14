@@ -1134,7 +1134,7 @@ final class WP_Store_Views {
 			);
 		}
 
-		foreach ( $themes as $stylesheet => $theme ) {
+		foreach ( $themes as $stylesheet => $theme_name ) {
 			$mapping = null;
 			foreach ( $manifest as $candidate ) {
 				if ( isset( $candidate['type'], $candidate['stylesheet'] )
