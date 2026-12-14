@@ -805,7 +805,7 @@ final class WP_Store_Sources {
 	 *
 	 * @param string $content File contents (a plugin PHP file or style.css).
 	 * @param string $kind    Plugin or theme.
-	 * @return array Any of name, description, author, version, requires, requires_php.
+	 * @return array Any of name, description, author, version, requires, requires_php, text_domain, template.
 	 */
 	public static function parse_headers( $content, $kind = 'plugin' ) {
 		$content = str_replace( "\r", "\n", substr( (string) $content, 0, 8192 ) );

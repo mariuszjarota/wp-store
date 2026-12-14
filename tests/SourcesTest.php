@@ -24,7 +24,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_option_updates']      = array();
 		$GLOBALS['wp_store_test_fail_option_updates'] = array();
 		$GLOBALS['wp_store_test_api_response'] = false;
-		$GLOBALS['wp_store_test_api_response'] = false;
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.

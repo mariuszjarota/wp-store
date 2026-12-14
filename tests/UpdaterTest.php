@@ -335,7 +335,6 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( 'v2.0.0', $result->response['sample-theme']['_wp_store_release_tag'] );
 	}
 
-
 	/**
 	 * Preserve native WordPress.org theme updates for explicitly WordPress.org-owned themes.
 	 *
