@@ -28,6 +28,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		);
 		$GLOBALS['wp_store_test_filters']         = array();
 		$GLOBALS['wp_store_test_release_calls']   = 0;
+		$GLOBALS['wp_store_test_downloads']       = array();
 		$GLOBALS['wp_store_test_plugins']         = array();
 		$GLOBALS['wp_store_test_release']         = array(
 			'tag_name' => 'v2.0.0',
@@ -111,6 +112,67 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( 'https://github.com/mariuszjarota/wp-store/releases/download/v1.13.0/wp-store-1.13.0.zip', $result->response['wp-store/wp-store.php']->package );
 		$this->assertTrue( $result->response['wp-store/wp-store.php']->_wp_store_source );
 		$this->assertSame( '__self', $result->response['wp-store/wp-store.php']->_wp_store_source_id );
+
+		set_site_transient( 'update_plugins', $result );
+		$download = WP_Store_Installer::pre_download(
+			false,
+			$result->response['wp-store/wp-store.php']->package,
+			null,
+			array(
+				'type'   => 'plugin',
+				'plugin' => 'wp-store/wp-store.php',
+			)
+		);
+		$this->assertSame( '/tmp/wp-store-test-package.zip', $download );
+		$this->assertSame( 'mariuszjarota', $GLOBALS['wp_store_test_downloads'][0]['source']['owner'] );
+		$this->assertSame( 'wp-store.php', $GLOBALS['wp_store_test_downloads'][0]['expected_plugin_file'] );
+		$this->assertSame( $result->response['wp-store/wp-store.php']->package, $GLOBALS['wp_store_test_downloads'][0]['url'] );
+	}
+
+	/**
+	 * A warmed self release is served from cache on transient reads without another request.
+	 *
+	 * @return void
+	 */
+	public function test_cached_transient_read_serves_the_warmed_self_update() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
+		);
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
+		WP_Store_Updater::refresh_all( true, 0 );
+		$GLOBALS['wp_store_test_release_calls'] = 0;
+
+		$result = WP_Store_Updater::cached_plugins(
+			(object) array(
+				'checked'  => array( 'wp-store/wp-store.php' => '1.12.1' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertSame( '1.13.0', $result->response['wp-store/wp-store.php']->new_version );
+		$this->assertSame( 0, $GLOBALS['wp_store_test_release_calls'] );
+	}
+
+	/**
+	 * A cached self offer disappears once the installed plugin header reaches that release.
+	 *
+	 * @return void
+	 */
+	public function test_cached_self_update_is_not_offered_after_installed_version_catches_up() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.13.0' ),
+		);
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
+		WP_Store_Updater::refresh_all( true, 0 );
+
+		$result = WP_Store_Updater::cached_plugins(
+			(object) array(
+				'checked'  => array( 'wp-store/wp-store.php' => '1.13.0' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
 	}
 
 	/**
@@ -670,6 +732,29 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( 2, $result['checked'] );
 		$this->assertSame( 1, $result['available'] );
 		$this->assertSame( 2, $GLOBALS['wp_store_test_release_calls'] );
+	}
+
+	/**
+	 * A successful upgrade refresh cannot leave a self update offer after the header changes.
+	 *
+	 * @return void
+	 */
+	public function test_refresh_after_update_rechecks_the_current_self_plugin_version() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.13.0' ),
+		);
+		$GLOBALS['wp_store_test_release'] = array( 'tag_name' => 'v1.13.0' );
+		WP_Store_Updater::refresh_after_update();
+
+		$result = WP_Store_Updater::plugins(
+			(object) array(
+				'checked'  => array( 'wp-store/wp-store.php' => '1.13.0' ),
+				'response' => array(),
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
+		$this->assertSame( 1, $GLOBALS['wp_store_test_update_checks']['plugins'] );
 	}
 
 	/**
