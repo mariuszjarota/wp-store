@@ -690,5 +690,4 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
 		);
 	}
-
 }

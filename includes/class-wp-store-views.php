@@ -1149,7 +1149,7 @@ final class WP_Store_Views {
 			return false;
 		}
 
-		$source_id = (string) $mapping['source_id'];
+		$source_id  = (string) $mapping['source_id'];
 		$repository = strtolower( trim( (string) $mapping['repo_full_name'] ) );
 		if ( 'wordpress.org' === $source_id ) {
 			return 0 === strpos( $repository, 'wordpress.org/' );
@@ -1228,14 +1228,14 @@ final class WP_Store_Views {
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 		self::head( __( 'Zainstalowane', 'wp-store' ), __( 'Zarządzaj wtyczkami i motywami oraz źródłem ich aktualizacji.', 'wp-store' ) );
 
-		$self_file  = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
-		$plugins    = get_plugins();
+		$self_file   = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
+		$plugins     = get_plugins();
 		$themes      = wp_get_themes();
 		$theme_names = array();
 		foreach ( $themes as $stylesheet => $theme ) {
 			$theme_names[ $stylesheet ] = (string) $theme->get( 'Name' );
 		}
-		$unassigned = self::unassigned_resources( $plugins, $theme_names, $self_file );
+		$unassigned       = self::unassigned_resources( $plugins, $theme_names, $self_file );
 		$unassigned_index = array();
 		foreach ( $unassigned as $resource ) {
 			$unassigned_index[ $resource['type'] . ':' . $resource['file'] ] = $resource;
@@ -1260,8 +1260,8 @@ final class WP_Store_Views {
 				$preferred = WP_Store_Sources::preferred_repo( $slug, 'plugin' );
 				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : '';
 			}
-			$state = self::installed_index( 'plugin' );
-			$info  = isset( $state[ $slug ] ) ? $state[ $slug ] : array(
+			$state   = self::installed_index( 'plugin' );
+			$info    = isset( $state[ $slug ] ) ? $state[ $slug ] : array(
 				'update' => false,
 				'active' => false,
 			);
@@ -1308,8 +1308,8 @@ final class WP_Store_Views {
 				'update' => false,
 				'active' => false,
 			);
-			$active  = get_stylesheet() === $stylesheet;
-			$image   = is_array( $mapping ) ? WP_Store_Updater::mapped_icon( $mapping, (string) $theme->get_screenshot() ) : '';
+			$active = get_stylesheet() === $stylesheet;
+			$image  = is_array( $mapping ) ? WP_Store_Updater::mapped_icon( $mapping, (string) $theme->get_screenshot() ) : '';
 			if ( ! is_array( $mapping ) ) {
 				$preferred = WP_Store_Sources::preferred_repo( $stylesheet, 'theme' );
 				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : (string) $theme->get_screenshot();
