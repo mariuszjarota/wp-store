@@ -1217,8 +1217,8 @@ final class WP_Store_Views {
 				'active' => false,
 			);
 			$warning = isset( $unassigned_index[ 'plugin:' . $file ] ) ? $unassigned_index[ 'plugin:' . $file ] : null;
-			$row_id  = $warning ? ' id="' . esc_attr( $warning['id'] ) . '"' : '';
-			echo '<li class="wps-list-row' . ( $warning ? ' is-unassigned' : '' ) . '"' . $row_id . '>';
+			$row_id  = $warning ? $warning['id'] : '';
+			echo '<li class="wps-list-row' . ( $warning ? ' is-unassigned' : '' ) . '"' . ( $warning ? ' id="' . esc_attr( $row_id ) . '"' : '' ) . '>';
 			self::app_icon( $plugin['Name'], $image, 'wps-icon--sm' );
 			echo '<div class="wps-list-body"><strong>' . esc_html( $plugin['Name'] ) . '</strong><span>v' . esc_html( $plugin['Version'] ) . ' · ';
 			if ( $warning ) {
