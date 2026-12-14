@@ -1398,6 +1398,17 @@ final class WP_Store_Views {
 					'TextDomain' => $theme->get( 'TextDomain' ),
 				);
 				$candidates = WP_Store_Sources::theme_candidates( $file, $theme_data );
+				$matched_repositories = array();
+				foreach ( $candidates as $candidate ) {
+					$matched_repositories[ strtolower( $candidate['source_id'] . '|' . $candidate['full'] ) ] = true;
+				}
+				foreach ( WP_Store_Sources::all_repos( 'theme' ) as $repository ) {
+					$key = strtolower( $repository['source_id'] . '|' . $repository['full'] );
+					if ( ! isset( $matched_repositories[ $key ] ) ) {
+						$repository['manual_assignment'] = true;
+						$candidates[] = $repository;
+					}
+				}
 				$org_candidate = WP_Store_Sources::wordpress_org_theme_candidate( $file );
 				if ( is_array( $org_candidate ) ) {
 					$candidates[] = $org_candidate;
@@ -1415,7 +1426,11 @@ final class WP_Store_Views {
 			$is_current = isset( $current['source_id'], $current['repo_full_name'] )
 				&& $current['source_id'] === $repository['source_id']
 				&& 0 === strcasecmp( $current['repo_full_name'], $full );
-			$options .= '<option value="' . esc_attr( $repository['source_id'] . '|' . $full ) . '" ' . selected( $is_current, true, false ) . '>' . esc_html( 'wordpress.org' === $repository['source_id'] ? 'WordPress.org' : $full ) . '</option>';
+			$label = 'wordpress.org' === $repository['source_id'] ? 'WordPress.org' : $full;
+			if ( ! empty( $repository['manual_assignment'] ) ) {
+				$label .= ' — ' . __( 'wybór ręczny', 'wp-store' );
+			}
+			$options .= '<option value="' . esc_attr( $repository['source_id'] . '|' . $full ) . '" ' . selected( $is_current, true, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		if ( empty( $current ) && 1 < count( $candidates ) && '' !== $options ) {
 			$options = '<option value="" selected disabled>' . esc_html__( 'Wybierz repozytorium...', 'wp-store' ) . '</option>' . $options;

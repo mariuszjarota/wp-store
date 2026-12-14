@@ -379,6 +379,63 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' ) );
 	}
 
+
+	/**
+	 * Explicit manual selection accepts only repositories already validated as themes.
+	 *
+	 * @return void
+	 */
+	public function test_find_theme_candidate_allows_explicit_validated_manual_selection() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'custom-theme-repo',
+				'full'            => 'ExampleOrg/custom-theme-repo',
+				'label'           => 'Unrelated Theme Name',
+				'author'          => 'Another Author',
+				'text_domain'     => 'another-theme',
+			),
+		);
+		$candidate = WP_Store_Sources::find_theme_candidate(
+			$source['id'],
+			'ExampleOrg/custom-theme-repo',
+			'installed-theme',
+			array( 'Name' => 'Installed Theme', 'Author' => 'Installed Author', 'TextDomain' => 'installed-theme' )
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertTrue( $candidate['manual_assignment'] );
+	}
+
+	/**
+	 * Manual theme selection cannot select a plugin or an unvalidated repository.
+	 *
+	 * @return void
+	 */
+	public function test_find_theme_candidate_rejects_plugin_and_unknown_repositories() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'plugin',
+				'repo'            => 'sample-plugin',
+				'full'            => 'ExampleOrg/sample-plugin',
+				'label'           => 'Sample Plugin',
+				'plugin_file'     => 'sample-plugin.php',
+			),
+		);
+		$result = WP_Store_Sources::find_theme_candidate(
+			$source['id'],
+			'ExampleOrg/sample-plugin',
+			'installed-theme',
+			array( 'Name' => 'Installed Theme', 'Author' => 'Installed Author', 'TextDomain' => 'installed-theme' )
+		);
+		$this->assertInstanceOf( WP_Error::class, $result );
+	}
+
 	/**
 	 * A manifest declaration cannot replace valid WordPress files.
 	 *

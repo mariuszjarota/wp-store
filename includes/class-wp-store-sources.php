@@ -1906,7 +1906,18 @@ final class WP_Store_Sources {
 				return $candidate;
 			}
 		}
-		return new WP_Error( 'wp_store_theme_candidate_invalid', __( 'Wybrane repozytorium nie jest już prawidłowym kandydatem dla tego motywu. Odśwież katalog i spróbuj ponownie.', 'wp-store' ) );
+		// The administrator may explicitly select a different theme repository when
+		// discovery is ambiguous or has no reliable identity match. all_repos('theme')
+		// contains only repositories whose current catalog metadata validated style.css
+		// and the required classic/block theme structure; plugins and generic repos
+		// can therefore never enter this manual override path.
+		foreach ( self::all_repos( 'theme' ) as $candidate ) {
+			if ( isset( $candidate['source_id'], $candidate['full'] ) && $candidate['source_id'] === $source_id && 0 === strcasecmp( $candidate['full'], $repo_full_name ) ) {
+				$candidate['manual_assignment'] = true;
+				return $candidate;
+			}
+		}
+		return new WP_Error( 'wp_store_theme_candidate_invalid', __( 'Wybrane repozytorium nie jest już zweryfikowanym motywem. Odśwież katalog i spróbuj ponownie.', 'wp-store' ) );
 	}
 
 	/**
