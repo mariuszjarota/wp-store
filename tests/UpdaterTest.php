@@ -97,38 +97,40 @@ final class WP_Store_Updater_Test extends TestCase {
 				),
 			),
 		);
+		$self_file = WP_Store_Updater::self_mapping()['plugin_file'];
+		$this->assertSame( 'wp-store/wp-store.php', $self_file );
 		$GLOBALS['wp_store_test_plugins'] = array(
-			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
+			$self_file => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
 		);
 		$other_offer                      = (object) array( 'new_version' => '2.0.0' );
 		$transient                        = (object) array(
-			'checked'  => array( 'wp-store/wp-store.php' => '1.12.1' ),
+			'checked'  => array( $self_file => '1.12.1' ),
 			'response' => array( 'other/other.php' => $other_offer ),
 		);
 
 		$result = WP_Store_Updater::plugins( $transient );
 
-		$this->assertArrayHasKey( 'wp-store/wp-store.php', $result->response );
-		$this->assertSame( '1.13.0', $result->response['wp-store/wp-store.php']->new_version );
-		$this->assertSame( 'https://github.com/mariuszjarota/wp-store/releases/download/v1.13.0/wp-store-1.13.0.zip', $result->response['wp-store/wp-store.php']->package );
-		$this->assertTrue( $result->response['wp-store/wp-store.php']->_wp_store_source );
-		$this->assertSame( '__self', $result->response['wp-store/wp-store.php']->_wp_store_source_id );
+		$this->assertArrayHasKey( $self_file, $result->response );
+		$this->assertSame( '1.13.0', $result->response[ $self_file ]->new_version );
+		$this->assertSame( 'https://github.com/mariuszjarota/wp-store/releases/download/v1.13.0/wp-store-1.13.0.zip', $result->response[ $self_file ]->package );
+		$this->assertTrue( $result->response[ $self_file ]->_wp_store_source );
+		$this->assertSame( '__self', $result->response[ $self_file ]->_wp_store_source_id );
 		$this->assertSame( $other_offer, $result->response['other/other.php'] );
 
 		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = $result;
 		$download = WP_Store_Installer::pre_download(
 			false,
-			$result->response['wp-store/wp-store.php']->package,
+			$result->response[ $self_file ]->package,
 			null,
 			array(
 				'type'   => 'plugin',
-				'plugin' => 'wp-store/wp-store.php',
+				'plugin' => $self_file,
 			)
 		);
 		$this->assertSame( '/tmp/wp-store-test-package.zip', $download );
 		$this->assertSame( 'mariuszjarota', $GLOBALS['wp_store_test_downloads'][0]['source']['owner'] );
 		$this->assertSame( 'wp-store.php', $GLOBALS['wp_store_test_downloads'][0]['expected_plugin_file'] );
-		$this->assertSame( $result->response['wp-store/wp-store.php']->package, $GLOBALS['wp_store_test_downloads'][0]['url'] );
+		$this->assertSame( $result->response[ $self_file ]->package, $GLOBALS['wp_store_test_downloads'][0]['url'] );
 	}
 
 	/**
