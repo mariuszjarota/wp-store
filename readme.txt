@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.11.5
+Stable tag: 1.11.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,10 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 1.11.6 =
+* Reconcile stale manifest ownership when assigning an installed plugin to its matching GitHub repository.
+* Preserve genuine ownership conflicts, normalize repository and plugin-file identities, and remove duplicate manifest aliases on plugin deletion.
 
 = 1.11.5 =
 * Match GitHub catalog entries to installed plugins by canonical source/repository identity, including validated header matches when installation and repository paths differ.

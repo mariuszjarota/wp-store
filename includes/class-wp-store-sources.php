@@ -465,6 +465,34 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Normalize supported GitHub repository references to owner/repository form.
+	 *
+	 * @param string $repository Repository name or canonical GitHub URL.
+	 * @return string
+	 */
+	public static function normalize_repository_name( $repository ) {
+		$repository = trim( (string) $repository );
+		if ( 0 === stripos( $repository, 'git@github.com:' ) ) {
+			$repository = substr( $repository, strlen( 'git@github.com:' ) );
+		} elseif ( preg_match( '#^https?://#i', $repository ) || 0 === stripos( $repository, 'ssh://git@github.com/' ) ) {
+			$parts = wp_parse_url( $repository );
+			if ( ! is_array( $parts ) || empty( $parts['host'] ) || 'github.com' !== strtolower( $parts['host'] ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) || ( isset( $parts['user'] ) && 'git' !== $parts['user'] ) || isset( $parts['pass'] ) ) {
+				return '';
+			}
+			$repository = isset( $parts['path'] ) ? trim( $parts['path'], '/' ) : '';
+		}
+		$repository = trim( $repository, '/' );
+		if ( 4 <= strlen( $repository ) && '.git' === strtolower( substr( $repository, -4 ) ) ) {
+			$repository = substr( $repository, 0, -4 );
+		}
+		$parts      = explode( '/', trim( $repository, '/' ) );
+		if ( 2 !== count( $parts ) || in_array( $parts[0], array( '.', '..' ), true ) || in_array( $parts[1], array( '.', '..' ), true ) || ! preg_match( '/^[A-Za-z0-9_.-]{1,100}$/', $parts[0] ) || ! preg_match( '/^[A-Za-z0-9_.-]{1,100}$/', $parts[1] ) ) {
+			return '';
+		}
+		return $parts[0] . '/' . $parts[1];
+	}
+
+	/**
 	 * Add a repository/type mapping using a deterministic unique key.
 	 *
 	 * Public and private access to the same repository share one mapping; adding a
@@ -476,9 +504,10 @@ final class WP_Store_Sources {
 	 * @return array|WP_Error
 	 */
 	public static function add_repo( $source_id, $full_name, $type ) {
-		$source = self::get( $source_id );
-		$parts  = explode( '/', trim( (string) $full_name, '/' ) );
-		if ( ! $source || 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) || ! in_array( $type, array( 'plugin', 'theme' ), true ) || ! preg_match( '/^[A-Za-z0-9_.-]{1,100}$/', $parts[1] ) ) {
+		$source    = self::get( $source_id );
+		$full_name = self::normalize_repository_name( $full_name );
+		$parts     = explode( '/', $full_name );
+		if ( ! $source || '' === $full_name || 2 !== count( $parts ) || strtolower( $parts[0] ) !== strtolower( $source['owner'] ) || ! in_array( $type, array( 'plugin', 'theme' ), true ) ) {
 			return new WP_Error( 'wp_store_repo_invalid', __( 'Invalid repository mapping.', 'wp-store' ) );
 		}
 		$canonical = strtolower( $parts[0] . '/' . $parts[1] );
@@ -1826,7 +1855,10 @@ final class WP_Store_Sources {
 	 */
 	public static function find_plugin_candidate( $source_id, $repo_full_name, $plugin_file, $plugin_data ) {
 		$source_id      = sanitize_key( $source_id );
-		$repo_full_name = trim( sanitize_text_field( $repo_full_name ) );
+		$repo_full_name = self::normalize_repository_name( sanitize_text_field( $repo_full_name ) );
+		if ( '' === $repo_full_name ) {
+			return new WP_Error( 'wp_store_plugin_candidate_invalid', __( 'Wybrane repozytorium nie jest prawidłowym adresem GitHub.', 'wp-store' ) );
+		}
 		foreach ( self::plugin_candidates( $plugin_file, $plugin_data ) as $candidate ) {
 			if ( $candidate['source_id'] === $source_id && 0 === strcasecmp( $candidate['full'], $repo_full_name ) ) {
 				return $candidate;

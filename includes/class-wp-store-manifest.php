@@ -22,6 +22,66 @@ final class WP_Store_Manifest {
 	}
 
 	/**
+	 * Normalize the installed resource identity used by manifest comparisons.
+	 *
+	 * @param array $mapping Resource mapping.
+	 * @return string
+	 */
+	private static function resource_file( $mapping ) {
+		if ( ! isset( $mapping['type'] ) || 'plugin' !== $mapping['type'] ) {
+			return isset( $mapping['stylesheet'] ) ? trim( (string) $mapping['stylesheet'] ) : '';
+		}
+
+		$file = isset( $mapping['plugin_file'] ) ? (string) $mapping['plugin_file'] : '';
+		$file = function_exists( 'wp_normalize_path' ) ? wp_normalize_path( $file ) : str_replace( chr( 92 ), '/', $file );
+		$file = ltrim( $file, '/' );
+		$parts = array();
+		foreach ( explode( '/', $file ) as $part ) {
+			if ( '' === $part || '.' === $part ) {
+				continue;
+			}
+			if ( '..' === $part ) {
+				return $file;
+			}
+			$parts[] = $part;
+		}
+		return implode( '/', $parts );
+	}
+
+	/**
+	 * Determine whether a conflicting manifest entry still owns an installed resource.
+	 *
+	 * A missing plugin file is a stale manifest record and may be reclaimed. When the
+	 * filesystem cannot be checked, fail closed and preserve the existing owner.
+	 *
+	 * @param array $mapping Resource mapping.
+	 * @return bool
+	 */
+	private static function resource_exists( $mapping ) {
+		$file = self::resource_file( $mapping );
+		if ( '' === $file || ! isset( $mapping['type'] ) ) {
+			return true;
+		}
+		if ( 'plugin' === $mapping['type'] ) {
+			if ( defined( 'WP_PLUGIN_DIR' ) ) {
+				if ( function_exists( 'validate_file' ) && 0 !== validate_file( $file ) ) {
+					return true;
+				}
+				return is_file( trailingslashit( WP_PLUGIN_DIR ) . $file );
+			}
+			if ( function_exists( 'get_plugins' ) ) {
+				return array_key_exists( $file, (array) get_plugins() );
+			}
+			return true;
+		}
+		if ( function_exists( 'wp_get_theme' ) ) {
+			$theme = wp_get_theme( $file );
+			return is_object( $theme ) && $theme->exists();
+		}
+		return true;
+	}
+
+	/**
 	 * Save a mapping.
 	 *
 	 * @param array $mapping Resource mapping.
@@ -40,38 +100,48 @@ final class WP_Store_Manifest {
 				);
 			}
 		}
-		if ( ! in_array( $mapping['type'], array( 'plugin', 'theme' ), true ) || ! preg_match( '#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $mapping['repo_full_name'] ) ) {
+		$mapping['repo_full_name'] = WP_Store_Sources::normalize_repository_name( $mapping['repo_full_name'] );
+		if ( ! in_array( $mapping['type'], array( 'plugin', 'theme' ), true ) || '' === $mapping['repo_full_name'] ) {
 			return new WP_Error( 'wp_store_manifest_invalid', __( 'Invalid resource mapping.', 'wp-store' ) );
 		}
 		$mapping['slug'] = sanitize_title( $mapping['slug'] );
 		$key             = $mapping['type'] . ':' . $mapping['slug'];
-		$items           = self::all();
-		if ( isset( $items[ $key ] ) ) {
-			$existing_file = 'plugin' === $mapping['type']
-				? ( isset( $items[ $key ]['plugin_file'] ) ? $items[ $key ]['plugin_file'] : '' )
-				: ( isset( $items[ $key ]['stylesheet'] ) ? $items[ $key ]['stylesheet'] : '' );
-			$new_file      = 'plugin' === $mapping['type']
-				? ( isset( $mapping['plugin_file'] ) ? $mapping['plugin_file'] : '' )
-				: ( isset( $mapping['stylesheet'] ) ? $mapping['stylesheet'] : '' );
-			if ( $existing_file !== $new_file && ( '' !== $existing_file || '' !== $new_file ) ) {
-				return new WP_Error( 'wp_store_manifest_conflict', __( 'Inny zainstalowany zasób korzysta już z tego identyfikatora repozytorium.', 'wp-store' ) );
-			}
+		$items = self::all();
+		if ( isset( $items[ $key ]['repo_full_name'] ) && 0 === strcasecmp( $items[ $key ]['repo_full_name'], $mapping['repo_full_name'] ) ) {
+			$mapping['repo_full_name'] = $items[ $key ]['repo_full_name'];
 		}
+		$new_resource_file = self::resource_file( $mapping );
+
+		// Reconcile this installed file's previous slug before checking the destination key.
 		foreach ( $items as $existing_key => $existing_mapping ) {
 			if ( ! isset( $existing_mapping['type'] ) || $existing_mapping['type'] !== $mapping['type'] ) {
 				continue;
 			}
-			$existing_resource_file = 'plugin' === $mapping['type']
-				? ( isset( $existing_mapping['plugin_file'] ) ? $existing_mapping['plugin_file'] : '' )
-				: ( isset( $existing_mapping['stylesheet'] ) ? $existing_mapping['stylesheet'] : '' );
-			$new_resource_file      = 'plugin' === $mapping['type']
-				? ( isset( $mapping['plugin_file'] ) ? $mapping['plugin_file'] : '' )
-				: ( isset( $mapping['stylesheet'] ) ? $mapping['stylesheet'] : '' );
-			if ( '' !== $new_resource_file && $existing_resource_file === $new_resource_file && $existing_key !== $key ) {
+			if ( '' !== $new_resource_file && self::resource_file( $existing_mapping ) === $new_resource_file && $existing_key !== $key ) {
 				unset( $items[ $existing_key ] );
 			}
 		}
-		$items[ $key ] = array_merge(
+		if ( isset( $items[ $key ] ) ) {
+			$existing_mapping = $items[ $key ];
+			$existing_file    = self::resource_file( $existing_mapping );
+			if ( $existing_file !== $new_resource_file ) {
+				if ( '' !== $existing_file && ! self::resource_exists( $existing_mapping ) ) {
+					// The old plugin/theme was removed; its orphaned key must not block reassignment.
+					unset( $items[ $key ] );
+				} else {
+					$owner = '' !== $existing_file ? $existing_file : __( 'nieznany plik', 'wp-store' );
+					return new WP_Error(
+						'wp_store_manifest_conflict',
+						sprintf(
+							/* translators: %s: installed plugin or theme file that owns the identifier. */
+							__( 'Inny zainstalowany zasób (%s) korzysta już z tego identyfikatora repozytorium.', 'wp-store' ),
+							sanitize_text_field( $owner )
+						)
+					);
+				}
+			}
+		}
+		$new_mapping = array_merge(
 			array(
 				'plugin_file'            => '',
 				'repository_plugin_file' => '',
@@ -82,7 +152,14 @@ final class WP_Store_Manifest {
 			),
 			$mapping
 		);
-		update_option( 'wp_store_manifest', $items, false );
+		if ( isset( $items[ $key ] ) && $items[ $key ] === $new_mapping ) {
+			return true;
+		}
+		$items[ $key ] = $new_mapping;
+		$updated       = update_option( 'wp_store_manifest', $items, false );
+		if ( false === $updated && self::all() !== $items ) {
+			return new WP_Error( 'wp_store_manifest_save_failed', __( 'Nie udało się zapisać przypisania źródła. Spróbuj ponownie.', 'wp-store' ) );
+		}
 		return true;
 	}
 
@@ -109,9 +186,25 @@ final class WP_Store_Manifest {
 	 * @return void
 	 */
 	public static function remove_by_file( $plugin_file ) {
-		$mapping = self::by_file( $plugin_file );
-		if ( $mapping ) {
-			self::remove( 'plugin', $mapping['slug'] );
+		$identity = self::resource_file(
+			array(
+				'type'        => 'plugin',
+				'plugin_file' => $plugin_file,
+			)
+		);
+		if ( '' === $identity ) {
+			return;
+		}
+		$items   = self::all();
+		$changed = false;
+		foreach ( $items as $key => $mapping ) {
+			if ( isset( $mapping['type'] ) && 'plugin' === $mapping['type'] && self::resource_file( $mapping ) === $identity ) {
+				unset( $items[ $key ] );
+				$changed = true;
+			}
+		}
+		if ( $changed ) {
+			update_option( 'wp_store_manifest', $items, false );
 		}
 	}
 
@@ -122,8 +215,17 @@ final class WP_Store_Manifest {
 	 * @return array|null
 	 */
 	public static function by_file( $plugin_file ) {
+		$identity = self::resource_file(
+			array(
+				'type'        => 'plugin',
+				'plugin_file' => $plugin_file,
+			)
+		);
+		if ( '' === $identity ) {
+			return null;
+		}
 		foreach ( self::all() as $mapping ) {
-			if ( 'plugin' === $mapping['type'] && $plugin_file === $mapping['plugin_file'] ) {
+			if ( isset( $mapping['type'] ) && 'plugin' === $mapping['type'] && self::resource_file( $mapping ) === $identity ) {
 				return $mapping;
 			}
 		}

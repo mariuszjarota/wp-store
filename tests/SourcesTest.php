@@ -20,6 +20,9 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_options']         = array();
 		$GLOBALS['wp_store_test_transients']      = array();
 		$GLOBALS['wp_store_test_github_response'] = null;
+		$GLOBALS['wp_store_test_plugins']         = array();
+		$GLOBALS['wp_store_test_option_updates']  = array();
+		$GLOBALS['wp_store_test_fail_option_updates'] = array();
 	}
 	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
@@ -697,6 +700,9 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_manifest_rejects_repository_slug_collision_between_plugins() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'security/security.php' => array( 'Name' => 'Security' ),
+		);
 		$this->assertTrue(
 			WP_Store_Manifest::put(
 				array(
@@ -718,7 +724,362 @@ final class WP_Store_Sources_Test extends TestCase {
 			)
 		);
 		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'wp_store_manifest_conflict', $result->get_error_code() );
+		$this->assertStringContainsString( 'security/security.php', $result->get_error_message() );
 		$this->assertSame( 'security/security.php', WP_Store_Manifest::all()['plugin:security']['plugin_file'] );
+	}
+
+	/**
+	 * Canonical GitHub URL and SSH forms resolve to the same repository candidate.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_candidate_normalizes_github_repository_url_variants() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'repo'            => 'security-suite',
+				'full'             => 'ExampleOrg/security-suite',
+				'type'             => 'plugin',
+				'metadata_schema'  => WP_Store_Sources::META_SCHEMA,
+				'label'            => 'Security Suite',
+				'author'           => 'Example Author',
+				'plugin_file'      => 'security-suite.php',
+			),
+		);
+		$plugin_data = array(
+			'Name'   => 'Security Suite',
+			'Author' => 'Example Author',
+		);
+
+		foreach ( array(
+			'ExampleOrg/security-suite',
+			'https://github.com/ExampleOrg/security-suite',
+			'https://github.com/ExampleOrg/security-suite.git',
+			'https://github.com/ExampleOrg/security-suite.git/',
+			'git@github.com:ExampleOrg/security-suite.git',
+			'ssh://git@github.com/ExampleOrg/security-suite.git',
+		) as $reference ) {
+			$this->assertIsArray(
+				WP_Store_Sources::find_plugin_candidate( $source['id'], $reference, 'security-suite/security.php', $plugin_data ),
+				$reference
+			);
+		}
+		$this->assertInstanceOf(
+			WP_Error::class,
+			WP_Store_Sources::find_plugin_candidate( $source['id'], 'https://example.com/ExampleOrg/security-suite', 'security-suite/security.php', $plugin_data )
+		);
+	}
+
+	/**
+	 * A failed manifest write is returned as an error and does not report success.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_reports_persistence_failures() {
+		$GLOBALS['wp_store_test_fail_option_updates']['wp_store_manifest'] = true;
+		$result = WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'custom-dir/wp-security.php',
+			)
+		);
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'wp_store_manifest_save_failed', $result->get_error_code() );
+		$this->assertSame( array(), WP_Store_Manifest::all() );
+	}
+
+	/**
+	 * Reclaim a repository slug when its previous installed owner was removed.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_reclaims_slug_owned_by_a_missing_plugin_file() {
+		$GLOBALS['wp_store_test_plugins'] = array();
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'removed-security/wp-security.php',
+			),
+		);
+
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'github-exampleorg',
+					'repo_full_name' => 'ExampleOrg/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$manifest = WP_Store_Manifest::all();
+		$this->assertCount( 1, $manifest );
+		$this->assertSame( 'custom-dir/wp-security.php', $manifest['plugin:wp-security']['plugin_file'] );
+		$this->assertSame( 'github-exampleorg', $manifest['plugin:wp-security']['source_id'] );
+	}
+
+	/**
+	 * Equivalent plugin-file path spellings identify the same installed resource.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_normalizes_plugin_file_identity_before_collision_checks() {
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => './custom-dir' . chr( 92 ) . 'wp-security.php',
+			),
+		);
+
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'custom-dir/wp-security.php',
+			)
+			)
+		);
+		$this->assertSame( 'github-exampleorg', WP_Store_Manifest::all()['plugin:wp-security']['source_id'] );
+	}
+
+	/**
+	 * Removing a plugin clears every legacy alias for its canonical installed file.
+	 *
+	 * @return void
+	 */
+	public function test_remove_by_file_clears_all_manifest_aliases() {
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:old-security' => array(
+				'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'old-security',
+				'plugin_file'    => 'custom-dir' . chr( 92 ) . 'wp-security.php',
+			),
+			'plugin:wp-security' => array(
+				'source_id'      => 'github-exampleorg',
+				'repo_full_name' => 'ExampleOrg/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'custom-dir/wp-security.php',
+			),
+		);
+
+		WP_Store_Manifest::remove_by_file( 'custom-dir/wp-security.php' );
+
+		$this->assertSame( array(), WP_Store_Manifest::all() );
+	}
+
+	/**
+	 * Manifest persistence stores only the canonical owner/repository identifier.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_normalizes_repository_url_before_persisting() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'github-exampleorg',
+					'repo_full_name' => 'https://github.com/ExampleOrg/wp-security.git',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$this->assertSame( 'ExampleOrg/wp-security', WP_Store_Manifest::all()['plugin:wp-security']['repo_full_name'] );
+	}
+
+	/**
+	 * Repository owner/name casing differences do not create a changed mapping.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_assignment_is_idempotent_for_repository_case_variants() {
+		$mapping = array(
+			'source_id'      => 'github-exampleorg',
+			'repo_full_name' => 'ExampleOrg/wp-security',
+			'type'           => 'plugin',
+			'slug'           => 'wp-security',
+			'plugin_file'    => 'custom-dir/wp-security.php',
+			'updated_at'     => 1234567890,
+			'source_pinned'  => true,
+		);
+		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
+		$before       = WP_Store_Manifest::all();
+		$update_count = count( $GLOBALS['wp_store_test_option_updates'] );
+		$mapping['repo_full_name'] = 'EXAMPLEORG/WP-SECURITY';
+
+		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
+		$this->assertSame( $before, WP_Store_Manifest::all() );
+		$this->assertSame( $update_count, count( $GLOBALS['wp_store_test_option_updates'] ) );
+	}
+
+	/**
+	 * Repeating an identical repository assignment does not rewrite the manifest.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_assignment_is_idempotent() {
+		$mapping = array(
+			'source_id'      => 'github-exampleorg',
+			'repo_full_name' => 'ExampleOrg/wp-security',
+			'type'           => 'plugin',
+			'slug'           => 'wp-security',
+			'plugin_file'    => 'custom-dir/wp-security.php',
+			'updated_at'     => 1234567890,
+			'source_pinned'  => true,
+		);
+		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
+		$before       = WP_Store_Manifest::all();
+		$update_count = count( $GLOBALS['wp_store_test_option_updates'] );
+
+		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
+		$this->assertSame( $before, WP_Store_Manifest::all() );
+		$this->assertSame( $update_count, count( $GLOBALS['wp_store_test_option_updates'] ) );
+	}
+
+	/**
+	 * The admin assignment persistence path stores the selected WP Security candidate.
+	 *
+	 * @return void
+	 */
+	public function test_admin_assignment_persists_verified_wp_security_candidate() {
+		$source = WP_Store_Sources::add( 'mariuszjarota' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'repo'            => 'wp-security',
+				'full'             => 'mariuszjarota/wp-security',
+				'type'             => 'plugin',
+				'metadata_schema'  => WP_Store_Sources::META_SCHEMA,
+				'label'            => 'WP Security',
+				'author'           => 'Mariusz Jarota',
+				'plugin_file'      => 'wp-security.php',
+			),
+		);
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:legacy-wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'legacy-wp-security',
+				'plugin_file'    => 'custom-dir/wp-security.php',
+			),
+			'plugin:wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'removed-wp-security/wp-security.php',
+			),
+		);
+		$candidate = WP_Store_Sources::find_plugin_candidate(
+			$source['id'],
+			'https://github.com/mariuszjarota/wp-security.git',
+			'custom-dir/wp-security.php',
+			array(
+				'Name'   => 'WP Security',
+				'Author' => 'Mariusz Jarota',
+			)
+		);
+		$this->assertIsArray( $candidate );
+
+		$method = new ReflectionMethod( 'WP_Store_Admin', 'persist_pinned_source' );
+		$method->setAccessible( true );
+		$result = $method->invoke(
+			null,
+			array(
+				'type'        => 'plugin',
+				'slug'        => 'wp-security',
+				'plugin_file' => 'custom-dir/wp-security.php',
+				'version'     => '1.5.14',
+			),
+			$candidate
+		);
+
+		$this->assertTrue( $result );
+		$manifest = WP_Store_Manifest::all();
+		$this->assertCount( 1, $manifest );
+		$this->assertSame( $source['id'], $manifest['plugin:wp-security']['source_id'] );
+		$this->assertSame( 'mariuszjarota/wp-security', $manifest['plugin:wp-security']['repo_full_name'] );
+		$this->assertSame( 'custom-dir/wp-security.php', $manifest['plugin:wp-security']['plugin_file'] );
+		$this->assertSame( 'wp-security.php', $manifest['plugin:wp-security']['repository_plugin_file'] );
+		$this->assertTrue( $manifest['plugin:wp-security']['source_pinned'] );
+	}
+
+	/**
+	 * The WP Security candidate can replace an orphaned WordPress.org slug mapping.
+	 *
+	 * @return void
+	 */
+	public function test_wp_security_candidate_can_be_persisted_after_stale_slug_cleanup() {
+		$source = WP_Store_Sources::add( 'mariuszjarota' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'repo'            => 'wp-security',
+				'full'            => 'mariuszjarota/wp-security',
+				'type'            => 'plugin',
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'label'           => 'WP Security',
+				'author'          => 'Mariusz Jarota',
+				'plugin_file'     => 'wp-security.php',
+			),
+		);
+		$GLOBALS['wp_store_test_options']['wp_store_manifest'] = array(
+			'plugin:wp-security' => array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress/wp-security',
+				'type'           => 'plugin',
+				'slug'           => 'wp-security',
+				'plugin_file'    => 'removed-wp-security/wp-security.php',
+			),
+		);
+
+		$candidate = WP_Store_Sources::find_plugin_candidate(
+			$source['id'],
+			'mariuszjarota/wp-security',
+			'custom-dir/wp-security.php',
+			array(
+				'Name'   => 'WP Security',
+				'Author' => 'Mariusz Jarota',
+			)
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'              => $candidate['source_id'],
+					'repo_full_name'         => $candidate['full'],
+					'type'                   => 'plugin',
+					'slug'                   => $candidate['repo'],
+					'plugin_file'            => 'custom-dir/wp-security.php',
+					'repository_plugin_file' => $candidate['plugin_file'],
+					'source_pinned'          => true,
+				)
+			)
+		);
+		$manifest = WP_Store_Manifest::all();
+		$this->assertCount( 1, $manifest );
+		$this->assertSame( 'mariuszjarota/wp-security', $manifest['plugin:wp-security']['repo_full_name'] );
+		$this->assertSame( 'custom-dir/wp-security.php', $manifest['plugin:wp-security']['plugin_file'] );
 	}
 
 	/**

@@ -1342,6 +1342,21 @@ final class WP_Store_Admin {
 				$mapping['version']    = $theme->get( 'Version' );
 			}
 		}
+		$result = self::persist_pinned_source( $mapping, $selected_repository );
+		if ( is_wp_error( $result ) ) {
+			self::go( 'installed', '', $result->get_error_message() );
+		}
+		self::go( 'installed', __( 'Źródło aktualizacji zostało przypięte.', 'wp-store' ) );
+	}
+
+	/**
+	 * Persist a verified repository assignment and invalidate its cached update offer.
+	 *
+	 * @param array $mapping             Existing or newly built installed-resource mapping.
+	 * @param array $selected_repository Verified GitHub repository candidate.
+	 * @return true|WP_Error
+	 */
+	private static function persist_pinned_source( $mapping, $selected_repository ) {
 		$mapping['slug']                   = sanitize_title( $selected_repository['repo'] );
 		$mapping['repository_plugin_file'] = isset( $selected_repository['plugin_file'] ) ? sanitize_text_field( $selected_repository['plugin_file'] ) : '';
 		$mapping['source_id']              = $selected_repository['source_id'];
@@ -1349,10 +1364,10 @@ final class WP_Store_Admin {
 		$mapping['source_pinned']          = true;
 		$result                            = WP_Store_Manifest::put( $mapping );
 		if ( is_wp_error( $result ) ) {
-			self::go( 'installed', '', $result->get_error_message() );
+			return $result;
 		}
 		WP_Store_Updater::invalidate_offer( $mapping );
-		self::go( 'installed', __( 'Źródło aktualizacji zostało przypięte.', 'wp-store' ) );
+		return true;
 	}
 
 	/**
