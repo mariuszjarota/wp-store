@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.12.1 -->
+<!-- WP_STORE_VERSION=1.13.0 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 1.13.0
+
+- Add complete installed-theme source discovery and explicit assignment for GitHub and WordPress.org, including live repository/theme validation, manual selection for ambiguous or unmatched identities, and source-bound update ownership.
 
 ## What's new in 1.12.1
 
