@@ -482,6 +482,22 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'parent-theme', $headers['template'] );
 	}
 
+
+	/**
+	 * Live theme verification rejects repositories outside the selected source owner.
+	 *
+	 * @return void
+	 */
+	public function test_theme_repository_verification_rejects_wrong_owner_and_disabled_source() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$result = WP_Store_Sources::verify_theme_repository( $source['id'], 'OtherOrg/sample-theme' );
+		$this->assertInstanceOf( WP_Error::class, $result );
+
+		WP_Store_Sources::set_enabled( $source['id'], false );
+		$result = WP_Store_Sources::verify_theme_repository( $source['id'], 'ExampleOrg/sample-theme' );
+		$this->assertInstanceOf( WP_Error::class, $result );
+	}
+
 	/**
 	 * A manifest declaration cannot replace valid WordPress files.
 	 *

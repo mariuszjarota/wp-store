@@ -1135,6 +1135,7 @@ final class WP_Store_Sources {
 	 *
 	 * @param array $source GitHub source.
 	 * @param array $repository Slim repository record.
+	 * @param bool  $force      Bypass cached metadata and inspect repository files.
 	 * @return array|WP_Error
 	 */
 	private static function repository_metadata( $source, $repository, $force = false ) {

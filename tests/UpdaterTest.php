@@ -335,6 +335,53 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( 'v2.0.0', $result->response['sample-theme']['_wp_store_release_tag'] );
 	}
 
+
+	/**
+	 * Preserve native WordPress.org theme updates for explicitly WordPress.org-owned themes.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_keeps_native_update_offer() {
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/sample-theme',
+				'type'           => 'theme',
+				'slug'           => 'sample-theme',
+				'stylesheet'     => 'sample-theme',
+			)
+		);
+		$transient = (object) array(
+			'response' => array( 'sample-theme' => array( 'new_version' => '2.0.0' ) ),
+		);
+		$result = WP_Store_Updater::guard_themes( $transient );
+		$this->assertArrayHasKey( 'sample-theme', $result->response );
+		$this->assertSame( '2.0.0', $result->response['sample-theme']['new_version'] );
+	}
+
+	/**
+	 * A GitHub-owned theme cannot be replaced by a WordPress.org update offer.
+	 *
+	 * @return void
+	 */
+	public function test_github_owned_theme_suppresses_wordpress_org_update_offer() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => $source['id'],
+				'repo_full_name' => 'ExampleOrg/sample-theme',
+				'type'           => 'theme',
+				'slug'           => 'sample-theme',
+				'stylesheet'     => 'sample-theme',
+			)
+		);
+		$transient = (object) array(
+			'response' => array( 'sample-theme' => array( 'new_version' => '2.0.0' ) ),
+		);
+		$result = WP_Store_Updater::guard_themes( $transient );
+		$this->assertArrayNotHasKey( 'sample-theme', $result->response );
+	}
+
 	/**
 	 * Keep a previously discovered update visible during a temporary GitHub outage.
 	 *
