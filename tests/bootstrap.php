@@ -10,7 +10,6 @@
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 define( 'WP_STORE_DIR', dirname( __DIR__ ) . '/' );
-define( 'WP_PLUGIN_DIR', dirname( rtrim( WP_STORE_DIR, '/\\' ) ) );
 define( 'WP_STORE_URL', 'https://example.test/wp-store/' );
 define( 'WP_STORE_VERSION', '0.0.0-test' );
 define( 'MINUTE_IN_SECONDS', 60 );
@@ -41,10 +40,11 @@ $GLOBALS['wp_store_test_release']         = array(
  * @return string
  */
 function plugin_basename( $file ) {
-	$file       = str_replace( '\\', '/', (string) $file );
-	$plugin_dir = rtrim( str_replace( '\\', '/', WP_PLUGIN_DIR ), '/' );
-	if ( 0 === strpos( $file, $plugin_dir . '/' ) ) {
-		return ltrim( substr( $file, strlen( $plugin_dir ) ), '/' );
+	$file        = str_replace( '\\', '/', (string) $file );
+	$plugin_root = rtrim( str_replace( '\\', '/', WP_STORE_DIR ), '/' );
+	if ( 0 === strpos( $file, $plugin_root . '/' ) ) {
+		$relative_file = ltrim( substr( $file, strlen( $plugin_root ) ), '/' );
+		return 'wp-store/' . $relative_file;
 	}
 	return basename( $file );
 }
