@@ -100,9 +100,10 @@ final class WP_Store_Updater_Test extends TestCase {
 		$GLOBALS['wp_store_test_plugins'] = array(
 			'wp-store/wp-store.php' => array( 'Name' => 'WP Store', 'Version' => '1.12.1' ),
 		);
+		$other_offer                      = (object) array( 'new_version' => '2.0.0' );
 		$transient                        = (object) array(
 			'checked'  => array( 'wp-store/wp-store.php' => '1.12.1' ),
-			'response' => array(),
+			'response' => array( 'other/other.php' => $other_offer ),
 		);
 
 		$result = WP_Store_Updater::plugins( $transient );
@@ -112,6 +113,7 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( 'https://github.com/mariuszjarota/wp-store/releases/download/v1.13.0/wp-store-1.13.0.zip', $result->response['wp-store/wp-store.php']->package );
 		$this->assertTrue( $result->response['wp-store/wp-store.php']->_wp_store_source );
 		$this->assertSame( '__self', $result->response['wp-store/wp-store.php']->_wp_store_source_id );
+		$this->assertSame( $other_offer, $result->response['other/other.php'] );
 
 		set_site_transient( 'update_plugins', $result );
 		$download = WP_Store_Installer::pre_download(
