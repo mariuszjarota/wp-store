@@ -1925,14 +1925,14 @@ final class WP_Store_Sources {
 	 * @param string $stylesheet Installed theme stylesheet.
 	 * @return array|false Canonical directory identity or false when not verified.
 	 */
-	public static function wordpress_org_theme_candidate( $stylesheet ) {
+	public static function wordpress_org_theme_candidate( $stylesheet, $refresh = false ) {
 		$stylesheet = sanitize_title( $stylesheet );
 		if ( '' === $stylesheet || ! function_exists( 'themes_api' ) ) {
 			return false;
 		}
 		$key    = 'wps_wporg_theme_' . md5( $stylesheet );
 		$cached = get_transient( $key );
-		if ( is_array( $cached ) && isset( $cached['slug'] ) ) {
+		if ( ! $refresh && is_array( $cached ) && isset( $cached['slug'] ) ) {
 			return $cached;
 		}
 		$result = themes_api(

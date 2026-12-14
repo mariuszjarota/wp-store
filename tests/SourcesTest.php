@@ -357,7 +357,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 */
 	public function test_wordpress_org_theme_candidate_requires_exact_directory_slug() {
 		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'installed-theme', 'name' => 'Installed Theme' );
-		$candidate = WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' );
+		$candidate = WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true );
 		$this->assertIsArray( $candidate );
 		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
 		$this->assertSame( 'wordpress.org/installed-theme', $candidate['repo_full_name'] );
@@ -365,7 +365,7 @@ final class WP_Store_Sources_Test extends TestCase {
 
 		$GLOBALS['wp_store_test_transients'] = array();
 		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'another-theme', 'name' => 'Installed Theme' );
-		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' ) );
+		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
 	}
 
 	/**
@@ -375,7 +375,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 */
 	public function test_wordpress_org_theme_candidate_rejects_api_errors() {
 		$GLOBALS['wp_store_test_api_response'] = new WP_Error( 'directory_unavailable', 'Unavailable' );
-		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' ) );
+		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme', true ) );
 	}
 
 	/**

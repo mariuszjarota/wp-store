@@ -1435,9 +1435,10 @@ final class WP_Store_Views {
 		if ( empty( $current ) && 1 < count( $candidates ) && '' !== $options ) {
 			$options = '<option value="" selected disabled>' . esc_html__( 'Wybierz repozytorium...', 'wp-store' ) . '</option>' . $options;
 		}
-		$can_block  = 'plugin' === $type && ! $protected && current_user_can( 'update_plugins' );
-		$can_assign = empty( $current ) && current_user_can( 'manage_options' ) && in_array( $type, array( 'plugin', 'theme' ), true );
-		if ( '' === $options && empty( $candidates ) && ! $can_delete && ! $can_block && ! $can_assign ) {
+		$can_block    = 'plugin' === $type && ! $protected && current_user_can( 'update_plugins' );
+		$can_assign   = empty( $current ) && current_user_can( 'manage_options' ) && in_array( $type, array( 'plugin', 'theme' ), true );
+		$can_discover = 'theme' === $type && current_user_can( 'manage_options' );
+		if ( '' === $options && empty( $candidates ) && ! $can_delete && ! $can_block && ! $can_assign && ! $can_discover ) {
 			return;
 		}
 		echo '<details class="wps-menu"><summary aria-label="' . esc_attr__( 'Więcej', 'wp-store' ) . '">';
@@ -1452,13 +1453,18 @@ final class WP_Store_Views {
 			echo '<input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $file ) . '">';
 			wp_nonce_field( 'wp_store_pin_source' );
 			echo '<select name="target" required>' . $options . '</select><button type="submit" class="wps-btn wps-btn--soft">' . esc_html( $button_label ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped when built above.
-		} elseif ( in_array( $type, array( 'plugin', 'theme' ), true ) && empty( $current ) && current_user_can( 'manage_options' ) ) {
+		} elseif ( 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' ) ) {
 			echo '<p class="wps-menu-item">' . esc_html__( 'Nie znaleziono pasującego repozytorium GitHub.', 'wp-store' ) . '</p>';
 			$discover_action = 'plugin' === $type ? 'wp_store_discover_plugin' : 'wp_store_discover_theme';
 			$discover_field  = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( $discover_action ) . '"><input type="hidden" name="' . esc_attr( $discover_field ) . '" value="' . esc_attr( $file ) . '">';
 			wp_nonce_field( 'plugin' === $type ? 'wp_store_discover_plugin' : 'wp_store_discover_theme' );
 			echo '<button type="submit" class="wps-menu-item">' . esc_html__( 'Ponów wykrywanie repozytoriów', 'wp-store' ) . '</button></form>';
+		}
+		if ( $can_discover ) {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_discover_theme"><input type="hidden" name="stylesheet" value="' . esc_attr( $file ) . '">';
+			wp_nonce_field( 'wp_store_discover_theme' );
+			echo '<button type="submit" class="wps-menu-item">' . esc_html__( 'Odśwież wykrywanie i sprawdź WordPress.org', 'wp-store' ) . '</button></form>';
 		}
 		if ( $can_block ) {
 			$is_blocked = in_array( $file, WP_Store_Updater::blocked(), true );
