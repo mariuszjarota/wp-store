@@ -557,9 +557,14 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->invoke_view( 'render_unassigned_notice', array( $resources ) );
 		$html = ob_get_clean();
 
+		ob_start();
+		$this->invoke_view( 'render_unassigned_notice', array( array( $resources[0] ) ) );
+		$single_html = ob_get_clean();
+		$this->assertStringContainsString( 'Zasoby bez przypisanego źródła aktualizacji: 1', $single_html );
+
 		$this->assertStringContainsString( 'role="alert"', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
-		$this->assertStringContainsString( '2 zainstalowanych zasobów', $html );
+		$this->assertStringContainsString( 'Zasoby bez przypisanego źródła aktualizacji: 2', $html );
 		$this->assertStringContainsString( 'href="#wps-unassigned-plugin-one"', $html );
 		$this->assertStringContainsString( 'href="#wps-unassigned-theme-two"', $html );
 		$this->assertStringContainsString( 'WP Security (wtyczka)', $html );
