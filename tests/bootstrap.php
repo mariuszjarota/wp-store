@@ -11,6 +11,7 @@ define( 'ABSPATH', __DIR__ . '/' );
 define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 define( 'WP_STORE_DIR', dirname( __DIR__ ) . '/' );
 define( 'WP_PLUGIN_DIR', dirname( rtrim( WP_STORE_DIR, '/\\' ) ) );
+define( 'WP_STORE_URL', 'https://example.test/wp-store/' );
 define( 'WP_STORE_VERSION', '0.0.0-test' );
 define( 'MINUTE_IN_SECONDS', 60 );
 define( 'HOUR_IN_SECONDS', 3600 );
