@@ -1110,7 +1110,7 @@ final class WP_Store_Views {
 	 * authoritative manifest on every render; it is never cached in a transient.
 	 *
 	 * @param array  $plugins   Installed plugin data keyed by plugin file.
-	 * @param array  $themes    Installed themes keyed by stylesheet.
+	 * @param array  $themes    Installed theme names keyed by stylesheet.
 	 * @param string $self_file WP Store's own plugin file.
 	 * @return array
 	 */
@@ -1151,7 +1151,7 @@ final class WP_Store_Views {
 			$unassigned[] = array(
 				'type' => 'theme',
 				'file' => $stylesheet,
-				'name' => is_object( $theme ) ? (string) $theme->get( 'Name' ) : $stylesheet,
+				'name' => '' !== (string) $theme_name ? (string) $theme_name : $stylesheet,
 				'id'   => 'wps-unassigned-theme-' . md5( $stylesheet ),
 			);
 		}
@@ -1171,8 +1171,12 @@ final class WP_Store_Views {
 
 		$self_file  = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
 		$plugins    = get_plugins();
-		$themes     = wp_get_themes();
-		$unassigned = self::unassigned_resources( $plugins, $themes, $self_file );
+		$themes      = wp_get_themes();
+		$theme_names = array();
+		foreach ( $themes as $stylesheet => $theme ) {
+			$theme_names[ $stylesheet ] = (string) $theme->get( 'Name' );
+		}
+		$unassigned = self::unassigned_resources( $plugins, $theme_names, $self_file );
 		$unassigned_index = array();
 		foreach ( $unassigned as $resource ) {
 			$unassigned_index[ $resource['type'] . ':' . $resource['file'] ] = $resource;
