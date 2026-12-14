@@ -106,7 +106,10 @@ final class WP_Store_Manifest {
 		}
 		$mapping['slug'] = sanitize_title( $mapping['slug'] );
 		$key             = $mapping['type'] . ':' . $mapping['slug'];
-		$items           = self::all();
+		$items = self::all();
+		if ( isset( $items[ $key ]['repo_full_name'] ) && 0 === strcasecmp( $items[ $key ]['repo_full_name'], $mapping['repo_full_name'] ) ) {
+			$mapping['repo_full_name'] = $items[ $key ]['repo_full_name'];
+		}
 		$new_resource_file = self::resource_file( $mapping );
 		if ( isset( $items[ $key ] ) ) {
 			$existing_mapping = $items[ $key ];
