@@ -81,6 +81,17 @@ final class WP_Store_Updater {
 	 * @return string
 	 */
 	public static function mapped_icon( $mapping, $fallback = '' ) {
+		if ( is_array( $mapping ) && '__self' === ( isset( $mapping['source_id'] ) ? $mapping['source_id'] : '' ) && ! empty( $mapping['repo_full_name'] ) ) {
+			$source_id = 'github-' . strtolower( strtok( (string) $mapping['repo_full_name'], '/' ) );
+			$image     = WP_Store_Sources::repository_image( $source_id, $mapping['repo_full_name'], isset( $mapping['type'] ) ? $mapping['type'] : '' );
+			if ( '' !== $image ) {
+				return $image;
+			}
+			if ( '' !== (string) $fallback ) {
+				return is_string( $fallback ) ? $fallback : '';
+			}
+			return defined( 'WP_STORE_URL' ) ? WP_STORE_URL . 'assets/logo.svg' : '';
+		}
 		if ( is_array( $mapping ) && ! empty( $mapping['source_id'] ) && 'wordpress.org' !== $mapping['source_id'] && ! empty( $mapping['repo_full_name'] ) ) {
 			$image = WP_Store_Sources::repository_image(
 				$mapping['source_id'],
@@ -292,7 +303,8 @@ final class WP_Store_Updater {
 			}
 
 			++$result['checked'];
-			if ( $offer && ! empty( $mapping['version'] ) && version_compare( $offer['version'], $mapping['version'], '>' ) ) {
+			$installed_version = self::installed_version( $mapping );
+			if ( $offer && '' !== $installed_version && version_compare( $offer['version'], $installed_version, '>' ) ) {
 				++$result['available'];
 			}
 		}
@@ -310,6 +322,24 @@ final class WP_Store_Updater {
 		}
 		return $result;
 	}
+	/**
+	 * Read the actual installed version for a watched resource.
+	 *
+	 * WP Store has no manifest row, so its version must come from the plugin header
+	 * just like the Installed screen and WordPress update transient.
+	 *
+	 * @param array $mapping Resource mapping.
+	 * @return string
+	 */
+	private static function installed_version( $mapping ) {
+		if ( '__self' === ( isset( $mapping['source_id'] ) ? $mapping['source_id'] : '' ) && ! empty( $mapping['plugin_file'] ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			$plugins = get_plugins();
+			return isset( $plugins[ $mapping['plugin_file'] ]['Version'] ) ? (string) $plugins[ $mapping['plugin_file'] ]['Version'] : '';
+		}
+		return isset( $mapping['version'] ) ? (string) $mapping['version'] : '';
+	}
+
 	/**
 	 * Persist the outcome of an automatic or manual check without advancing the
 	 * last-successful-check timestamp for failed or incomplete passes.
@@ -339,7 +369,7 @@ final class WP_Store_Updater {
 	 * @param array $mapping Resource mapping.
 	 * @return array|null
 	 */
-	private static function source_for( $mapping ) {
+	public static function source_for( $mapping ) {
 		if ( '__self' === $mapping['source_id'] ) {
 			return array(
 				'id'    => '__self',
@@ -569,9 +599,7 @@ final class WP_Store_Updater {
 					'_wp_store_release_id'    => $offer['release_id'],
 					'_wp_store_offer_version' => $offer['version'],
 				);
-				if ( '__self' !== $mapping['source_id'] ) {
-					$entry['_wp_store_source'] = true;
-				}
+				$entry['_wp_store_source'] = true;
 				$transient->response[ $mapping['plugin_file'] ] = (object) $entry;
 			}
 		}
