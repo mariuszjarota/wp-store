@@ -863,6 +863,26 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Manifest persistence stores only the canonical owner/repository identifier.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_normalizes_repository_url_before_persisting() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'github-exampleorg',
+					'repo_full_name' => 'https://github.com/ExampleOrg/wp-security.git',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$this->assertSame( 'ExampleOrg/wp-security', WP_Store_Manifest::all()['plugin:wp-security']['repo_full_name'] );
+	}
+
+	/**
 	 * Repeating an identical repository assignment does not rewrite the manifest.
 	 *
 	 * @return void
