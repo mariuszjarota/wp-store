@@ -1343,7 +1343,7 @@ final class WP_Store_Views {
 	private static function overflow_menu( $type, $file, $mapping, $slug, $protected ) {
 		$can_delete = ! $protected && current_user_can( 'plugin' === $type ? 'delete_plugins' : 'delete_themes' );
 		$options    = '';
-		$current    = is_array( $mapping ) ? $mapping : array();
+		$current    = self::has_source_assignment( $mapping, WP_Store_Sources::all() ) ? $mapping : array();
 		$candidates = array();
 		if ( empty( $current ) && 'plugin' === $type && current_user_can( 'manage_options' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
