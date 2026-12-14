@@ -696,8 +696,8 @@ final class WP_Store_Updater {
 		// Plugins the administrator marked as their own never take WordPress.org updates,
 		// even when a different plugin on WordPress.org happens to share the slug.
 		$self_file  = self::self_mapping()['plugin_file'];
-		$self_offer = isset( $transient->response[ $self_file ] ) ? $transient->response[ $self_file ] : null;
-		if ( $self_offer && empty( $self_offer->_wp_store_source ) ) {
+		$self_offer = isset( $transient->response[ $self_file ] ) ? (array) $transient->response[ $self_file ] : array();
+		if ( ! empty( $self_offer ) && empty( $self_offer['_wp_store_source'] ) ) {
 			unset( $transient->response[ $self_file ] );
 		}
 		foreach ( self::blocked() as $blocked_file ) {
