@@ -40,8 +40,8 @@ $GLOBALS['wp_store_test_release']         = array(
  * @return string
  */
 function plugin_basename( $file ) {
-	$file       = str_replace( '\\\\', '/', (string) $file );
-	$plugin_dir = rtrim( str_replace( '\\\\', '/', WP_PLUGIN_DIR ), '/' );
+	$file       = str_replace( '\\', '/', (string) $file );
+	$plugin_dir = rtrim( str_replace( '\\', '/', WP_PLUGIN_DIR ), '/' );
 	if ( 0 === strpos( $file, $plugin_dir . '/' ) ) {
 		return ltrim( substr( $file, strlen( $plugin_dir ) ), '/' );
 	}
