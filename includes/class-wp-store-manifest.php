@@ -111,6 +111,16 @@ final class WP_Store_Manifest {
 			$mapping['repo_full_name'] = $items[ $key ]['repo_full_name'];
 		}
 		$new_resource_file = self::resource_file( $mapping );
+
+		// Reconcile this installed file's previous slug before checking the destination key.
+		foreach ( $items as $existing_key => $existing_mapping ) {
+			if ( ! isset( $existing_mapping['type'] ) || $existing_mapping['type'] !== $mapping['type'] ) {
+				continue;
+			}
+			if ( '' !== $new_resource_file && self::resource_file( $existing_mapping ) === $new_resource_file && $existing_key !== $key ) {
+				unset( $items[ $existing_key ] );
+			}
+		}
 		if ( isset( $items[ $key ] ) ) {
 			$existing_mapping = $items[ $key ];
 			$existing_file    = self::resource_file( $existing_mapping );
@@ -129,14 +139,6 @@ final class WP_Store_Manifest {
 						)
 					);
 				}
-			}
-		}
-		foreach ( $items as $existing_key => $existing_mapping ) {
-			if ( ! isset( $existing_mapping['type'] ) || $existing_mapping['type'] !== $mapping['type'] ) {
-				continue;
-			}
-			if ( '' !== $new_resource_file && self::resource_file( $existing_mapping ) === $new_resource_file && $existing_key !== $key ) {
-				unset( $items[ $existing_key ] );
 			}
 		}
 		$new_mapping = array_merge(
