@@ -770,7 +770,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo_full_name' => 'wordpress/wp-security',
 				'type'           => 'plugin',
 				'slug'           => 'wp-security',
-				'plugin_file'    => './custom-dir\\\\wp-security.php',
+				'plugin_file'    => './custom-dir' . chr( 92 ) . 'wp-security.php',
 			),
 		);
 
@@ -800,7 +800,7 @@ final class WP_Store_Sources_Test extends TestCase {
 				'repo_full_name' => 'ExampleOrg/wp-security',
 				'type'           => 'plugin',
 				'slug'           => 'old-security',
-				'plugin_file'    => 'custom-dir\\\\wp-security.php',
+				'plugin_file'    => 'custom-dir' . chr( 92 ) . 'wp-security.php',
 			),
 			'plugin:wp-security' => array(
 				'source_id'      => 'github-exampleorg',
