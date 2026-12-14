@@ -883,6 +883,31 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 	/**
+	 * Repository owner/name casing differences do not create a changed mapping.
+	 *
+	 * @return void
+	 */
+	public function test_manifest_assignment_is_idempotent_for_repository_case_variants() {
+		$mapping = array(
+			'source_id'      => 'github-exampleorg',
+			'repo_full_name' => 'ExampleOrg/wp-security',
+			'type'           => 'plugin',
+			'slug'           => 'wp-security',
+			'plugin_file'    => 'custom-dir/wp-security.php',
+			'updated_at'     => 1234567890,
+			'source_pinned'  => true,
+		);
+		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
+		$before       = WP_Store_Manifest::all();
+		$update_count = count( $GLOBALS['wp_store_test_option_updates'] );
+		$mapping['repo_full_name'] = 'EXAMPLEORG/WP-SECURITY';
+
+		$this->assertTrue( WP_Store_Manifest::put( $mapping ) );
+		$this->assertSame( $before, WP_Store_Manifest::all() );
+		$this->assertSame( $update_count, count( $GLOBALS['wp_store_test_option_updates'] ) );
+	}
+
+	/**
 	 * Repeating an identical repository assignment does not rewrite the manifest.
 	 *
 	 * @return void
