@@ -23,7 +23,7 @@ WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme pa
 
 ## What's new in 1.12.0
 
-- Highlight installed plugins and themes without a valid update source with accessible warning badges and a live Installed-page summary.
+- Highlight installed plugins without an assigned update source with accessible warning badges and an accurate Installed-page summary; keep matching warning treatment on other affected installed-resource rows.
 - Keep source warnings synchronized with explicit GitHub/WordPress.org ownership and administrator-managed plugin exclusions.
 
 ## What's new in 1.11.6
