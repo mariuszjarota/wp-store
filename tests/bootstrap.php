@@ -106,6 +106,16 @@ function add_submenu_page( $parent, $page_title, $menu_title, $capability, $menu
 }
 
 /**
+ * Parse a URL using the WordPress URL parser test double.
+ *
+ * @param string $url URL to parse.
+ * @return array|false
+ */
+function wp_parse_url( $url ) {
+	return parse_url( $url );
+}
+
+/**
  * Read a test option.
  *
  * @param string $key Option key.
