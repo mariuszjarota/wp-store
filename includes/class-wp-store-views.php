@@ -1102,7 +1102,7 @@ final class WP_Store_Views {
 		echo '<div class="wps-callout is-danger" role="alert" aria-live="polite"><div>';
 		echo '<strong>' . esc_html__( 'Wymagane przypisanie źródła aktualizacji', 'wp-store' ) . '</strong>';
 		/* translators: %d: number of installed plugins and themes without an update source. */
-		echo '<span>' . sprintf( esc_html__( '%d zainstalowanych zasobów nie ma przypisanego źródła aktualizacji i może nie otrzymywać aktualizacji zarządzanych przez WP Store.', 'wp-store' ), absint( $count ) ) . '</span>';
+		echo '<span>' . sprintf( esc_html__( 'Zasoby bez przypisanego źródła aktualizacji: %d. Mogą nie otrzymywać aktualizacji zarządzanych przez WP Store.', 'wp-store' ), absint( $count ) ) . '</span>';
 		echo '<ul class="wps-unassigned-links">';
 		foreach ( $unassigned as $resource ) {
 			/* translators: %s: resource type (plugin or theme). */
@@ -1135,9 +1135,10 @@ final class WP_Store_Views {
 	 * sufficient to classify a resource as unresolved when another origin is saved.
 	 *
 	 * @param array|null $mapping Resource ownership mapping.
+	 * @param array      $sources Available configured sources.
 	 * @return bool
 	 */
-	private static function has_source_assignment( $mapping ) {
+	private static function has_source_assignment( $mapping, $sources ) {
 		if ( ! is_array( $mapping ) || empty( $mapping['source_id'] ) || empty( $mapping['repo_full_name'] ) ) {
 			return false;
 		}
@@ -1150,7 +1151,7 @@ final class WP_Store_Views {
 
 		// A persisted GitHub mapping is not usable when its publisher has been removed.
 		// Disabled publishers remain valid because they are still present in the registry.
-		return is_array( WP_Store_Sources::get( $source_id ) );
+		return isset( $sources[ $source_id ] ) && is_array( $sources[ $source_id ] );
 	}
 
 	/**
@@ -1169,12 +1170,13 @@ final class WP_Store_Views {
 		$unassigned = array();
 		$blocked    = WP_Store_Updater::blocked();
 		$manifest   = WP_Store_Manifest::all();
+		$sources    = WP_Store_Sources::all();
 
 		foreach ( $plugins as $file => $plugin ) {
 			if ( $file === $self_file || in_array( $file, $blocked, true ) ) {
 				continue;
 			}
-			if ( self::has_source_assignment( WP_Store_Manifest::by_file( $file ) ) ) {
+			if ( self::has_source_assignment( WP_Store_Manifest::by_file( $file ), $sources ) ) {
 				continue;
 			}
 			$unassigned[] = array(
@@ -1196,7 +1198,7 @@ final class WP_Store_Views {
 					break;
 				}
 			}
-			if ( self::has_source_assignment( $mapping ) ) {
+			if ( self::has_source_assignment( $mapping, $sources ) ) {
 				continue;
 			}
 			$unassigned[] = array(
