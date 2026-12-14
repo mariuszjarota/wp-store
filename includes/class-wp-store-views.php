@@ -1088,6 +1088,78 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Determine whether a manifest entry contains explicit source ownership.
+	 *
+	 * WordPress.org is a valid owner too; a missing GitHub mapping alone is not
+	 * sufficient to classify a resource as unresolved when another origin is saved.
+	 *
+	 * @param array|null $mapping Resource ownership mapping.
+	 * @return bool
+	 */
+	private static function has_source_assignment( $mapping ) {
+		return is_array( $mapping )
+			&& ! empty( $mapping['source_id'] )
+			&& ! empty( $mapping['repo_full_name'] );
+	}
+
+	/**
+	 * Build the current list of installed resources without explicit source ownership.
+	 *
+	 * Administrator-marked user-owned plugins and WP Store itself are excluded.
+	 * The list is deliberately computed from live installed resources and the
+	 * authoritative manifest on every render; it is never cached in a transient.
+	 *
+	 * @param array  $plugins   Installed plugin data keyed by plugin file.
+	 * @param array  $themes    Installed themes keyed by stylesheet.
+	 * @param string $self_file WP Store's own plugin file.
+	 * @return array
+	 */
+	private static function unassigned_resources( $plugins, $themes, $self_file ) {
+		$unassigned = array();
+		$blocked    = WP_Store_Updater::blocked();
+		$manifest   = WP_Store_Manifest::all();
+
+		foreach ( $plugins as $file => $plugin ) {
+			if ( $file === $self_file || in_array( $file, $blocked, true ) ) {
+				continue;
+			}
+			if ( self::has_source_assignment( WP_Store_Manifest::by_file( $file ) ) ) {
+				continue;
+			}
+			$unassigned[] = array(
+				'type' => 'plugin',
+				'file' => $file,
+				'name' => isset( $plugin['Name'] ) ? $plugin['Name'] : basename( $file ),
+				'id'   => 'wps-unassigned-plugin-' . md5( $file ),
+			);
+		}
+
+		foreach ( $themes as $stylesheet => $theme ) {
+			$mapping = null;
+			foreach ( $manifest as $candidate ) {
+				if ( isset( $candidate['type'], $candidate['stylesheet'] )
+					&& 'theme' === $candidate['type']
+					&& $candidate['stylesheet'] === $stylesheet
+				) {
+					$mapping = $candidate;
+					break;
+				}
+			}
+			if ( self::has_source_assignment( $mapping ) ) {
+				continue;
+			}
+			$unassigned[] = array(
+				'type' => 'theme',
+				'file' => $stylesheet,
+				'name' => is_object( $theme ) ? (string) $theme->get( 'Name' ) : $stylesheet,
+				'id'   => 'wps-unassigned-theme-' . md5( $stylesheet ),
+			);
+		}
+
+		return $unassigned;
+	}
+
+	/**
 	 * Installed plugins and themes.
 	 *
 	 * @return void
@@ -1097,10 +1169,32 @@ final class WP_Store_Views {
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 		self::head( __( 'Zainstalowane', 'wp-store' ), __( 'Zarządzaj wtyczkami i motywami oraz źródłem ich aktualizacji.', 'wp-store' ) );
 
-		$self_file = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
+		$self_file  = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
+		$plugins    = get_plugins();
+		$themes     = wp_get_themes();
+		$unassigned = self::unassigned_resources( $plugins, $themes, $self_file );
+		$unassigned_index = array();
+		foreach ( $unassigned as $resource ) {
+			$unassigned_index[ $resource['type'] . ':' . $resource['file'] ] = $resource;
+		}
+
+		if ( ! empty( $unassigned ) ) {
+			$count = count( $unassigned );
+			echo '<div class="wps-callout is-danger" role="alert" aria-live="polite"><div>';
+			echo '<strong>' . esc_html__( 'Wymagane przypisanie źródła aktualizacji', 'wp-store' ) . '</strong>';
+			/* translators: %d: number of installed plugins and themes without an update source. */
+			echo '<span>' . sprintf( esc_html__( '%d zainstalowanych zasobów nie ma przypisanego źródła aktualizacji i może nie otrzymywać aktualizacji zarządzanych przez WP Store.', 'wp-store' ), absint( $count ) ) . '</span>';
+			echo '<ul class="wps-unassigned-links">';
+			foreach ( $unassigned as $resource ) {
+				/* translators: %s: resource type (plugin or theme). */
+				$type_label = 'plugin' === $resource['type'] ? __( 'wtyczka', 'wp-store' ) : __( 'motyw', 'wp-store' );
+				echo '<li><a href="#' . esc_attr( $resource['id'] ) . '">' . esc_html( $resource['name'] . ' (' . $type_label . ')' ) . '</a></li>';
+			}
+			echo '</ul></div></div>';
+		}
 
 		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Wtyczki', 'wp-store' ) . '</h2><ul class="wps-list">';
-		foreach ( get_plugins() as $file => $plugin ) {
+		foreach ( $plugins as $file => $plugin ) {
 			$mapping = WP_Store_Manifest::by_file( $file );
 			$slug    = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 			$source  = isset( $mapping['repo_full_name'] ) ? $mapping['repo_full_name'] : __( 'Nieprzypisano', 'wp-store' );
@@ -1118,9 +1212,20 @@ final class WP_Store_Views {
 				'update' => false,
 				'active' => false,
 			);
-			echo '<li class="wps-list-row">';
+			$warning = isset( $unassigned_index[ 'plugin:' . $file ] ) ? $unassigned_index[ 'plugin:' . $file ] : null;
+			$row_id  = $warning ? ' id="' . esc_attr( $warning['id'] ) . '"' : '';
+			echo '<li class="wps-list-row' . ( $warning ? ' is-unassigned' : '' ) . '"' . $row_id . '>';
 			self::app_icon( $plugin['Name'], $image, 'wps-icon--sm' );
-			echo '<div class="wps-list-body"><strong>' . esc_html( $plugin['Name'] ) . '</strong><span>' . esc_html( 'v' . $plugin['Version'] . ' · ' . $source . ( in_array( $file, WP_Store_Updater::blocked(), true ) ? ' · ' . __( 'bez WordPress.org', 'wp-store' ) : '' ) ) . '</span></div><div class="wps-list-controls">';
+			echo '<div class="wps-list-body"><strong>' . esc_html( $plugin['Name'] ) . '</strong><span>v' . esc_html( $plugin['Version'] ) . ' · ';
+			if ( $warning ) {
+				echo '<span class="wps-source-warning" role="status">' . esc_html__( 'Nieprzypisano', 'wp-store' ) . '</span>';
+			} else {
+				echo esc_html( $source );
+			}
+			if ( in_array( $file, WP_Store_Updater::blocked(), true ) ) {
+				echo ' · ' . esc_html__( 'bez WordPress.org', 'wp-store' );
+			}
+			echo '</span></div><div class="wps-list-controls">';
 			if ( ! empty( $info['update'] ) && current_user_can( 'update_plugins' ) ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-action="update" data-type="plugin" data-file="' . esc_attr( $file ) . '">' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>';
 			}
@@ -1133,10 +1238,10 @@ final class WP_Store_Views {
 		echo '</ul></section>';
 
 		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Motywy', 'wp-store' ) . '</h2><ul class="wps-list">';
-		foreach ( wp_get_themes() as $stylesheet => $theme ) {
+		foreach ( $themes as $stylesheet => $theme ) {
 			$mapping = null;
 			foreach ( WP_Store_Manifest::all() as $item ) {
-				if ( isset( $item['stylesheet'] ) && $item['stylesheet'] === $stylesheet ) {
+				if ( isset( $item['type'], $item['stylesheet'] ) && 'theme' === $item['type'] && $item['stylesheet'] === $stylesheet ) {
 					$mapping = $item;
 					break;
 				}
@@ -1154,15 +1259,23 @@ final class WP_Store_Views {
 				'update' => false,
 				'active' => false,
 			);
-			$active = get_stylesheet() === $stylesheet;
-			$image  = is_array( $mapping ) ? WP_Store_Updater::mapped_icon( $mapping, (string) $theme->get_screenshot() ) : '';
+			$active  = get_stylesheet() === $stylesheet;
+			$image   = is_array( $mapping ) ? WP_Store_Updater::mapped_icon( $mapping, (string) $theme->get_screenshot() ) : '';
 			if ( ! is_array( $mapping ) ) {
 				$preferred = WP_Store_Sources::preferred_repo( $stylesheet, 'theme' );
 				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : (string) $theme->get_screenshot();
 			}
-			echo '<li class="wps-list-row">';
+			$warning = isset( $unassigned_index[ 'theme:' . $stylesheet ] ) ? $unassigned_index[ 'theme:' . $stylesheet ] : null;
+			$row_id  = $warning ? ' id="' . esc_attr( $warning['id'] ) . '"' : '';
+			echo '<li class="wps-list-row' . ( $warning ? ' is-unassigned' : '' ) . '"' . $row_id . '>';
 			self::app_icon( (string) $theme->get( 'Name' ), $image, 'wps-icon--sm' );
-			echo '<div class="wps-list-body"><strong>' . esc_html( (string) $theme->get( 'Name' ) ) . '</strong><span>' . esc_html( 'v' . $theme->get( 'Version' ) . ' · ' . $source ) . '</span></div><div class="wps-list-controls">';
+			echo '<div class="wps-list-body"><strong>' . esc_html( (string) $theme->get( 'Name' ) ) . '</strong><span>v' . esc_html( (string) $theme->get( 'Version' ) ) . ' · ';
+			if ( $warning ) {
+				echo '<span class="wps-source-warning" role="status">' . esc_html__( 'Nieprzypisano', 'wp-store' ) . '</span>';
+			} else {
+				echo esc_html( $source );
+			}
+			echo '</span></div><div class="wps-list-controls">';
 			if ( ! empty( $info['update'] ) && current_user_can( 'update_themes' ) ) {
 				echo '<button type="button" class="wps-btn wps-btn--update" data-wps-action="update" data-type="theme" data-file="' . esc_attr( $stylesheet ) . '">' . esc_html__( 'Aktualizuj', 'wp-store' ) . '</button>';
 			}

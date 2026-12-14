@@ -432,4 +432,75 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringNotContainsString( 'wp_store_install', $action );
 		$this->assertStringNotContainsString( 'Pobierz', $action );
 	}
+
+	/**
+	 * WordPress.org ownership is explicit and must not be reported as unresolved.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_owned_install_is_not_reported_as_unassigned() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => 'wordpress.org',
+					'repo_full_name' => 'wordpress.org/wp-security',
+					'type'           => 'plugin',
+					'slug'           => 'wp-security',
+					'plugin_file'    => 'custom-dir/wp-security.php',
+				)
+			)
+		);
+		$resources = $this->invoke_view(
+			'unassigned_resources',
+			array(
+				$GLOBALS['wp_store_test_plugins'],
+				array(),
+				'wp-store/wp-store.php',
+			)
+		);
+		$this->assertCount( 0, $resources );
+	}
+
+	/**
+	 * The unresolved-resource list reflects zero, one and multiple live resources.
+	 *
+	 * @return void
+	 */
+	public function test_unassigned_resource_list_tracks_zero_one_and_multiple_plugins() {
+		$plugins = array(
+			'custom-dir/wp-security.php' => array( 'Name' => 'WP Security' ),
+		);
+		$this->assertCount(
+			1,
+			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
+		);
+		$plugins['second-plugin/second-plugin.php'] = array( 'Name' => 'Second Plugin' );
+		$this->assertCount(
+			2,
+			$this->invoke_view( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) )
+		);
+		$this->assertCount(
+			0,
+			$this->invoke_view( 'unassigned_resources', array( array(), array(), 'wp-store/wp-store.php' ) )
+		);
+	}
+
+	/**
+	 * Plugins explicitly marked as administrator-owned are intentionally excluded.
+	 *
+	 * @return void
+	 */
+	public function test_intentionally_user_managed_plugin_is_not_reported_as_unassigned() {
+		$GLOBALS['wp_store_test_options']['wp_store_blocked_plugins'] = array( 'custom-dir/wp-security.php' );
+		$resources = $this->invoke_view(
+			'unassigned_resources',
+			array(
+				$GLOBALS['wp_store_test_plugins'],
+				array(),
+				'wp-store/wp-store.php',
+			)
+		);
+		$this->assertCount( 0, $resources );
+	}
+
 }
