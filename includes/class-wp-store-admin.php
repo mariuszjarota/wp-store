@@ -1335,7 +1335,7 @@ final class WP_Store_Admin {
 				}
 			}
 		}
-		if ( is_array( $mapping ) && 'wordpress.org' !== $mapping['source_id'] && sanitize_title( $selected_repository['repo'] ) !== $mapping['slug'] ) {
+		if ( 'plugin' === $type && is_array( $mapping ) && 'wordpress.org' !== $mapping['source_id'] && sanitize_title( $selected_repository['repo'] ) !== $mapping['slug'] ) {
 			self::go( 'installed', '', __( 'Wybrane repozytorium ma inny slug niż przypisany zasób.', 'wp-store' ) );
 		}
 		if ( ! is_array( $mapping ) ) {

@@ -1850,7 +1850,6 @@ final class WP_Store_Sources {
 		return $candidates;
 	}
 
-
 	/**
 	 * Find configured GitHub repositories that reliably identify an installed theme.
 	 *

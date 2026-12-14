@@ -259,7 +259,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertFalse( WP_Store_Sources::needs_initial_catalog_sync() );
 	}
 
-
 	/**
 	 * Theme discovery matches canonical Text Domain even when repository slug differs.
 	 *
@@ -350,7 +349,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertCount( 1, $candidates );
 	}
 
-
 	/**
 	 * A WordPress.org theme is offered only after the directory confirms its canonical slug.
 	 *
@@ -378,7 +376,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_themes_api_response'] = new WP_Error( 'directory_unavailable', 'Unavailable' );
 		$this->assertFalse( WP_Store_Sources::wordpress_org_theme_candidate( 'installed-theme' ) );
 	}
-
 
 	/**
 	 * Explicit manual selection accepts only repositories already validated as themes.
@@ -434,6 +431,40 @@ final class WP_Store_Sources_Test extends TestCase {
 			array( 'Name' => 'Installed Theme', 'Author' => 'Installed Author', 'TextDomain' => 'installed-theme' )
 		);
 		$this->assertInstanceOf( WP_Error::class, $result );
+	}
+
+
+	/**
+	 * Reassigning a theme to a different repository slug preserves stylesheet ownership.
+	 *
+	 * @return void
+	 */
+	public function test_theme_manifest_can_change_repository_slug_for_same_stylesheet() {
+		$first = WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'github-first',
+				'repo_full_name' => 'FirstOrg/old-repository',
+				'type'           => 'theme',
+				'slug'           => 'old-repository',
+				'stylesheet'     => 'installed-theme',
+			)
+		);
+		$this->assertTrue( $first );
+
+		$second = WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'github-second',
+				'repo_full_name' => 'SecondOrg/new-repository',
+				'type'           => 'theme',
+				'slug'           => 'new-repository',
+				'stylesheet'     => 'installed-theme',
+			)
+		);
+		$this->assertTrue( $second );
+		$this->assertCount( 1, WP_Store_Manifest::all() );
+		$mapping = reset( WP_Store_Manifest::all() );
+		$this->assertSame( 'SecondOrg/new-repository', $mapping['repo_full_name'] );
+		$this->assertSame( 'installed-theme', $mapping['stylesheet'] );
 	}
 
 	/**
@@ -572,7 +603,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertArrayNotHasKey( 'priority', WP_Store_Sources::get( $third['id'] ) );
 	}
 
-
 	/**
 	 * Deduplicate by stable source key, owner/repository and resource type.
 	 *
@@ -650,7 +680,6 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'all', WP_Store_Sources::get( $source['id'] )['scope'] );
 		$this->assertInstanceOf( 'WP_Error', WP_Store_Sources::set_scope( $source['id'], 'nope' ) );
 	}
-
 
 	/**
 	 * WordPress.org enablement is controlled by the unified source registry.
