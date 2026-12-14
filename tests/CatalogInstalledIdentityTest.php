@@ -573,14 +573,14 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 
 		$this->assertStringContainsString( 'role="alert"', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
-		$this->assertStringContainsString( 'Zasoby bez przypisanego źródła aktualizacji: 2', $html );
+		$this->assertStringContainsString( 'Liczba wtyczek bez przypisanego źródła: 2', $html );
 		$this->assertStringContainsString( 'href="#wps-unassigned-plugin-one"', $html );
 		$this->assertStringContainsString( 'href="#wps-unassigned-plugin-two"', $html );
 		$this->assertStringNotContainsString( 'wps-unassigned-theme-three', $html );
 		$this->assertStringContainsString( 'WP Security (wtyczka)', $html );
 		$this->assertStringContainsString( 'Second &lt;script&gt;alert(1)&lt;/script&gt; (wtyczka)', $html );
 		$this->assertStringNotContainsString( '<script>', $html );
-		$this->assertStringContainsString( 'Example Theme (motyw)', $html );
+		$this->assertStringNotContainsString( 'Example Theme (motyw)', $html );
 	}
 
 	/**
