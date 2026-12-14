@@ -150,6 +150,21 @@ final class WP_Store_Views {
 	 * @param string $repo_full_name Canonical owner/repository.
 	 * @return string
 	 */
+	private static function plugin_update_mapping( $plugin_file ) {
+		$self_mapping = WP_Store_Updater::self_mapping();
+		if ( isset( $self_mapping['plugin_file'] ) && $plugin_file === $self_mapping['plugin_file'] ) {
+			return $self_mapping;
+		}
+		return WP_Store_Manifest::by_file( $plugin_file );
+	}
+
+	/**
+	 * Build the stable index key for one configured GitHub repository.
+	 *
+	 * @param string $source_id Source identifier.
+	 * @param string $repo_full_name Canonical owner/repository.
+	 * @return string
+	 */
 	private static function repository_index_key( $source_id, $repo_full_name ) {
 		return '__wp_store_repo_' . md5( strtolower( trim( (string) $source_id ) . '|' . trim( (string) $repo_full_name ) ) );
 	}
@@ -1265,7 +1280,8 @@ final class WP_Store_Views {
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 		self::head( __( 'Zainstalowane', 'wp-store' ), __( 'Zarządzaj wtyczkami i motywami oraz źródłem ich aktualizacji.', 'wp-store' ) );
 
-		$self_file   = plugin_basename( dirname( __DIR__ ) . '/wp-store.php' );
+		$self_mapping = WP_Store_Updater::self_mapping();
+		$self_file    = $self_mapping['plugin_file'];
 		$plugins     = get_plugins();
 		$themes      = wp_get_themes();
 		$theme_names = array();
@@ -1282,7 +1298,7 @@ final class WP_Store_Views {
 
 		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Wtyczki', 'wp-store' ) . '</h2><ul class="wps-list">';
 		foreach ( $plugins as $file => $plugin ) {
-			$mapping    = WP_Store_Manifest::by_file( $file );
+			$mapping    = self::plugin_update_mapping( $file );
 			$slug       = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 			$is_blocked = in_array( $file, WP_Store_Updater::blocked(), true );
 			$source     = self::installed_plugin_source_label( $mapping, $is_blocked );
@@ -1295,8 +1311,9 @@ final class WP_Store_Views {
 				$preferred = WP_Store_Sources::preferred_repo( $slug, 'plugin' );
 				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : '';
 			}
-			$state   = self::installed_index( 'plugin' );
-			$info    = isset( $state[ $slug ] ) ? $state[ $slug ] : array(
+			$state     = self::installed_index( 'plugin' );
+			$state_key = $file === $self_file ? '__wp_store_self' : $slug;
+			$info      = isset( $state[ $state_key ] ) ? $state[ $state_key ] : array(
 				'update' => false,
 				'active' => false,
 			);
@@ -1589,7 +1606,7 @@ final class WP_Store_Views {
 				if ( ! isset( $installed[ $file ] ) ) {
 					continue;
 				}
-				$mapping = WP_Store_Manifest::by_file( $file );
+				$mapping = self::plugin_update_mapping( $file );
 				$cached  = is_array( $mapping ) ? WP_Store_Updater::cached_offer( $mapping ) : false;
 				$rows[]  = array(
 					'type'    => 'plugin',
@@ -1597,7 +1614,7 @@ final class WP_Store_Views {
 					'name'    => $installed[ $file ]['Name'],
 					'from'    => $installed[ $file ]['Version'],
 					'to'      => isset( $offer->new_version ) ? (string) $offer->new_version : '',
-					'source'  => self::source_label( $mapping, ( ! empty( $offer->_wp_store_source ) || 'wp-store/wp-store.php' === $file ? 'GitHub' : 'WordPress.org' ) ),
+					'source'  => self::source_label( $mapping, ( ! empty( $offer->_wp_store_source ) || ( is_array( $mapping ) && '__self' === $mapping['source_id'] ) ? 'GitHub' : 'WordPress.org' ) ),
 					'url'     => isset( $offer->url ) ? (string) $offer->url : '',
 					'notes'   => is_array( $cached ) && ! empty( $cached['notes'] ) ? $cached['notes'] : '',
 					'icon'    => WP_Store_Updater::mapped_icon( $mapping, WP_Store_Updater::offer_icon( $offer ) ),
