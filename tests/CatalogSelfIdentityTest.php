@@ -267,4 +267,36 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 		$this->assertFalse( $state['installed'] );
 		$this->assertSame( '', $state['file'] );
 	}
+	/**
+	 * The Installed row resolves WP Store by its exact plugin file, not its colliding slug.
+	 *
+	 * @return void
+	 */
+	public function test_installed_row_uses_the_exact_self_state_entry() {
+		$state = array(
+			'wp-store'         => array( 'file' => 'wp-store.php', 'version' => '0.1.0', 'update' => false ),
+			'__wp_store_self' => array( 'file' => 'wp-store/wp-store.php', 'version' => '1.12.1', 'update' => true ),
+		);
+
+		$row_state = $this->invoke_view( 'installed_plugin_state', array( 'wp-store/wp-store.php', 'wp-store', $state ) );
+
+		$this->assertSame( 'wp-store/wp-store.php', $row_state['file'] );
+		$this->assertSame( '1.12.1', $row_state['version'] );
+		$this->assertTrue( $row_state['update'] );
+	}
+
+	/**
+	 * The Updates screen receives the built-in self mapping instead of an absent manifest row.
+	 *
+	 * @return void
+	 */
+	public function test_updates_resolve_the_self_plugin_mapping_by_exact_basename() {
+		$mapping = $this->invoke_view( 'plugin_update_mapping', array( 'wp-store/wp-store.php' ) );
+
+		$this->assertSame( '__self', $mapping['source_id'] );
+		$this->assertSame( 'mariuszjarota/wp-store', $mapping['repo_full_name'] );
+		$this->assertSame( 'wp-store/wp-store.php', $mapping['plugin_file'] );
+		$this->assertNull( $this->invoke_view( 'plugin_update_mapping', array( 'other/wp-store.php' ) ) );
+	}
+
 }
