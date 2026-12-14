@@ -267,6 +267,7 @@ final class WP_Store_Catalog_Self_Identity_Test extends TestCase {
 		$this->assertFalse( $state['installed'] );
 		$this->assertSame( '', $state['file'] );
 	}
+
 	/**
 	 * The Installed row resolves WP Store by its exact plugin file, not its colliding slug.
 	 *
