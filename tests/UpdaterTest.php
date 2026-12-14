@@ -233,6 +233,12 @@ final class WP_Store_Updater_Test extends TestCase {
 		$result       = WP_Store_Updater::guard_plugins( $transient );
 
 		$this->assertSame( $github_offer, $result->response['wp-store/wp-store.php'] );
+
+		$array_offer = array( 'new_version' => '99.0.0' );
+		$result      = WP_Store_Updater::guard_plugins(
+			(object) array( 'response' => array( 'wp-store/wp-store.php' => $array_offer ) )
+		);
+		$this->assertArrayNotHasKey( 'wp-store/wp-store.php', $result->response );
 	}
 
 	/**
