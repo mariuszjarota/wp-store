@@ -154,7 +154,10 @@ final class WP_Store_Manifest {
 			return true;
 		}
 		$items[ $key ] = $new_mapping;
-		update_option( 'wp_store_manifest', $items, false );
+		$updated       = update_option( 'wp_store_manifest', $items, false );
+		if ( false === $updated && self::all() !== $items ) {
+			return new WP_Error( 'wp_store_manifest_save_failed', __( 'Nie udało się zapisać przypisania źródła. Spróbuj ponownie.', 'wp-store' ) );
+		}
 		return true;
 	}
 
