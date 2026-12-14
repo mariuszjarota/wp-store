@@ -1923,6 +1923,7 @@ final class WP_Store_Sources {
 	 * Verify an installed theme against the official WordPress.org theme directory.
 	 *
 	 * @param string $stylesheet Installed theme stylesheet.
+	 * @param bool   $refresh   Bypass the local cache and revalidate the directory record.
 	 * @return array|false Canonical directory identity or false when not verified.
 	 */
 	public static function wordpress_org_theme_candidate( $stylesheet, $refresh = false ) {
