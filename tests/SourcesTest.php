@@ -756,6 +756,7 @@ final class WP_Store_Sources_Test extends TestCase {
 			'ExampleOrg/security-suite',
 			'https://github.com/ExampleOrg/security-suite',
 			'https://github.com/ExampleOrg/security-suite.git',
+			'https://github.com/ExampleOrg/security-suite.git/',
 			'git@github.com:ExampleOrg/security-suite.git',
 			'ssh://git@github.com/ExampleOrg/security-suite.git',
 		) as $reference ) {
