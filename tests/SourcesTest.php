@@ -258,6 +258,97 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertFalse( WP_Store_Sources::needs_initial_catalog_sync() );
 	}
 
+
+	/**
+	 * Theme discovery matches canonical Text Domain even when repository slug differs.
+	 *
+	 * @return void
+	 */
+	public function test_theme_candidates_match_canonical_text_domain_and_exact_name() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'theme-source',
+				'full'            => 'ExampleOrg/theme-source',
+				'label'           => 'Example Theme',
+				'author'          => 'Example Author',
+				'text_domain'     => 'installed-theme',
+			),
+		);
+		$candidates = WP_Store_Sources::theme_candidates(
+			'installed-theme',
+			array( 'Name' => 'Example Theme', 'Author' => 'Different Author', 'TextDomain' => 'installed-theme' )
+		);
+		$this->assertCount( 1, $candidates );
+		$this->assertSame( 'ExampleOrg/theme-source', $candidates[0]['full'] );
+	}
+
+	/**
+	 * Theme discovery rejects name-only matches and plugin catalog entries.
+	 *
+	 * @return void
+	 */
+	public function test_theme_candidates_reject_name_only_and_wrong_resource_types() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'unrelated',
+				'full'            => 'ExampleOrg/unrelated',
+				'label'           => 'Example Theme',
+				'author'          => 'Someone Else',
+				'text_domain'     => 'unrelated',
+			),
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'plugin',
+				'repo'            => 'installed-theme',
+				'full'            => 'ExampleOrg/installed-theme',
+				'label'           => 'Example Theme',
+				'author'          => 'Example Author',
+			),
+		);
+		$this->assertSame(
+			array(),
+			WP_Store_Sources::theme_candidates(
+				'installed-theme',
+				array( 'Name' => 'Example Theme', 'Author' => 'Example Author', 'TextDomain' => 'installed-theme' )
+			)
+		);
+	}
+
+	/**
+	 * Exact repository slug fallback still requires matching name and author headers.
+	 *
+	 * @return void
+	 */
+	public function test_theme_candidates_require_author_for_slug_fallback() {
+		$source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_transients'][ 'wps_catalog_' . md5( $source['id'] ) ] = array(
+			array(
+				'source_id'       => $source['id'],
+				'metadata_schema' => WP_Store_Sources::META_SCHEMA,
+				'type'            => 'theme',
+				'repo'            => 'installed-theme',
+				'full'            => 'ExampleOrg/installed-theme',
+				'label'           => 'Example Theme',
+				'author'          => 'Example Author',
+				'text_domain'     => '',
+			),
+		);
+		$candidates = WP_Store_Sources::theme_candidates(
+			'installed-theme',
+			array( 'Name' => 'Example Theme', 'Author' => 'Example Author', 'TextDomain' => 'installed-theme' )
+		);
+		$this->assertCount( 1, $candidates );
+	}
+
 	/**
 	 * A manifest declaration cannot replace valid WordPress files.
 	 *

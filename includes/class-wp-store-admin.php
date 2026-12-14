@@ -50,6 +50,7 @@ final class WP_Store_Admin {
 			'priorities',
 			'pin_source',
 			'discover_plugin',
+			'discover_theme',
 			'block_wporg',
 			'activate',
 			'activate_theme',
@@ -1280,7 +1281,7 @@ final class WP_Store_Admin {
 		$type           = sanitize_key( self::post( 'type' ) );
 		$target         = self::post( 'target' );
 		$target_parts   = explode( '|', $target, 2 );
-		$source_id      = sanitize_key( $target_parts[0] );
+		$source_id      = 'wordpressorg' === sanitize_key( $target_parts[0] ) ? 'wordpress.org' : sanitize_key( $target_parts[0] );
 		$repo           = isset( $target_parts[1] ) ? sanitize_text_field( $target_parts[1] ) : self::post( 'repo' );
 		$installed_file = '' !== self::post( 'plugin_file' ) ? self::post( 'plugin_file' ) : self::post( 'stylesheet' );
 		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || '' === $installed_file ) {
@@ -1298,16 +1299,31 @@ final class WP_Store_Admin {
 				self::go( 'installed', '', $selected_repository->get_error_message() );
 			}
 		} else {
-			$selected_repository = null;
-			foreach ( WP_Store_Sources::all_repos( $type ) as $candidate ) {
-				if ( $candidate['source_id'] === $source_id && 0 === strcasecmp( $candidate['full'], $repo ) ) {
-					$selected_repository = $candidate;
-					break;
+			require_once ABSPATH . 'wp-admin/includes/theme.php';
+			$theme = wp_get_theme( $installed_file );
+			if ( ! $theme->exists() ) {
+				self::go( 'installed', '', __( 'Zainstalowany motyw nie istnieje.', 'wp-store' ) );
+			}
+			if ( 'wordpress.org' === $source_id ) {
+				$org_candidate = WP_Store_Sources::wordpress_org_theme_candidate( $installed_file );
+				if ( ! is_array( $org_candidate ) || 0 !== strcasecmp( $org_candidate['repo_full_name'], $repo ) ) {
+					self::go( 'installed', '', __( 'Nie udało się potwierdzić tego motywu w katalogu WordPress.org. Źródło nie zostało zmienione.', 'wp-store' ) );
+				}
+				$selected_repository = $org_candidate;
+			} else {
+				$theme_data = array(
+					'Name'       => $theme->get( 'Name' ),
+					'Author'     => $theme->get( 'Author' ),
+					'TextDomain' => $theme->get( 'TextDomain' ),
+				);
+				$selected_repository = WP_Store_Sources::find_theme_candidate( $source_id, $repo, $installed_file, $theme_data );
+				if ( is_wp_error( $selected_repository ) ) {
+					self::go( 'installed', '', $selected_repository->get_error_message() );
 				}
 			}
 		}
 		if ( ! $selected_repository ) {
-			self::go( 'installed', '', __( 'Wybrane repozytorium nie jest dostępne w tym źródle.', 'wp-store' ) );
+			self::go( 'installed', '', __( 'Wybrane repozytorium nie jest dostępne lub nie przeszło walidacji.', 'wp-store' ) );
 		}
 
 		$mapping = 'plugin' === $type ? WP_Store_Manifest::by_file( $installed_file ) : null;
@@ -1389,6 +1405,27 @@ final class WP_Store_Admin {
 			self::go( 'installed', '', $error );
 		}
 		self::go( 'installed', __( 'Katalogi GitHub zostały odświeżone. Ponownie otwórz menu wtyczki, aby sprawdzić kandydatów.', 'wp-store' ) );
+	}
+
+	/**
+	 * Refresh configured GitHub catalogs so an administrator can retry theme discovery.
+	 *
+	 * @return void
+	 */
+	public static function discover_theme() {
+		self::guard();
+		check_admin_referer( 'wp_store_discover_theme' );
+		require_once ABSPATH . 'wp-admin/includes/theme.php';
+		$stylesheet = self::post( 'stylesheet' );
+		if ( '' === $stylesheet || 0 !== validate_file( $stylesheet ) || ! wp_get_theme( $stylesheet )->exists() ) {
+			self::go( 'installed', '', __( 'Nieprawidłowy plik zainstalowanego motywu.', 'wp-store' ) );
+		}
+		$result = WP_Store_Sources::refresh_catalogs( 15, true );
+		if ( ! $result['done'] ) {
+			$error = '' !== $result['error'] ? $result['error'] : __( 'Nie udało się odświeżyć wszystkich źródeł. Spróbuj ponownie.', 'wp-store' );
+			self::go( 'installed', '', $error );
+		}
+		self::go( 'installed', __( 'Katalogi GitHub zostały odświeżone. Ponownie otwórz menu motywu, aby sprawdzić kandydatów.', 'wp-store' ) );
 	}
 
 	/**
