@@ -78,7 +78,7 @@
 	 * lightweight actions stay available. When the operations module is missing
 	 * the handle is a no-op so the page keeps working with its busy states.
 	 */
-	var operations = window.WPStoreOperations ? window.WPStoreOperations.create( { doc: document, strings: t } ) : null;
+	var operations = window.WPStoreOperations ? window.WPStoreOperations.create( { doc : document, strings : t } ) : null;
 	var noopOp     = {
 		update: function () {},
 		fail: function () {},
@@ -597,7 +597,7 @@
 						return ! button.disabled; }
 				);
 				var results = [];
-				var bulk    = buttons.length ? beginOperation( { title: t.opUpdateAll, status: '', trigger: all } ) : noopOp;
+				var bulk    = buttons.length ? beginOperation( { title : t.opUpdateAll, status : '', trigger : all } ) : noopOp;
 				if ( ! bulk) {
 					return; }
 				bulk.update( { status: '', current: 0, total: buttons.length } );

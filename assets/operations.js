@@ -70,20 +70,20 @@
 			if (current) {
 				return null;
 			}
-			spec    = spec || {};
+			spec     = spec || {};
 			counter += 1;
-			var id  = 'wps-op-' + counter;
+			var id   = 'wps-op-' + counter;
 
-			var trigger  = spec.trigger || doc.activeElement;
-			var overlay  = el( 'div', 'wps wps-op' );
-			var dialog   = el( 'div', 'wps-op-dialog' );
-			var title    = el( 'h2', 'wps-op-title', spec.title || text( 'opWorking', 'Trwa operacja' ) );
-			var status   = el( 'p', 'wps-op-status', spec.status || '' );
-			var track    = el( 'div', 'wps-op-track' );
-			var bar      = el( 'span', 'wps-op-bar' );
-			var errorBox = el( 'p', 'wps-op-error' );
-			var actions  = el( 'div', 'wps-op-actions' );
-			var closeBtn = el( 'button', 'wps-btn wps-btn--soft wps-op-close', text( 'opClose', 'Zamknij' ) );
+			var trigger   = spec.trigger || doc.activeElement;
+			var overlay   = el( 'div', 'wps wps-op' );
+			var dialog    = el( 'div', 'wps-op-dialog' );
+			var title     = el( 'h2', 'wps-op-title', spec.title || text( 'opWorking', 'Trwa operacja' ) );
+			var status    = el( 'p', 'wps-op-status', spec.status || '' );
+			var track     = el( 'div', 'wps-op-track' );
+			var bar       = el( 'span', 'wps-op-bar' );
+			var errorBox  = el( 'p', 'wps-op-error' );
+			var actions   = el( 'div', 'wps-op-actions' );
+			var closeBtn  = el( 'button', 'wps-btn wps-btn--soft wps-op-close', text( 'opClose', 'Zamknij' ) );
 			var cancelBtn = null;
 			var cancelled = false;
 			var released  = false;
@@ -202,7 +202,7 @@
 						if (released || failed) {
 							return;
 						}
-						cancelled = true;
+						cancelled          = true;
 						cancelBtn.disabled = true;
 						try {
 							spec.cancel();
@@ -258,15 +258,15 @@
 					}
 					failed = true;
 					overlay.classList.add( 'is-error' );
-					track.hidden      = true;
-					status.textContent = '';
+					track.hidden         = true;
+					status.textContent   = '';
 					errorBox.textContent = message || text( 'opFailed', 'Operacja nie powiodła się.' );
-					errorBox.hidden = false;
+					errorBox.hidden      = false;
 					if (cancelBtn) {
 						cancelBtn.hidden = true;
 					}
 					if (recovery && recovery.href && recovery.label) {
-						var link = el( 'a', 'wps-btn wps-btn--update wps-op-recovery', recovery.label );
+						var link  = el( 'a', 'wps-btn wps-btn--update wps-op-recovery', recovery.label );
 						link.href = recovery.href;
 						actions.insertBefore( link, closeBtn );
 					}
