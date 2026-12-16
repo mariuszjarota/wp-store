@@ -88,6 +88,8 @@
 	};
 
 	/**
+	 * Acquire the operation lock, or explain why it is unavailable.
+	 *
 	 * @param {Object} spec Overlay title, status and focus-return trigger.
 	 * @return {Object|null} Operation handle, or null when another operation is running.
 	 */
