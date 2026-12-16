@@ -1,0 +1,11 @@
+{
+  "name": "wp-store-js-tests",
+  "private": true,
+  "description": "Browser-behaviour tests for assets/admin.js (not shipped in the plugin ZIP).",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  }
+}

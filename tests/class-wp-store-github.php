@@ -134,14 +134,14 @@ class WP_Store_GitHub {
 	}
 
 	/**
-	 * No quota is known in tests.
+	 * No quota is known in tests unless one is configured for the source.
 	 *
 	 * @param array $source Source.
-	 * @return null
+	 * @return array|null
 	 */
 	public static function quota( $source ) {
-		unset( $source );
-		return null;
+		$id = isset( $source['id'] ) ? (string) $source['id'] : '';
+		return isset( $GLOBALS['wp_store_test_quota'][ $id ] ) ? $GLOBALS['wp_store_test_quota'][ $id ] : null;
 	}
 
 	/**

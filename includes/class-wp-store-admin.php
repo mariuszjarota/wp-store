@@ -155,6 +155,8 @@ final class WP_Store_Admin {
 					'update'        => __( 'Aktualizuj', 'wp-store' ),
 					'checking'      => __( 'Sprawdzanie…', 'wp-store' ),
 					'checked'       => __( 'Sprawdzanie zakończone.', 'wp-store' ),
+					/* translators: 1: checked sources, 2: total sources. */
+					'checkProgress' => __( 'Sprawdzono %1$s z %2$s źródeł…', 'wp-store' ),
 					'checkNow'      => __( 'Sprawdź teraz', 'wp-store' ),
 					/* translators: 1: processed repositories, 2: total repositories. */
 					'syncing'       => __( 'Pobrano %1$s z %2$s repozytoriów', 'wp-store' ),
