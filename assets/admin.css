@@ -389,3 +389,27 @@
 .wps-grid>.wps-row:nth-child(4){animation-delay:.12s}
 .wps-empty .wps-btn{margin-top:14px}
 @media (max-width:600px){.wps-seg{flex-wrap:wrap;max-width:100%;border-radius:18px}}
+
+/* Operation overlay: one accessible blocker for critical, multi-step actions. */
+:root{--wps-ease-out:cubic-bezier(.2,.8,.2,1);--wps-dur-fast:.15s;--wps-dur-base:.25s;--wps-dur-slow:.4s}
+@keyframes wps-op-fade{from{opacity:0}to{opacity:1}}
+@keyframes wps-op-pop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes wps-op-slide{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+.wps-op{position:fixed;inset:0;margin:0;z-index:160001;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(27,21,48,.55);backdrop-filter:blur(3px);animation:wps-op-fade var(--wps-dur-base) var(--wps-ease-out) both}
+.wps-op-dialog{width:100%;max-width:420px;padding:28px;border-radius:24px;background:#fff;color:var(--wps-text);box-shadow:0 24px 64px rgba(27,21,48,.35);animation:wps-op-pop var(--wps-dur-slow) var(--wps-ease-out) both}
+.wps-op-dialog:focus{outline:0}
+.wps-op-title{margin:0 0 6px;font-size:20px;letter-spacing:-.01em}
+.wps-op-status{min-height:22px;margin:0 0 18px;color:var(--wps-muted);font-size:14px}
+.wps-op-track{position:relative;height:8px;border-radius:99px;background:rgba(91,61,245,.14);overflow:hidden}
+.wps-op-bar{display:block;height:100%;border-radius:99px;background:var(--wps-blue);transition:width var(--wps-dur-base) var(--wps-ease-out)}
+.wps-op-track.is-indeterminate .wps-op-bar{width:35%;animation:wps-op-slide 1.3s ease-in-out infinite}
+.wps-op-error{margin:0;padding:12px 14px;border-radius:12px;background:#fdeceb;color:#7a1810;font-size:14px}
+.wps-op-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.wps-op-actions:empty{display:none}
+.wps-op-actions [hidden]{display:none}
+body.wps-op-open{overflow:hidden}
+@media (prefers-reduced-motion:reduce){
+.wps-op,.wps-op-dialog{animation:none}
+.wps-op-track.is-indeterminate .wps-op-bar{animation:none;width:100%;opacity:.45}
+.wps-op-bar{transition:none}
+}

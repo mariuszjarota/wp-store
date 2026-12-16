@@ -134,7 +134,8 @@ final class WP_Store_Admin {
 		}
 		add_thickbox();
 		wp_enqueue_style( 'wp-store', WP_STORE_URL . 'assets/admin.css', array( 'thickbox' ), WP_STORE_VERSION );
-		wp_enqueue_script( 'wp-store', WP_STORE_URL . 'assets/admin.js', array(), WP_STORE_VERSION, true );
+		wp_enqueue_script( 'wp-store-operations', WP_STORE_URL . 'assets/operations.js', array(), WP_STORE_VERSION, true );
+		wp_enqueue_script( 'wp-store', WP_STORE_URL . 'assets/admin.js', array( 'wp-store-operations' ), WP_STORE_VERSION, true );
 		wp_localize_script(
 			'wp-store',
 			'WPStoreAdmin',
@@ -157,6 +158,19 @@ final class WP_Store_Admin {
 					'checked'       => __( 'Sprawdzanie zakończone.', 'wp-store' ),
 					/* translators: 1: checked sources, 2: total sources. */
 					'checkProgress' => __( 'Sprawdzono %1$s z %2$s źródeł…', 'wp-store' ),
+					'opWorking'     => __( 'Trwa operacja', 'wp-store' ),
+					'opClose'       => __( 'Zamknij', 'wp-store' ),
+					'opCancel'      => __( 'Anuluj', 'wp-store' ),
+					'opFailed'      => __( 'Operacja nie powiodła się.', 'wp-store' ),
+					'opBusy'        => __( 'Inna operacja jest w toku. Poczekaj na jej zakończenie.', 'wp-store' ),
+					/* translators: 1: completed steps, 2: total steps. */
+					'opStep'        => __( 'Krok %1$s z %2$s', 'wp-store' ),
+					'opInstall'     => __( 'Instalacja', 'wp-store' ),
+					'opInstalling'  => __( 'Pobieranie i instalowanie pakietu…', 'wp-store' ),
+					/* translators: %s: item name. */
+					'opUpdate'      => __( 'Aktualizacja: %s', 'wp-store' ),
+					'opUpdating'    => __( 'Aktualizowanie, nie zamykaj tej strony…', 'wp-store' ),
+					'opUpdateAll'   => __( 'Aktualizowanie wszystkich', 'wp-store' ),
 					'checkNow'      => __( 'Sprawdź teraz', 'wp-store' ),
 					/* translators: 1: processed repositories, 2: total repositories. */
 					'syncing'       => __( 'Pobrano %1$s z %2$s repozytoriów', 'wp-store' ),

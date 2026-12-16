@@ -72,6 +72,39 @@
 	}
 
 	/**
+	 * Exclusive operation lock with an accessible full-screen overlay.
+	 *
+	 * Only critical, multi-step actions (install, update) use it; browsing and
+	 * lightweight actions stay available. When the operations module is missing
+	 * the handle is a no-op so the page keeps working with its busy states.
+	 */
+	var operations = window.WPStoreOperations ? window.WPStoreOperations.create( { doc: document, strings: t } ) : null;
+	var noopOp     = {
+		update: function () {},
+		fail: function () {},
+		release: function () {},
+		isCancelled: function () {
+			return false; }
+	};
+
+	/**
+	 * Acquire the operation lock, or explain why it is unavailable.
+	 *
+	 * @param {Object} spec Overlay title, status and focus-return trigger.
+	 * @return {Object|null} Operation handle, or null when another operation is running.
+	 */
+	function beginOperation(spec) {
+		if ( ! operations) {
+			return noopOp;
+		}
+		var op = operations.acquire( spec );
+		if ( ! op) {
+			toast( t.opBusy, true );
+		}
+		return op;
+	}
+
+	/**
 	 * Write the manual update-check state into the Updates status panel.
 	 *
 	 * The region is looked up on every call because the panel is re-rendered
@@ -357,6 +390,9 @@
 			e.preventDefault();
 			var btn = form.querySelector( 'button[type=submit]' );
 			var err = form.querySelector( '.wps-form-error' );
+			var op  = beginOperation( { title: t.opInstall, status: t.opInstalling, trigger: btn } );
+			if ( ! op) {
+				return; }
 			if (err) {
 				err.hidden = true; }
 			busy( btn, true );
@@ -365,6 +401,7 @@
 			send( body ).then(
 				function (res) {
 					if (res.success) {
+						op.update( { status: t.installed } );
 						toast( t.installed );
 						setTimeout(
 							function () {
@@ -374,9 +411,15 @@
 						return;
 					}
 					busy( btn, false );
+					op.fail( message( res ) );
 					if (err) {
 						err.textContent = message( res ); err.hidden = false; }
 					toast( message( res ), true );
+				}
+			)['catch'](
+				function () {
+					busy( btn, false );
+					op.fail( t.failed );
 				}
 			);
 		}
@@ -469,9 +512,13 @@
 				return; }
 			var kind = btn.getAttribute( 'data-wps-action' );
 			if (kind === 'update') {
+				var single = beginOperation( { title: fmt( t.opUpdate, [rowName( btn )] ), status: t.opUpdating, trigger: btn } );
+				if ( ! single) {
+					return; }
 				runUpdate( btn ).then(
 					function (r) {
 						if (r.ok) {
+							single.release();
 							refreshUpdates().then(
 								function (refreshed) {
 									if (refreshed.ok) {
@@ -485,8 +532,14 @@
 								}
 							);
 						} else {
+							single.fail( r.message );
 							toast( r.name + ' — ' + r.message, true );
 						}
+					}
+				)['catch'](
+					function () {
+						busy( btn, false );
+						single.fail( t.failed );
 					}
 				);
 			} else if (kind === 'activate') {
@@ -544,6 +597,10 @@
 						return ! button.disabled; }
 				);
 				var results = [];
+				var bulk    = buttons.length ? beginOperation( { title: t.opUpdateAll, status: '', trigger: all } ) : noopOp;
+				if ( ! bulk) {
+					return; }
+				bulk.update( { status: '', current: 0, total: buttons.length } );
 				busy( all, true );
 				// Run upgrades sequentially because WordPress' upgrader and filesystem
 				// are not safe to drive concurrently.
@@ -553,7 +610,10 @@
 							function () {
 								return runUpdate( button ).then(
 									function (result) {
-										results.push( result ); }
+										results.push( result );
+										// Real completed count out of the real total; no estimated percentage.
+										bulk.update( { status: result.name, current: results.length, total: buttons.length } );
+									}
 								);
 							}
 						);
@@ -566,6 +626,7 @@
 								return ! result.ok; }
 						).length;
 						busy( all, false );
+						bulk.release();
 						refreshUpdates().then(
 							function (refreshed) {
 								if ( ! refreshed.ok) {
@@ -595,6 +656,11 @@
 								}
 							}
 						);
+					}
+				)['catch'](
+					function () {
+						busy( all, false );
+						bulk.fail( t.failed );
 					}
 				);
 				return;
