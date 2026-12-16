@@ -3,6 +3,9 @@
 	<description>WordPress Coding Standards for all production and test PHP files.</description>
 	<file>.</file>
 	<exclude-pattern>vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<!-- JavaScript behaviour tests (jsdom) are run by the Node test runner and are not governed by WPCS. -->
+	<exclude-pattern>tests/js/*</exclude-pattern>
 	<exclude-pattern>dist/*</exclude-pattern>
 	<exclude-pattern>.git/*</exclude-pattern>
 	<arg name="basepath" value="."/>
