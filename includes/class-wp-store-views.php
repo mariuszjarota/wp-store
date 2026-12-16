@@ -35,6 +35,19 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Navigation group labels, keyed by the group number used in tabs().
+	 *
+	 * @return array
+	 */
+	private static function groups() {
+		return array(
+			1 => __( 'Odkrywaj', 'wp-store' ),
+			2 => __( 'Biblioteka', 'wp-store' ),
+			3 => __( 'Zarządzaj', 'wp-store' ),
+		);
+	}
+
+	/**
 	 * SVG icon paths (24x24 grid, stroke based).
 	 *
 	 * @return array
@@ -366,9 +379,10 @@ final class WP_Store_Views {
 			$tab = 'plugins';
 		}
 		echo '<div class="wrap wp-store wps" id="wps-root"><hr class="wp-header-end">';
+		echo '<a class="wps-skip" href="#wps-main">' . esc_html__( 'Przejdź do treści', 'wp-store' ) . '</a>';
 		echo '<div class="wps-shell">';
 		self::sidebar( $tab );
-		echo '<main class="wps-main">';
+		echo '<main class="wps-main" id="wps-main" tabindex="-1">';
 		echo '<div class="wps-toasts" role="status" aria-live="polite"></div>';
 		self::flash();
 
@@ -402,10 +416,46 @@ final class WP_Store_Views {
 		if ( ! is_array( $flash ) || empty( $flash['message'] ) ) {
 			return;
 		}
-		$type = 'error' === $flash['type'] ? 'is-error' : 'is-success';
-		echo '<div class="wps-banner ' . esc_attr( $type ) . '" role="alert"><span>' . esc_html( $flash['message'] ) . '</span><button type="button" class="wps-banner-close" aria-label="' . esc_attr__( 'Zamknij', 'wp-store' ) . '">';
-		self::icon( 'close' );
-		echo '</button></div>';
+		self::banner( 'error' === $flash['type'] ? 'error' : 'success', $flash['message'], true );
+	}
+
+	/**
+	 * Inline status banner. Errors are announced assertively, other kinds politely.
+	 *
+	 * @param string $kind        One of error, success, info.
+	 * @param string $message     Plain-text message (escaped here).
+	 * @param bool   $dismissible Whether to render the close button.
+	 * @return void
+	 */
+	private static function banner( $kind, $message, $dismissible = false ) {
+		$kind = in_array( $kind, array( 'error', 'success', 'info' ), true ) ? $kind : 'info';
+		echo '<div class="wps-banner is-' . esc_attr( $kind ) . '" role="' . ( 'error' === $kind ? 'alert' : 'status' ) . '"><span>' . esc_html( $message ) . '</span>';
+		if ( $dismissible ) {
+			echo '<button type="button" class="wps-banner-close" aria-label="' . esc_attr__( 'Zamknij', 'wp-store' ) . '">';
+			self::icon( 'close' );
+			echo '</button>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Empty state with an icon, title, explanation and an optional action link.
+	 *
+	 * @param string $icon  Icon key.
+	 * @param string $title Heading.
+	 * @param string $text  Explanation.
+	 * @param string $label Optional action label.
+	 * @param string $url   Optional action URL.
+	 * @return void
+	 */
+	private static function empty_state( $icon, $title, $text, $label = '', $url = '' ) {
+		echo '<div class="wps-empty">';
+		self::icon( $icon, 'wps-empty-icon' );
+		echo '<h2>' . esc_html( $title ) . '</h2><p>' . esc_html( $text ) . '</p>';
+		if ( '' !== $label && '' !== $url ) {
+			echo '<a class="wps-btn wps-btn--update" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+		}
+		echo '</div>';
 	}
 
 	/**
@@ -420,11 +470,15 @@ final class WP_Store_Views {
 
 		echo '<aside class="wps-sidebar"><div class="wps-brand"><img class="wps-brand-logo" src="' . esc_url( WP_STORE_URL . 'assets/logo.svg' ) . '" alt=""><span class="wps-brand-name">WP Store</span></div>';
 		echo '<nav class="wps-nav" aria-label="WP Store">';
-		$group = 1;
+		$group  = 0;
+		$labels = self::groups();
 		foreach ( self::tabs() as $key => $item ) {
 			if ( $item[2] !== $group ) {
-				echo '<span class="wps-nav-sep" role="presentation"></span>';
+				if ( $group > 0 ) {
+					echo '</div>';
+				}
 				$group = $item[2];
+				echo '<div class="wps-nav-group" role="group" aria-labelledby="wps-nav-group-' . esc_attr( (string) $group ) . '"><span class="wps-nav-label" id="wps-nav-group-' . esc_attr( (string) $group ) . '">' . esc_html( isset( $labels[ $group ] ) ? $labels[ $group ] : '' ) . '</span>';
 			}
 			$active = $tab === $key;
 			echo '<a class="wps-nav-item' . ( $active ? ' is-active' : '' ) . '" href="' . esc_url( self::url( array( 'tab' => $key ) ) ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
@@ -434,6 +488,9 @@ final class WP_Store_Views {
 				self::update_badge( $badge );
 			}
 			echo '</a>';
+		}
+		if ( $group > 0 ) {
+			echo '</div>';
 		}
 		echo '</nav></aside>';
 	}
@@ -556,9 +613,9 @@ final class WP_Store_Views {
 
 		// Toolbar: source chips on the left, search on the right.
 		echo '<div class="wps-toolbar">';
-		echo '<div class="wps-chips" role="group" aria-label="' . esc_attr__( 'Źródło', 'wp-store' ) . '">';
+		echo '<div class="wps-chips wps-seg" role="group" aria-label="' . esc_attr__( 'Źródło', 'wp-store' ) . '">';
 		$chip = static function ( $key, $label ) use ( $tab, $search, $source ) {
-			echo '<a class="wps-chip' . ( $source === $key ? ' is-active' : '' ) . '" href="' . esc_url(
+			echo '<a class="wps-chip' . ( $source === $key ? ' is-active' : '' ) . '"' . ( $source === $key ? ' aria-current="true"' : '' ) . ' href="' . esc_url(
 				self::url(
 					array(
 						'tab'    => $tab,
@@ -569,11 +626,35 @@ final class WP_Store_Views {
 			) . '">' . esc_html( $label ) . '</a>';
 		};
 		$chip( 'all', __( 'Wszystkie', 'wp-store' ) );
-		if ( ! empty( $github ) ) {
-			$chip( 'github', 'GitHub' );
-		}
 		if ( $wporg_on ) {
 			$chip( 'wordpress.org', 'WordPress.org' );
+		}
+		if ( ! empty( $github ) ) {
+			if ( count( $github ) > 1 ) {
+				// GitHub is one provider; its publishers are an optional drop-down, never extra tabs.
+				$base = array(
+					'tab'    => $tab,
+					's'      => $search,
+					'source' => 'github',
+				);
+				echo '<details class="wps-menu wps-srcmenu"><summary class="wps-chip' . ( 'github' === $source ? ' is-active' : '' ) . '" aria-haspopup="true">GitHub';
+				self::icon( 'down' );
+				echo '</summary><div class="wps-menu-pop wps-srcmenu-pop"><span class="wps-srcmenu-label">' . esc_html__( 'Źródła GitHub', 'wp-store' ) . '</span>';
+				$option = static function ( $id, $label, $current ) use ( $base ) {
+					$args = $base;
+					if ( '' !== $id ) {
+						$args['publisher'] = $id;
+					}
+					echo '<a class="wps-srcmenu-item' . ( $current ? ' is-current' : '' ) . '"' . ( $current ? ' aria-current="true"' : '' ) . ' href="' . esc_url( self::url( $args ) ) . '">' . esc_html( $label ) . '</a>';
+				};
+				$option( '', __( 'Wszystkie źródła GitHub', 'wp-store' ), 'github' === $source && '' === $publisher );
+				foreach ( $github as $source_id => $source_data ) {
+					$option( $source_id, WP_Store_Sources::publisher_name( $source_data ), 'github' === $source && $publisher === $source_id );
+				}
+				echo '</div></details>';
+			} else {
+				$chip( 'github', 'GitHub' );
+			}
 		}
 		echo '</div>';
 		// Search belongs to the catalog it filters, not global navigation. It sits at the
@@ -586,19 +667,6 @@ final class WP_Store_Views {
 		}
 		echo '<button type="submit" class="wps-search-go">' . esc_html__( 'Szukaj', 'wp-store' ) . '</button></form>';
 		echo '</div>';
-
-		// Optional narrowing by publisher, shown only for GitHub and only when it can help.
-		if ( 'github' === $source && count( $github ) > 1 ) {
-			echo '<form class="wps-publisher" method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '"><input type="hidden" name="page" value="wp-store"><input type="hidden" name="tab" value="' . esc_attr( $tab ) . '"><input type="hidden" name="source" value="github">';
-			if ( '' !== $search ) {
-				echo '<input type="hidden" name="s" value="' . esc_attr( $search ) . '">';
-			}
-			echo '<label>' . esc_html__( 'Wydawca', 'wp-store' ) . '<select class="wps-input wps-input--compact" name="publisher" data-autosubmit><option value="">' . esc_html__( 'Wszyscy wydawcy', 'wp-store' ) . '</option>';
-			foreach ( $github as $source_id => $source_data ) {
-				echo '<option value="' . esc_attr( $source_id ) . '" ' . selected( $publisher, $source_id, false ) . '>' . esc_html( WP_Store_Sources::publisher_name( $source_data ) ) . '</option>';
-			}
-			echo '</select></label><noscript><button type="submit" class="wps-btn wps-btn--soft">' . esc_html__( 'Filtruj', 'wp-store' ) . '</button></noscript></form>';
-		}
 
 		$seen  = array();
 		$items = array();
@@ -652,7 +720,7 @@ final class WP_Store_Views {
 			$catalog = WP_Store_Catalog::wporg( $type, $search, $page, 24 );
 			echo '<section class="wps-section"><div class="wps-section-head"><h2>WordPress.org</h2></div>';
 			if ( is_wp_error( $catalog ) ) {
-				echo '<div class="wps-banner is-error" role="alert"><span>' . esc_html( $catalog->get_error_message() ) . '</span></div>';
+				self::banner( 'error', $catalog->get_error_message() );
 			} else {
 				echo '<div class="wps-grid">';
 				foreach ( $catalog['items'] as $entry ) {
@@ -668,9 +736,13 @@ final class WP_Store_Views {
 			echo '</section>';
 		}
 		if ( 0 === $shown ) {
-			echo '<div class="wps-empty">';
-			self::icon( 'search', 'wps-empty-icon' );
-			echo '<h2>' . esc_html__( 'Nic nie znaleziono', 'wp-store' ) . '</h2><p>' . esc_html__( 'Zmień wyszukiwanie lub dodaj kolejne źródło w zakładce Źródła.', 'wp-store' ) . '</p></div>';
+			self::empty_state(
+				'search',
+				__( 'Nic nie znaleziono', 'wp-store' ),
+				__( 'Zmień wyszukiwanie lub dodaj kolejne źródło w zakładce Źródła.', 'wp-store' ),
+				__( 'Zarządzaj źródłami', 'wp-store' ),
+				self::url( array( 'tab' => 'sources' ) )
+			);
 		}
 	}
 

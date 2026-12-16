@@ -887,6 +887,24 @@
 		);
 	}
 
+	/* Close overflow menus with Escape and return focus to the trigger ---- */
+	document.addEventListener(
+		'keydown',
+		function (e) {
+			if ('Escape' !== e.key) {
+				return;
+			}
+			$$( '.wps-menu[open]' ).forEach(
+				function (m) {
+					var trigger = m.querySelector( 'summary' );
+					m.removeAttribute( 'open' );
+					if (trigger) {
+						trigger.focus(); }
+				}
+			);
+		}
+	);
+
 	/* Close overflow menus on outside click ------------------------------ */
 	document.addEventListener(
 		'click',
