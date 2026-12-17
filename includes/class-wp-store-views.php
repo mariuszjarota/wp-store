@@ -517,14 +517,14 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function sync_overlay() {
-		echo '<div class="wps-sync" role="status" aria-live="polite" aria-busy="true"><div class="wps-sync-card">';
+		echo '<div class="wps wps-sync" role="status" aria-live="polite" aria-busy="true"><div class="wps-sync-card">';
 		echo '<span class="wps-spinner" aria-hidden="true"></span>';
 		$initial = WP_Store_Sources::needs_initial_catalog_sync();
 		$title   = $initial ? __( 'Pobieranie katalogu z GitHub…', 'wp-store' ) : __( 'Odświeżanie katalogu GitHub…', 'wp-store' );
 		$copy    = $initial
 			? __( 'Przygotowujemy Twoje źródła. Dzięki temu kolejne wizyty będą natychmiastowe.', 'wp-store' )
 			: __( 'Sprawdzamy źródła i pobieramy najnowsze wersje. Synchronizacja nie wymaga ręcznego czyszczenia pamięci podręcznej.', 'wp-store' );
-		echo '<h2>' . esc_html( $title ) . '</h2>';
+		echo '<h2 id="wps-sync-title">' . esc_html( $title ) . '</h2>';
 		echo '<p class="wps-sync-text">' . esc_html( $copy ) . '</p>';
 		echo '<div class="wps-progress" aria-hidden="true"><span></span></div>';
 		echo '<p class="wps-sync-count"></p>';
