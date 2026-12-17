@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.13.1
+Stable tag: 2.0.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,13 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 2.0.0 =
+* Rebuild the interface: grouped navigation, marketplace style, source switcher with an optional GitHub publisher drop-down.
+* Add a full-screen operation overlay with progress and recoverable errors for installs, updates and Update all.
+* Add catalog categories and sorting, a redesigned app details panel, Installed filters and a live Updates status panel.
+* Fix the WordPress.org source switch, which previously showed GitHub entries only.
+* Breaking: interface markup, CSS classes and some query arguments changed; update custom CSS or bookmarks that relied on them.
 
 = 1.13.1 =
 * Fix WP Store self-update detection using the exact installed plugin basename and plugin-header version.

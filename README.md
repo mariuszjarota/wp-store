@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=1.13.1 -->
+<!-- WP_STORE_VERSION=2.0.0 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,16 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 2.0.0
+
+- Rebuilt interface: grouped left navigation, violet marketplace style, source switcher with an optional GitHub publisher drop-down, and accessible skip link and live regions.
+- Full-screen operation overlay with progress and recoverable errors for installs, updates and Update all.
+- Discovery: categories (curated WordPress.org tags plus real GitHub topics) and sorting (Polecane, Popularne, Ostatnio aktualizowane) that survive source switches and pagination.
+- New app details panel with source badge, statistics reported by the source, sections and category links.
+- Installed: Plugins/Themes switch and status filters; Updates: live status panel with progress counters.
+- Fix: the WordPress.org source switch showed GitHub entries only.
+- Breaking: the interface markup, CSS classes and some query arguments changed (`publisher` select removed, `kind`, `status`, `tag`, `sort` added). Update any custom CSS or bookmarks that depended on them.
 
 ## What's new in 1.13.1
 
