@@ -803,99 +803,32 @@
 	);
 
 	/* Catalog synchronisation ------------------------------------------- */
-	var sync = $( '.wps-sync' );
-	if (sync) {
-		var bar       = $( '.wps-progress span', sync );
-		var count     = $( '.wps-sync-count', sync );
-		var alertBox  = $( '.wps-sync-alert', sync );
-		var errBox    = $( '.wps-sync-error', sync );
-		var retryText = $( '.wps-sync-retrytext', sync );
-		var actions   = $( '.wps-sync-actions', sync );
-		var retry     = $( '.wps-sync-retry', sync );
-		var dismiss   = $( '.wps-sync-dismiss', sync );
-		var step      = 0;
-		var failures  = 0;
-		var timer     = null;
-		var inerted   = [];
-		var stop      = function () {
+	var syncBoot = $( '.wps-sync-boot' );
+	if (syncBoot && operations) {
+		var step     = 0;
+		var failures = 0;
+		var timer    = null;
+		var stop     = function () {
 			if (timer) {
 				window.clearInterval( timer ); timer = null; }
 		};
-
-		/*
-		 * The overlay hides the whole screen, so the content behind it must not be
-		 * reachable by keyboard or screen reader either. Move it to <body>, make the
-		 * other body children inert (already inert nodes are left alone) and put
-		 * the focus inside it.
-		 */
-		var release = function () {
-			stop();
-			inerted.forEach(
-				function (node) {
-					node.removeAttribute( 'inert' ); }
-			);
-			inerted = [];
-			sync.remove();
-		};
-		document.body.appendChild( sync );
-		Array.prototype.forEach.call(
-			document.body.children,
-			function (node) {
-				if (node !== sync && ! node.hasAttribute( 'inert' )) {
-					node.setAttribute( 'inert', '' );
-					inerted.push( node );
-				}
+		var syncOp   = operations.acquire(
+			{
+				title: syncBoot.getAttribute( 'data-title' ) || '',
+				status: syncBoot.getAttribute( 'data-text' ) || '',
+				trigger: document.body,
+				onRelease: stop
 			}
 		);
-		sync.setAttribute( 'tabindex', '-1' );
-		sync.focus();
-
-		var showError = function (on) {
-			sync.classList.toggle( 'is-error', on );
-			alertBox.hidden = ! on;
-			actions.hidden  = ! on;
-			sync.setAttribute( 'aria-busy', on ? 'false' : 'true' );
-			sync.setAttribute( 'role', on ? 'alertdialog' : 'status' );
-			if (on) {
-				sync.setAttribute( 'aria-modal', 'true' );
-				sync.setAttribute( 'aria-labelledby', 'wps-sync-title' );
-				retry.focus();
-			} else {
-				sync.removeAttribute( 'aria-modal' );
-				sync.removeAttribute( 'aria-labelledby' );
-			}
-		};
-		dismiss.addEventListener( 'click', release );
-		sync.addEventListener(
-			'keydown',
-			function (e) {
-				if ('Escape' === e.key && ! actions.hidden) {
-					release();
-				} else if ('Tab' === e.key) {
-					var controls = actions.hidden ? [] : [retry, dismiss];
-					if ( ! controls.length) {
-						e.preventDefault();
-						return;
-					}
-					var first = controls[0];
-					var last  = controls[controls.length - 1];
-					if (e.shiftKey && document.activeElement === first) {
-						e.preventDefault(); last.focus();
-					} else if ( ! e.shiftKey && document.activeElement === last) {
-						e.preventDefault(); first.focus();
-					}
-				}
-			}
-		);
+		var run      = null;
 		/* Wait 3 s, then 6, 12, 24 ... never more than 3 minutes. */
 		var scheduleRetry = function (text) {
 			var wait  = Math.min( 180, 3 * Math.pow( 2, failures ) );
 			failures += 1;
 			stop();
-			errBox.textContent = text;
-			showError( true );
-			var tick = function () {
-				retryText.textContent = fmt( t.retryIn, [wait] );
+			var tick  = function () {
+				syncOp.fail( text + ' ' + fmt( t.retryIn, [wait] ), { label: t.syncRetry, onClick: function () {
+					stop(); run(); } } );
 				if (wait <= 0) {
 					stop(); run(); return; }
 				wait -= 1;
@@ -903,17 +836,20 @@
 			tick();
 			timer = window.setInterval( tick, 1000 );
 		};
-		var run           = function () {
+		run           = function () {
 			stop();
+			if ( ! syncOp.isActive()) {
+				return; }
+			syncOp.resume( syncBoot.getAttribute( 'data-text' ) || '' );
 			if (step > 200) {
-				errBox.textContent    = t.syncFailed;
-				retryText.textContent = '';
-				showError( true );
+				syncOp.fail( t.syncFailed, { label: t.syncRetry, onClick: function () {
+					run(); } } );
 				return;
 			}
-			showError( false );
 			post( 'wp_store_sync_catalog', { step: step } ).then(
 				function (res) {
+					if ( ! syncOp.isActive()) {
+						return; }
 					if ( ! res.success) {
 						scheduleRetry( res.data && res.data.message && res.data.message !== t.failed ? res.data.message : t.syncFailed );
 						return;
@@ -921,22 +857,21 @@
 					failures = 0;
 					var d    = res.data;
 					if (d.total > 0) {
-						bar.style.width   = Math.min( 100, Math.round( 100 * d.processed / d.total ) ) + '%';
-						count.textContent = fmt( t.syncing, [d.processed, d.total] );
+						syncOp.update( { status: fmt( t.syncing, [d.processed, d.total] ), current: d.processed, total: d.total } );
 					}
 					if (d.done) {
-						window.location.reload(); return; }
+						syncOp.release();
+						window.location.reload();
+						return;
+					}
 					step += 1;
 					run();
 				}
 			);
 		};
-		retry.addEventListener(
-			'click',
-			function () {
-				run(); }
-		);
-		run();
+		if (syncOp) {
+			run();
+		}
 	}
 
 	/* Source order: drag and drop with autosave -------------------------- */

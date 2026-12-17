@@ -63,7 +63,7 @@
 		/**
 		 * Acquire the exclusive operation lock and show the overlay.
 		 *
-		 * @param {Object} spec title, status, trigger (focus is restored here), cancel (optional callback).
+		 * @param {Object} spec title, status, trigger (focus is restored here), cancel and onRelease (optional callbacks).
 		 * @return {Object|null} Handle, or null when another operation holds the lock.
 		 */
 		function acquire(spec) {
@@ -88,6 +88,7 @@
 			var cancelled = false;
 			var released  = false;
 			var failed    = false;
+			var recovery  = null;
 			var inerted   = [];
 
 			overlay.id = id;
@@ -252,26 +253,60 @@
 				 * @param {Object} recovery Optional { label, href } recovery link.
 				 * @return {void}
 				 */
-				fail: function (message, recovery) {
-					if (released || failed) {
+				fail: function (message, action) {
+					if (released) {
+						return;
+					}
+					errorBox.textContent = message || text( 'opFailed', 'Operacja nie powiodła się.' );
+					if (failed) {
 						return;
 					}
 					failed = true;
 					overlay.classList.add( 'is-error' );
 					track.hidden         = true;
 					status.textContent   = '';
-					errorBox.textContent = message || text( 'opFailed', 'Operacja nie powiodła się.' );
 					errorBox.hidden      = false;
 					if (cancelBtn) {
 						cancelBtn.hidden = true;
 					}
-					if (recovery && recovery.href && recovery.label) {
-						var link  = el( 'a', 'wps-btn wps-btn--update wps-op-recovery', recovery.label );
-						link.href = recovery.href;
-						actions.insertBefore( link, closeBtn );
+					if (action && action.label && action.href) {
+						recovery      = el( 'a', 'wps-btn wps-btn--update wps-op-recovery', action.label );
+						recovery.href = action.href;
+					} else if (action && action.label && 'function' === typeof action.onClick) {
+						recovery      = el( 'button', 'wps-btn wps-btn--update wps-op-recovery', action.label );
+						recovery.type = 'button';
+						recovery.addEventListener( 'click', action.onClick );
+					}
+					if (recovery) {
+						actions.insertBefore( recovery, closeBtn );
 					}
 					closeBtn.hidden = false;
-					closeBtn.focus();
+					( recovery && 'BUTTON' === recovery.tagName ? recovery : closeBtn ).focus();
+				},
+				/**
+				 * Leave the failure state, e.g. when the user retries the same operation.
+				 *
+				 * @param {string} next Status text shown while the operation runs again.
+				 * @return {void}
+				 */
+				resume: function (next) {
+					if (released || ! failed) {
+						return;
+					}
+					failed = false;
+					overlay.classList.remove( 'is-error' );
+					errorBox.hidden = true;
+					track.hidden    = false;
+					closeBtn.hidden = true;
+					if (recovery && recovery.parentNode) {
+						recovery.parentNode.removeChild( recovery );
+					}
+					recovery = null;
+					if (cancelBtn) {
+						cancelBtn.hidden = false;
+					}
+					status.textContent = next || '';
+					dialog.focus();
 				},
 				/**
 				 * Release the lock. Safe to call more than once.
@@ -283,6 +318,14 @@
 						return;
 					}
 					released = true;
+					if ('function' === typeof spec.onRelease) {
+						try {
+							spec.onRelease();
+						} catch (e) {
+							// A broken callback must never keep the page locked.
+							void e;
+						}
+					}
 					doc.removeEventListener( 'keydown', onKeydown, true );
 					doc.removeEventListener( 'click', onOutside, true );
 					doc.removeEventListener( 'focusin', onOutside, true );

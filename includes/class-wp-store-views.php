@@ -512,25 +512,18 @@ final class WP_Store_Views {
 	}
 
 	/**
-	 * First-sync overlay with progress.
+	 * Marker that starts the catalog synchronisation in the shared operation overlay.
 	 *
 	 * @return void
 	 */
 	private static function sync_overlay() {
-		echo '<div class="wps wps-sync" role="status" aria-live="polite" aria-busy="true"><div class="wps-sync-card">';
-		echo '<span class="wps-spinner" aria-hidden="true"></span>';
 		$initial = WP_Store_Sources::needs_initial_catalog_sync();
 		$title   = $initial ? __( 'Pobieranie katalogu z GitHub…', 'wp-store' ) : __( 'Odświeżanie katalogu GitHub…', 'wp-store' );
 		$copy    = $initial
 			? __( 'Przygotowujemy Twoje źródła. Dzięki temu kolejne wizyty będą natychmiastowe.', 'wp-store' )
 			: __( 'Sprawdzamy źródła i pobieramy najnowsze wersje. Synchronizacja nie wymaga ręcznego czyszczenia pamięci podręcznej.', 'wp-store' );
-		echo '<h2 id="wps-sync-title">' . esc_html( $title ) . '</h2>';
-		echo '<p class="wps-sync-text">' . esc_html( $copy ) . '</p>';
-		echo '<div class="wps-progress" aria-hidden="true"><span></span></div>';
-		echo '<p class="wps-sync-count"></p>';
-		echo '<div class="wps-sync-alert" hidden><span class="wps-sync-alert-icon" aria-hidden="true">!</span><div><strong class="wps-sync-error"></strong><span class="wps-sync-retrytext"></span></div></div>';
-		echo '<div class="wps-sync-actions" hidden><button type="button" class="wps-btn wps-btn--update wps-sync-retry">' . esc_html__( 'Spróbuj teraz', 'wp-store' ) . '</button><button type="button" class="wps-btn wps-btn--soft wps-sync-dismiss">' . esc_html__( 'Zamknij', 'wp-store' ) . '</button></div>';
-		echo '</div></div>';
+		// Rendered by the shared operation overlay (assets/operations.js); this node only carries the copy.
+		echo '<div class="wps-sync-boot" hidden data-title="' . esc_attr( $title ) . '" data-text="' . esc_attr( $copy ) . '"></div>';
 	}
 
 	/**

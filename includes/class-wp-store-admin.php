@@ -176,6 +176,7 @@ final class WP_Store_Admin {
 					'syncing'          => __( 'Pobrano %1$s z %2$s repozytoriów', 'wp-store' ),
 					/* translators: %s: seconds until the next automatic retry. */
 					'retryIn'          => __( 'Ponowienie za %s s…', 'wp-store' ),
+					'syncRetry'        => __( 'Spróbuj teraz', 'wp-store' ),
 					'syncFailed'       => __( 'Nie udało się pobrać katalogu GitHub.', 'wp-store' ),
 					'saved'            => __( 'Zapisano kolejność.', 'wp-store' ),
 					/* translators: %s: GitHub login. */

@@ -386,3 +386,48 @@ test( 'without operations.js the actions still work with their busy states', asy
 	assert.equal( window.document.querySelector( '.wps-op' ), null );
 	assert.equal( btn.disabled, false );
 } );
+
+test( 'a failed operation can resume, which removes the error and the retry action', () => {
+	const { ops, overlay } = boot();
+	let clicks = 0;
+	const op = ops.acquire( { title: 'T', status: 'S' } );
+	op.fail( 'Błąd', { label: 'Ponów', onClick: () => clicks++ } );
+	const retry = overlay().querySelector( '.wps-op-recovery' );
+	assert.equal( retry.tagName, 'BUTTON' );
+	retry.click();
+	assert.equal( clicks, 1 );
+	op.resume( 'Znowu' );
+	assert.equal( op.isFailed(), false );
+	assert.equal( overlay().querySelector( '.wps-op-recovery' ), null );
+	assert.equal( overlay().querySelector( '.wps-op-error' ).hidden, true );
+	assert.equal( overlay().querySelector( '.wps-op-status' ).textContent, 'Znowu' );
+	assert.equal( overlay().querySelector( '.wps-op-close' ).hidden, true );
+} );
+
+test( 'failing again while failed only replaces the message', () => {
+	const { ops, overlay } = boot();
+	const op = ops.acquire( { title: 'T' } );
+	op.fail( 'Pierwszy', { label: 'Ponów', onClick: () => {} } );
+	op.fail( 'Drugi' );
+	assert.equal( overlay().querySelector( '.wps-op-error' ).textContent, 'Drugi' );
+	assert.equal( overlay().querySelectorAll( '.wps-op-recovery' ).length, 1 );
+} );
+
+test( 'onRelease runs once, and a throwing callback still releases the lock', () => {
+	const { ops, overlay, wrap } = boot();
+	let runs = 0;
+	const op = ops.acquire( { title: 'T', onRelease: () => { runs++; throw new Error( 'boom' ); } } );
+	op.release();
+	op.release();
+	assert.equal( runs, 1 );
+	assert.equal( overlay(), null );
+	assert.equal( wrap().hasAttribute( 'inert' ), false );
+	assert.ok( ops.acquire( { title: 'Again' } ), 'the lock is free again' );
+} );
+
+test( 'resume without a failure does nothing', () => {
+	const { ops, overlay } = boot();
+	const op = ops.acquire( { title: 'T', status: 'Praca' } );
+	op.resume( 'Inne' );
+	assert.equal( overlay().querySelector( '.wps-op-status' ).textContent, 'Praca' );
+} );
