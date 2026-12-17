@@ -453,3 +453,13 @@ body.wps-op-open{overflow:hidden}
 .wps-sheet .wps-facts dt{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500}
 .wps-sheet .wps-facts dd{margin:0;font-size:13.5px;text-align:right}
 @media (max-width:600px){.wps-sheet-head{flex-direction:column;align-items:flex-start}.wps-sheet-stats li{flex-basis:45%;border-right:0}}
+
+/* Installed: kind switch, status filter */
+.wps-count{display:inline-block;min-width:18px;margin-left:4px;padding:0 6px;border-radius:999px;background:rgba(91,61,245,.12);color:var(--wps-blue);font-size:11px;font-weight:700;text-align:center}
+.wps-cat.is-active .wps-count{background:rgba(255,255,255,.25);color:#fff}
+.wps-seg .wps-chip.is-active .wps-count{background:var(--wps-fill)}
+.wps-cats--static{margin:0 0 22px;flex-wrap:wrap;overflow:visible}
+.wps-list-row{transition:background var(--wps-fast)}
+.wps-list-row:hover{background:rgba(91,61,245,.04)}
+.wps-list-row.is-unassigned{box-shadow:inset 3px 0 0 var(--wps-orange)}
+.wps-list-row:target{background:var(--wps-warn-bg)}
