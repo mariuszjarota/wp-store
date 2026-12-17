@@ -1586,7 +1586,14 @@ final class WP_Store_Views {
 		foreach ( $unassigned_plugins as $resource ) {
 			/* translators: %s: resource type (plugin or theme). */
 			$type_label = 'plugin' === $resource['type'] ? __( 'wtyczka', 'wp-store' ) : __( 'motyw', 'wp-store' );
-			echo '<li><a href="#' . esc_attr( $resource['id'] ) . '">' . esc_html( $resource['name'] . ' (' . $type_label . ')' ) . '</a></li>';
+			echo '<li><a href="' . esc_url(
+				self::url(
+					array(
+						'tab'  => 'installed',
+						'kind' => 'plugin' === $resource['type'] ? 'plugins' : 'themes',
+					)
+				) . '#' . $resource['id']
+			) . '">' . esc_html( $resource['name'] . ' (' . $type_label . ')' ) . '</a></li>';
 		}
 		echo '</ul></div></div>';
 	}
@@ -1752,10 +1759,36 @@ final class WP_Store_Views {
 			$unassigned_index[ $resource['type'] . ':' . $resource['file'] ] = $resource;
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view filter.
+		$kind = isset( $_GET['kind'] ) && 'themes' === sanitize_key( wp_unslash( $_GET['kind'] ) ) ? 'themes' : 'plugins';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view filter.
+		$status = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
+		$status = in_array( $status, array( 'active', 'inactive', 'update' ), true ) ? $status : '';
+
 		self::render_unassigned_notice( $unassigned );
 
-		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Wtyczki', 'wp-store' ) . '</h2><ul class="wps-list">';
-		foreach ( $plugins as $file => $plugin ) {
+		$counts = self::installed_counts( $plugins, $themes );
+		self::installed_controls( $kind, $status, $counts );
+
+		if ( 0 === $counts[ $kind ][ '' === $status ? 'all' : $status ] ) {
+			self::empty_state(
+				'search',
+				__( 'Nic do pokazania', 'wp-store' ),
+				__( 'Żadna pozycja nie spełnia wybranego filtra.', 'wp-store' ),
+				__( 'Pokaż wszystkie', 'wp-store' ),
+				self::url(
+					array(
+						'tab'  => 'installed',
+						'kind' => $kind,
+					)
+				)
+			);
+		}
+
+		if ( 'plugins' === $kind && $counts['plugins'][ '' === $status ? 'all' : $status ] > 0 ) {
+			echo '<section class="wps-group"><h2 class="wps-group-title screen-reader-text">' . esc_html__( 'Wtyczki', 'wp-store' ) . '</h2><ul class="wps-list">';
+		}
+		foreach ( 'plugins' === $kind ? $plugins : array() as $file => $plugin ) {
 			$mapping    = self::plugin_update_mapping( $file );
 			$slug       = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
 			$is_blocked = in_array( $file, WP_Store_Updater::blocked(), true );
@@ -1771,6 +1804,9 @@ final class WP_Store_Views {
 			}
 			$state   = self::installed_index( 'plugin' );
 			$info    = self::installed_plugin_state( $file, $slug, $state );
+			if ( ! self::installed_matches( $status, is_plugin_active( $file ), ! empty( $info['update'] ) ) ) {
+				continue;
+			}
 			$warning = isset( $unassigned_index[ 'plugin:' . $file ] ) ? $unassigned_index[ 'plugin:' . $file ] : null;
 			$row_id  = $warning ? $warning['id'] : '';
 			echo '<li class="wps-list-row' . ( $warning ? ' is-unassigned' : '' ) . '"' . ( $warning ? ' id="' . esc_attr( $row_id ) . '"' : '' ) . '>';
@@ -1787,10 +1823,14 @@ final class WP_Store_Views {
 			self::overflow_menu( 'plugin', $file, $mapping, $slug, $file === $self_file );
 			echo '</div></li>';
 		}
-		echo '</ul></section>';
+		if ( 'plugins' === $kind && $counts['plugins'][ '' === $status ? 'all' : $status ] > 0 ) {
+			echo '</ul></section>';
+		}
 
-		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Motywy', 'wp-store' ) . '</h2><ul class="wps-list">';
-		foreach ( $themes as $stylesheet => $theme ) {
+		if ( 'themes' === $kind && $counts['themes'][ '' === $status ? 'all' : $status ] > 0 ) {
+			echo '<section class="wps-group"><h2 class="wps-group-title screen-reader-text">' . esc_html__( 'Motywy', 'wp-store' ) . '</h2><ul class="wps-list">';
+		}
+		foreach ( 'themes' === $kind ? $themes : array() as $stylesheet => $theme ) {
 			$mapping = null;
 			foreach ( WP_Store_Manifest::all() as $item ) {
 				if ( isset( $item['type'], $item['stylesheet'] ) && 'theme' === $item['type'] && $item['stylesheet'] === $stylesheet ) {
@@ -1817,6 +1857,9 @@ final class WP_Store_Views {
 				$preferred = WP_Store_Sources::preferred_repo( $stylesheet, 'theme' );
 				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : (string) $theme->get_screenshot();
 			}
+			if ( ! self::installed_matches( $status, $active, ! empty( $info['update'] ) ) ) {
+				continue;
+			}
 			$warning = isset( $unassigned_index[ 'theme:' . $stylesheet ] ) ? $unassigned_index[ 'theme:' . $stylesheet ] : null;
 			echo '<li class="wps-list-row' . ( $warning ? ' is-unassigned' : '' ) . '"' . ( $warning ? ' id="' . esc_attr( $warning['id'] ) . '"' : '' ) . '>';
 			self::app_icon( (string) $theme->get( 'Name' ), $image, 'wps-icon--sm' );
@@ -1836,7 +1879,116 @@ final class WP_Store_Views {
 			self::overflow_menu( 'theme', $stylesheet, $mapping, $key, $active );
 			echo '</div></li>';
 		}
-		echo '</ul></section>';
+		if ( 'themes' === $kind && $counts['themes'][ '' === $status ? 'all' : $status ] > 0 ) {
+			echo '</ul></section>';
+		}
+	}
+
+	/**
+	 * Whether a resource passes the status filter of the Installed screen.
+	 *
+	 * @param string $status Filter: empty, active, inactive or update.
+	 * @param bool   $active Whether the resource is active.
+	 * @param bool   $update Whether an update is available.
+	 * @return bool
+	 */
+	private static function installed_matches( $status, $active, $update ) {
+		if ( 'active' === $status ) {
+			return $active;
+		}
+		if ( 'inactive' === $status ) {
+			return ! $active;
+		}
+		if ( 'update' === $status ) {
+			return $update;
+		}
+		return true;
+	}
+
+	/**
+	 * Count installed resources per kind and status filter.
+	 *
+	 * @param array $plugins Installed plugins keyed by file.
+	 * @param array $themes  Installed themes keyed by stylesheet.
+	 * @return array kind => (all, active, inactive, update).
+	 */
+	private static function installed_counts( $plugins, $themes ) {
+		$counts = array(
+			'plugins' => array(
+				'all'      => 0,
+				'active'   => 0,
+				'inactive' => 0,
+				'update'   => 0,
+			),
+			'themes'  => array(
+				'all'      => 0,
+				'active'   => 0,
+				'inactive' => 0,
+				'update'   => 0,
+			),
+		);
+		$tally  = static function ( $kind, $active, $update ) use ( &$counts ) {
+			++$counts[ $kind ]['all'];
+			++$counts[ $kind ][ $active ? 'active' : 'inactive' ];
+			if ( $update ) {
+				++$counts[ $kind ]['update'];
+			}
+		};
+		$state  = self::installed_index( 'plugin' );
+		foreach ( array_keys( $plugins ) as $file ) {
+			$slug = '.' === dirname( $file ) ? sanitize_title( basename( $file, '.php' ) ) : sanitize_title( dirname( $file ) );
+			$info = self::installed_plugin_state( $file, $slug, $state );
+			$tally( 'plugins', is_plugin_active( $file ), ! empty( $info['update'] ) );
+		}
+		$state = self::installed_index( 'theme' );
+		foreach ( array_keys( $themes ) as $stylesheet ) {
+			$key = sanitize_title( $stylesheet );
+			$tally( 'themes', get_stylesheet() === $stylesheet, ! empty( $state[ $key ]['update'] ) );
+		}
+		return $counts;
+	}
+
+	/**
+	 * Plugin/theme switcher and status filter of the Installed screen.
+	 *
+	 * @param string $kind   plugins or themes.
+	 * @param string $status Active status filter.
+	 * @param array  $counts Result of installed_counts().
+	 * @return void
+	 */
+	private static function installed_controls( $kind, $status, $counts ) {
+		echo '<div class="wps-toolbar"><div class="wps-chips wps-seg" role="group" aria-label="' . esc_attr__( 'Rodzaj', 'wp-store' ) . '">';
+		foreach ( array(
+			'plugins' => __( 'Wtyczki', 'wp-store' ),
+			'themes'  => __( 'Motywy', 'wp-store' ),
+		) as $key => $label ) {
+			echo '<a class="wps-chip' . ( $kind === $key ? ' is-active' : '' ) . '"' . ( $kind === $key ? ' aria-current="true"' : '' ) . ' href="' . esc_url(
+				self::url(
+					array(
+						'tab'  => 'installed',
+						'kind' => $key,
+					)
+				)
+			) . '">' . esc_html( $label ) . ' <span class="wps-count">' . esc_html( (string) $counts[ $key ]['all'] ) . '</span></a>';
+		}
+		echo '</div></div>';
+		echo '<div class="wps-cats wps-cats--static" role="group" aria-label="' . esc_attr__( 'Status', 'wp-store' ) . '">';
+		foreach ( array(
+			''         => array( 'all', __( 'Wszystkie', 'wp-store' ) ),
+			'active'   => array( 'active', __( 'Aktywne', 'wp-store' ) ),
+			'inactive' => array( 'inactive', __( 'Nieaktywne', 'wp-store' ) ),
+			'update'   => array( 'update', __( 'Do aktualizacji', 'wp-store' ) ),
+		) as $filter => $def ) {
+			$args = array(
+				'tab'  => 'installed',
+				'kind' => $kind,
+			);
+			if ( '' !== $filter ) {
+				$args['status'] = $filter;
+			}
+			echo '<a class="wps-cat' . ( $status === $filter ? ' is-active' : '' ) . '"' . ( $status === $filter ? ' aria-current="true"' : '' ) . ' href="' . esc_url( self::url( $args ) ) . '">' . esc_html( $def[1] ) . ' <span class="wps-count">' . esc_html( (string) $counts[ $kind ][ $def[0] ] ) . '</span></a>';
+		}
+		echo '</div>';
 	}
 
 	/**
@@ -2422,9 +2574,6 @@ final class WP_Store_Views {
 
 		echo '<form class="wps-settings" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_settings">';
 		wp_nonce_field( 'wp_store_settings' );
-
-		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Katalog', 'wp-store' ) . '</h2><div class="wps-card">';
-		echo '</div></section>';
 
 		$interval = isset( $settings['check_interval'] ) ? absint( $settings['check_interval'] ) : 15;
 		echo '<section class="wps-group"><h2 class="wps-group-title">' . esc_html__( 'Aktualizacje GitHub', 'wp-store' ) . '</h2><div class="wps-card">';
