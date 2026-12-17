@@ -816,20 +816,76 @@
 		var step      = 0;
 		var failures  = 0;
 		var timer     = null;
+		var inerted   = [];
 		var stop      = function () {
 			if (timer) {
 				window.clearInterval( timer ); timer = null; }
 		};
+
+		/*
+		 * The overlay hides the whole screen, so the content behind it must not be
+		 * reachable by keyboard or screen reader either. Move it to <body>, make the
+		 * other body children inert (already inert nodes are left alone) and put
+		 * the focus inside it.
+		 */
+		var release   = function () {
+			stop();
+			inerted.forEach(
+				function (node) {
+					node.removeAttribute( 'inert' ); }
+			);
+			inerted = [];
+			sync.remove();
+		};
+		document.body.appendChild( sync );
+		Array.prototype.forEach.call(
+			document.body.children,
+			function (node) {
+				if (node !== sync && ! node.hasAttribute( 'inert' )) {
+					node.setAttribute( 'inert', '' );
+					inerted.push( node );
+				}
+			}
+		);
+		sync.setAttribute( 'tabindex', '-1' );
+		sync.focus();
+
 		var showError = function (on) {
 			sync.classList.toggle( 'is-error', on );
 			alertBox.hidden = ! on;
 			actions.hidden  = ! on;
 			sync.setAttribute( 'aria-busy', on ? 'false' : 'true' );
+			sync.setAttribute( 'role', on ? 'alertdialog' : 'status' );
+			if (on) {
+				sync.setAttribute( 'aria-modal', 'true' );
+				sync.setAttribute( 'aria-labelledby', 'wps-sync-title' );
+				retry.focus();
+			} else {
+				sync.removeAttribute( 'aria-modal' );
+				sync.removeAttribute( 'aria-labelledby' );
+			}
 		};
-		dismiss.addEventListener(
-			'click',
-			function () {
-				stop(); sync.remove(); }
+		dismiss.addEventListener( 'click', release );
+		sync.addEventListener(
+			'keydown',
+			function (e) {
+				if ('Escape' === e.key && ! actions.hidden) {
+					release();
+				} else if ('Tab' === e.key) {
+					var controls = actions.hidden ? [] : [retry, dismiss];
+					if ( ! controls.length) {
+						e.preventDefault();
+						return;
+					}
+					var first = controls[0];
+					var last  = controls[controls.length - 1];
+					if (e.shiftKey && document.activeElement === first) {
+						e.preventDefault(); last.focus();
+					} else if ( ! e.shiftKey && document.activeElement === last) {
+						e.preventDefault(); first.focus();
+					}
+				}
+			}
 		);
 		/* Wait 3 s, then 6, 12, 24 ... never more than 3 minutes. */
 		var scheduleRetry = function (text) {
