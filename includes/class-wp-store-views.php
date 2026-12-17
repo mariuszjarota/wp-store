@@ -1802,8 +1802,8 @@ final class WP_Store_Views {
 				$preferred = WP_Store_Sources::preferred_repo( $slug, 'plugin' );
 				$image     = $preferred && isset( $preferred['image'] ) ? $preferred['image'] : '';
 			}
-			$state   = self::installed_index( 'plugin' );
-			$info    = self::installed_plugin_state( $file, $slug, $state );
+			$state = self::installed_index( 'plugin' );
+			$info  = self::installed_plugin_state( $file, $slug, $state );
 			if ( ! self::installed_matches( $status, is_plugin_active( $file ), ! empty( $info['update'] ) ) ) {
 				continue;
 			}

@@ -27,15 +27,15 @@ final class WP_Store_Installed_Screen_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_options']    = array( 'active_plugins' => array( 'a/a.php', 'b/b.php' ) );
-		$GLOBALS['wp_store_test_transients'] = array();
-		$GLOBALS['wp_store_test_stylesheet'] = 'dark';
-		$GLOBALS['wp_store_test_themes']     = array(
+		$GLOBALS['wp_store_test_options']         = array( 'active_plugins' => array( 'a/a.php', 'b/b.php' ) );
+		$GLOBALS['wp_store_test_transients']      = array();
+		$GLOBALS['wp_store_test_stylesheet']      = 'dark';
+		$GLOBALS['wp_store_test_themes']          = array(
 			'dark'  => 'Dark',
 			'light' => 'Light',
 		);
 		$GLOBALS['wp_store_test_site_transients'] = array();
-		$_GET                                = array();
+		$_GET                                     = array();
 	}
 
 	/**
