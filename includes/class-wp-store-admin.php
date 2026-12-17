@@ -192,6 +192,12 @@ final class WP_Store_Admin {
 					'privateRepo'   => __( 'Prywatne repozytorium', 'wp-store' ),
 					'openRepo'      => __( 'Otwórz stronę projektu', 'wp-store' ),
 					'noDesc'        => __( 'Brak opisu.', 'wp-store' ),
+					'notGiven'      => __( 'Nie podano', 'wp-store' ),
+					'installedVersion' => __( 'Zainstalowana wersja', 'wp-store' ),
+					'githubStars'   => __( 'Gwiazdki', 'wp-store' ),
+					'ratings'       => __( 'ocen', 'wp-store' ),
+					'fromWporg'     => __( 'WordPress.org', 'wp-store' ),
+					'fromGithub'    => __( 'GitHub', 'wp-store' ),
 					'native'        => __( 'Otwórz natywny ekran aktualizacji WordPress', 'wp-store' ),
 					/* translators: 1: number of updated items, 2: number of failed items. */
 					'bulkResult'    => __( 'Zaktualizowano: %1$s, nie powiodło się: %2$s', 'wp-store' ),

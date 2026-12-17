@@ -539,14 +539,15 @@ final class WP_Store_Views {
 	 * @return void
 	 */
 	private static function sheet() {
-		echo '<dialog class="wps-sheet" id="wps-sheet" aria-labelledby="wps-sheet-name"><div class="wps-sheet-inner">';
+		echo '<dialog class="wps-sheet" id="wps-sheet" aria-labelledby="wps-sheet-name" aria-describedby="wps-sheet-desc"><div class="wps-sheet-inner">';
 		echo '<button type="button" class="wps-sheet-close" data-wps-close aria-label="' . esc_attr__( 'Zamknij', 'wp-store' ) . '">';
 		self::icon( 'close' );
 		echo '</button>';
-		echo '<header class="wps-sheet-head"><div data-slot="icon"></div><div class="wps-sheet-title"><h2 id="wps-sheet-name" data-slot="name"></h2><p data-slot="author"></p><div class="wps-sheet-action" data-slot="action"></div></div></header>';
-		echo '<dl class="wps-facts" data-slot="facts"></dl>';
-		echo '<p class="wps-sheet-desc" data-slot="desc"></p>';
-		echo '<div class="wps-tags" data-slot="tags"></div>';
+		echo '<header class="wps-sheet-head"><div data-slot="icon"></div><div class="wps-sheet-title"><h2 id="wps-sheet-name" data-slot="name"></h2><p data-slot="author"></p><p class="wps-sheet-badge" data-slot="badge"></p><div class="wps-sheet-action" data-slot="action"></div></div></header>';
+		echo '<ul class="wps-sheet-stats" data-slot="stats"></ul>';
+		echo '<section class="wps-sheet-section"><h3>' . esc_html__( 'Opis', 'wp-store' ) . '</h3><p class="wps-sheet-desc" id="wps-sheet-desc" data-slot="desc"></p></section>';
+		echo '<section class="wps-sheet-section" data-slot="tagsection"><h3>' . esc_html__( 'Kategorie', 'wp-store' ) . '</h3><div class="wps-tags" data-slot="tags"></div></section>';
+		echo '<section class="wps-sheet-section"><h3>' . esc_html__( 'Informacje', 'wp-store' ) . '</h3><dl class="wps-facts" data-slot="facts"></dl></section>';
 		echo '<p class="wps-sheet-links" data-slot="links"></p>';
 		echo '</div></dialog>';
 	}
@@ -1216,15 +1217,18 @@ final class WP_Store_Views {
 			'versionStatusLabel' => 'installed' === $version_status ? __( 'Zainstalowana', 'wp-store' ) : ( 'available' === $version_status ? __( 'W repozytorium', 'wp-store' ) : '' ),
 			'installedVersion'   => ! empty( $state['installed'] ) && isset( $state['version'] ) ? (string) $state['version'] : '',
 			'description'        => wp_strip_all_tags( (string) $item['description'] ),
-			'tags'               => array_slice( array_map( 'strval', (array) $item['tags'] ), 0, 8 ),
+			'tags'               => self::sheet_tags( $item, $type ),
 			'source'             => $source_label,
+			'sourceKind'         => 'wordpress.org' === $item['source'] ? 'wordpress.org' : 'github',
 			'private'            => ! empty( $item['private'] ),
 			'url'                => isset( $item['url'] ) ? (string) $item['url'] : '',
 			'installs'           => isset( $item['active_installs'] ) ? (int) $item['active_installs'] : 0,
 			'rating'             => isset( $item['rating'] ) ? (int) $item['rating'] : 0,
+			'numRatings'         => isset( $item['num_ratings'] ) ? (int) $item['num_ratings'] : 0,
+			'stars'              => isset( $item['stars'] ) ? (int) $item['stars'] : 0,
 			'tested'             => isset( $item['tested'] ) ? (string) $item['tested'] : '',
 			'requires'           => isset( $item['requires'] ) ? (string) $item['requires'] : '',
-			'updated'            => isset( $item['updated'] ) ? (string) $item['updated'] : '',
+			'updated'            => self::updated_label( $item ),
 			'installed'          => $state['installed'],
 			'kind'               => $type,
 			'image'              => (string) $item['image'],
@@ -1235,6 +1239,52 @@ final class WP_Store_Views {
 			$payload['featured'] = $item['featured']['label'] . ( ! empty( $item['featured']['detail'] ) ? ' — ' . $item['featured']['detail'] : '' );
 		}
 		return (string) wp_json_encode( $payload );
+	}
+
+	/**
+	 * Date of the last update as the source reports it; empty when it reports none.
+	 *
+	 * WordPress.org sends a ready display string, GitHub an ISO push timestamp.
+	 *
+	 * @param array $item Catalog item.
+	 * @return string
+	 */
+	private static function updated_label( $item ) {
+		if ( ! empty( $item['updated'] ) ) {
+			return wp_strip_all_tags( (string) $item['updated'] );
+		}
+		$time = ! empty( $item['updated_at'] ) ? strtotime( (string) $item['updated_at'] ) : false;
+		return false !== $time && $time > 0 ? gmdate( 'Y-m-d', $time ) : '';
+	}
+
+	/**
+	 * Tags of the details panel, each linking to that category in the same source.
+	 *
+	 * @param array  $item Catalog item.
+	 * @param string $type Resource type.
+	 * @return array List of label and url.
+	 */
+	private static function sheet_tags( $item, $type ) {
+		$tab  = 'theme' === $type ? 'themes' : 'plugins';
+		$out  = array();
+		$tags = isset( $item['tags'] ) && is_array( $item['tags'] ) ? $item['tags'] : array();
+		foreach ( array_slice( $tags, 0, 8 ) as $label ) {
+			$slug = sanitize_title( (string) $label );
+			if ( '' === $slug ) {
+				continue;
+			}
+			$out[] = array(
+				'label' => wp_strip_all_tags( (string) $label ),
+				'url'   => self::url(
+					array(
+						'tab'    => $tab,
+						'source' => 'wordpress.org' === $item['source'] ? 'wordpress.org' : 'github',
+						'tag'    => $slug,
+					)
+				),
+			);
+		}
+		return $out;
 	}
 
 	/**

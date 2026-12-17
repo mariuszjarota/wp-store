@@ -242,7 +242,7 @@
 .wps-facts dd{margin:4px 0 0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
 .wps-sheet-desc{font-size:14.5px;line-height:1.55;white-space:pre-line}
 .wps-tags{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
-.wps-tags span{padding:3px 10px;border-radius:999px;background:rgba(120,120,128,.12);font-size:12px}
+.wps-tags a{padding:4px 12px;border-radius:999px;background:var(--wps-fill);color:var(--wps-blue);font-size:12.5px;font-weight:600;text-decoration:none}.wps-tags a:hover{background:var(--wps-blue);color:#fff}.wps-tags a:focus-visible{outline:2px solid var(--wps-blue);outline-offset:2px}
 .wps-sheet-links a{color:var(--wps-blue);font-size:13.5px}
 /* Responsive */
 @media (max-width:960px){
@@ -434,3 +434,22 @@ body.wps-op-open{overflow:hidden}
 .wps-sortmenu-item:hover{background:var(--wps-fill);color:var(--wps-blue)}
 .wps-sortmenu-item.is-current{background:var(--wps-fill);color:var(--wps-blue);font-weight:700}
 .wps-sortmenu-item:focus-visible{outline:2px solid var(--wps-blue);outline-offset:-2px}
+
+/* App details sheet */
+.wps-sheet-badge{display:inline-block;margin:0 0 12px;padding:2px 10px;border-radius:999px;background:var(--wps-fill);color:var(--wps-blue);font-size:12px;font-weight:700}
+.wps-sheet-title .wps-sheet-badge{margin:0 0 12px}
+.wps-sheet-stats{display:flex;flex-wrap:wrap;margin:0 0 22px;padding:14px 0;list-style:none;border-top:1px solid var(--wps-line);border-bottom:1px solid var(--wps-line)}
+.wps-sheet-stats[hidden]{display:none}
+.wps-sheet-stats li{flex:1 1 110px;display:flex;flex-direction:column;gap:3px;align-items:center;padding:0 14px;border-right:1px solid var(--wps-line);text-align:center}
+.wps-sheet-stats li:last-child{border-right:0}
+.wps-sheet-stats strong{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.wps-sheet-stats span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--wps-muted)}
+.wps-sheet-section{margin:0 0 20px}
+.wps-sheet-section[hidden]{display:none}
+.wps-sheet-section h3{margin:0 0 8px;font-size:16px;letter-spacing:-.01em}
+.wps-sheet .wps-facts{display:block;padding:0;border:0;margin:0}
+.wps-sheet .wps-facts div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border:0;border-bottom:1px solid var(--wps-line);text-align:left}
+.wps-sheet .wps-facts div:last-child{border-bottom:0}
+.wps-sheet .wps-facts dt{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500}
+.wps-sheet .wps-facts dd{margin:0;font-size:13.5px;text-align:right}
+@media (max-width:600px){.wps-sheet-head{flex-direction:column;align-items:flex-start}.wps-sheet-stats li{flex-basis:45%;border-right:0}}
