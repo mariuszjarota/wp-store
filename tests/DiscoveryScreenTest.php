@@ -329,4 +329,20 @@ final class WP_Store_Discovery_Screen_Test extends TestCase {
 		$this->assertStringContainsString( '<h2>WordPress.org</h2>', $this->output );
 		$this->assertMatchesRegularExpression( '/wps-chip is-active" aria-current="true" href="[^"]*">WordPress\.org</', $this->output );
 	}
+
+	/**
+	 * The synchronisation starts in the shared overlay: PHP only emits a data marker.
+	 *
+	 * @return void
+	 */
+	public function test_sync_marker_replaces_the_legacy_overlay(): void {
+		$reflection = new ReflectionMethod( 'WP_Store_Views', 'sync_overlay' );
+		$reflection->setAccessible( true );
+		ob_start();
+		$reflection->invoke( null );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'class="wps-sync-boot" hidden data-title="', $html );
+		$this->assertStringContainsString( 'data-text="', $html );
+		$this->assertStringNotContainsString( 'wps-sync-card', $html );
+	}
 }
