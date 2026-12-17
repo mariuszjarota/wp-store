@@ -289,6 +289,10 @@
 			slot( 'author' ).textContent = app.author || '';
 			slot( 'desc' ).textContent   = app.description || t.noDesc;
 
+			var badge         = slot( 'badge' );
+			badge.textContent = 'wordpress.org' === app.sourceKind ? (t.fromWporg || 'WordPress.org') : (t.fromGithub || 'GitHub');
+			badge.setAttribute( 'data-kind', app.sourceKind || '' );
+
 			var action         = slot( 'action' );
 			action.textContent = '';
 			var primary        = card.querySelector( '[data-wps-primary]' );
@@ -297,43 +301,70 @@
 				action.appendChild( clone );
 			}
 
+			// Headline numbers: only what the source really reports.
+			var stats = slot( 'stats' );
+			stats.textContent = '';
+			function stat(value, label) {
+				var li = document.createElement( 'li' );
+				var b  = document.createElement( 'strong' );
+				var sp = document.createElement( 'span' );
+				b.textContent  = value;
+				sp.textContent = label;
+				li.appendChild( b );
+				li.appendChild( sp );
+				stats.appendChild( li );
+			}
+			if (app.rating > 0 && app.rating <= 100) {
+				stat( (app.rating / 20).toFixed( 1 ) + ' ★', app.numRatings ? app.numRatings.toLocaleString() + ' ' + (t.ratings || '') : t.rating );
+			}
+			if (app.installs > 0) {
+				stat( app.installs.toLocaleString() + '+', t.installs );
+			}
+			if (app.stars > 0) {
+				stat( app.stars.toLocaleString(), t.githubStars );
+			}
+			if (app.version) {
+				stat( 'v' + String( app.version ).replace( /^[vV]/, '' ), app.versionStatusLabel || t.version );
+			}
+			stats.hidden = ! stats.children.length;
+
 			var facts         = slot( 'facts' );
 			facts.textContent = '';
-			var versionFact   = app.version ? 'v' + String( app.version ).replace( /^[vV]/, '' ) : '';
-			if ( app.versionStatusLabel ) {
-				versionFact += ' · ' + app.versionStatusLabel;
-			}
-			fact( facts, t.version, versionFact );
-			fact( facts, t.source, app.source );
-			fact( facts, t.featured, app.featured );
-			fact( facts, t.installs, app.installs ? app.installs.toLocaleString() + '+' : '' );
-			fact( facts, t.rating, app.rating ? (app.rating / 20).toFixed( 1 ) + ' / 5' : '' );
+			var none          = t.notGiven || '';
+			fact( facts, t.source, app.private ? app.source + ' · ' + t.privateRepo : app.source );
+			fact( facts, t.updatedOn, app.updated || none );
+			fact( facts, t.requires, app.requires || none );
 			fact( facts, t.tested, app.tested );
-			fact( facts, t.requires, app.requires );
-			fact( facts, t.updatedOn, app.updated );
-			if (app.private) {
-				fact( facts, t.source, t.privateRepo ); }
+			if (app.installedVersion) {
+				fact( facts, t.installedVersion || t.version, 'v' + String( app.installedVersion ).replace( /^[vV]/, '' ) );
+			}
+			fact( facts, t.featured, app.featured );
 
 			var tags         = slot( 'tags' );
 			tags.textContent = '';
 			(app.tags || []).forEach(
 				function (tag) {
-					var s         = document.createElement( 'span' );
-					s.textContent = tag;
-					tags.appendChild( s );
+					if ( ! tag || ! tag.label) {
+						return; }
+					var el         = document.createElement( 'a' );
+					el.textContent = tag.label;
+					if (tag.url && /^https?:\/\//i.test( tag.url )) {
+						el.href = tag.url; }
+					tags.appendChild( el );
 				}
 			);
+			slot( 'tagsection' ).hidden = ! tags.children.length;
 
-		var links         = slot( 'links' );
-		links.textContent = '';
-		if (app.url && /^https?:\/\//i.test( app.url )) {
-			var a         = document.createElement( 'a' );
-			a.href        = app.url;
-			a.target      = '_blank';
-			a.rel         = 'noopener noreferrer';
-			a.textContent = t.openRepo;
-			links.appendChild( a );
-		}
+			var links         = slot( 'links' );
+			links.textContent = '';
+			if (app.url && /^https?:\/\//i.test( app.url )) {
+				var a         = document.createElement( 'a' );
+				a.href        = app.url;
+				a.target      = '_blank';
+				a.rel         = 'noopener noreferrer';
+				a.textContent = t.openRepo;
+				links.appendChild( a );
+			}
 		sheet.showModal();
 	}
 
