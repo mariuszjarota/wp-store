@@ -115,14 +115,16 @@ final class WP_Store_Catalog {
 	 * @param string $search Search phrase.
 	 * @param int    $page One-based page.
 	 * @param int    $per_page Number of items per page.
-	 * @param string $browse Optional WordPress.org listing; only "popular" is supported.
+	 * @param string $browse Optional WordPress.org listing: popular, updated or new.
+	 * @param string $tag    Optional WordPress.org tag slug to filter by.
 	 * @return array|WP_Error
 	 */
-	public static function wporg( $type, $search = '', $page = 1, $per_page = 24, $browse = '' ) {
+	public static function wporg( $type, $search = '', $page = 1, $per_page = 24, $browse = '', $tag = '' ) {
 		$page     = max( 1, absint( $page ) );
 		$per_page = min( 100, max( 1, absint( $per_page ) ) );
 		$search   = sanitize_text_field( $search );
-		$browse   = in_array( $browse, array( 'popular' ), true ) ? $browse : '';
+		$browse   = in_array( $browse, array( 'popular', 'updated', 'new' ), true ) ? $browse : '';
+		$tag      = sanitize_title( $tag );
 
 		if ( 'plugin' === $type ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
@@ -150,6 +152,9 @@ final class WP_Store_Catalog {
 			if ( '' !== $browse ) {
 				$args['browse'] = $browse;
 			}
+			if ( '' !== $tag ) {
+				$args['tag'] = $tag;
+			}
 			$response = plugins_api( 'query_plugins', $args );
 			$list_key = 'plugins';
 		} elseif ( 'theme' === $type ) {
@@ -175,6 +180,9 @@ final class WP_Store_Catalog {
 			);
 			if ( '' !== $browse ) {
 				$args['browse'] = $browse;
+			}
+			if ( '' !== $tag ) {
+				$args['tag'] = array( $tag );
 			}
 			$response = themes_api( 'query_themes', $args );
 			$list_key = 'themes';

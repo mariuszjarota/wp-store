@@ -413,3 +413,24 @@ body.wps-op-open{overflow:hidden}
 .wps-op-track.is-indeterminate .wps-op-bar{animation:none;width:100%;opacity:.45}
 .wps-op-bar{transition:none}
 }
+
+/* Discovery: category chips and sort menu. */
+.wps-filterbar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;margin:-6px 0 22px}
+.wps-cats{display:flex;gap:8px;flex:1 1 auto;min-width:0;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.wps-cat{flex:0 0 auto;padding:6px 14px;border-radius:999px;border:1px solid var(--wps-line);background:#fff;color:var(--wps-text);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;transition:background var(--wps-fast),border-color var(--wps-fast),color var(--wps-fast)}
+.wps-cat:hover{border-color:var(--wps-blue);color:var(--wps-blue)}
+.wps-cat.is-active{background:var(--wps-blue);border-color:var(--wps-blue);color:#fff}
+.wps-cat:focus-visible{outline:2px solid var(--wps-blue);outline-offset:2px}
+.wps-sortmenu{flex:0 0 auto;margin-left:auto}
+.wps-sortmenu summary{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;padding:7px 14px;border-radius:999px;border:1px solid var(--wps-line);background:#fff;font-size:13px;font-weight:600;color:var(--wps-text)}
+.wps-sortmenu summary:hover,.wps-sortmenu[open] summary{background:#fff;border-color:var(--wps-blue)}
+.wps-sortmenu .wps-sort-key{color:var(--wps-muted);font-weight:500}
+.wps-sortmenu .wps-i{width:16px;height:16px;transition:transform var(--wps-fast)}
+.wps-sortmenu[open] summary .wps-i{transform:rotate(180deg)}
+.wps-sortmenu .wps-menu-pop{right:0;left:auto;top:calc(100% + 8px);min-width:220px;padding:8px;gap:2px}
+@media (max-width:600px){.wps-filterbar{flex-wrap:wrap}.wps-cats{flex-basis:100%}.wps-sortmenu{margin-left:0}}
+.wps-sortmenu-label{padding:6px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--wps-muted)}
+.wps-sortmenu-item{display:block;padding:9px 10px;border-radius:10px;color:var(--wps-text);font-size:14px;font-weight:500;text-decoration:none}
+.wps-sortmenu-item:hover{background:var(--wps-fill);color:var(--wps-blue)}
+.wps-sortmenu-item.is-current{background:var(--wps-fill);color:var(--wps-blue);font-weight:700}
+.wps-sortmenu-item:focus-visible{outline:2px solid var(--wps-blue);outline-offset:-2px}

@@ -385,7 +385,7 @@ function sanitize_key( $value ) {
  * @return string
  */
 function sanitize_title( $value ) {
-	return strtolower( trim( preg_replace( '/[^a-z0-9]+/', '-', $value ), '-' ) );
+	return trim( preg_replace( '/[^a-z0-9]+/', '-', strtolower( (string) $value ) ), '-' );
 }
 
 /**

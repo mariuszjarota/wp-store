@@ -178,7 +178,7 @@ final class WP_Store_Popular_Catalog_Test extends TestCase {
 		$this->assertSame( 'smtp', $GLOBALS['wp_store_test_api_args']['search'] );
 		$this->assertSame( 2, $GLOBALS['wp_store_test_api_args']['page'] );
 
-		WP_Store_Catalog::wporg( 'plugin', '', 1, 24, 'new' );
-		$this->assertArrayNotHasKey( 'browse', $GLOBALS['wp_store_test_api_args'], 'only the popularity listing is supported' );
+		WP_Store_Catalog::wporg( 'plugin', '', 1, 24, 'featured' );
+		$this->assertArrayNotHasKey( 'browse', $GLOBALS['wp_store_test_api_args'], 'only the popular, updated and new listings are supported' );
 	}
 }
