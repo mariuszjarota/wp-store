@@ -302,12 +302,12 @@
 			}
 
 			// Headline numbers: only what the source really reports.
-			var stats = slot( 'stats' );
+			var stats         = slot( 'stats' );
 			stats.textContent = '';
 			function stat(value, label) {
-				var li = document.createElement( 'li' );
-				var b  = document.createElement( 'strong' );
-				var sp = document.createElement( 'span' );
+				var li         = document.createElement( 'li' );
+				var b          = document.createElement( 'strong' );
+				var sp         = document.createElement( 'span' );
 				b.textContent  = value;
 				sp.textContent = label;
 				li.appendChild( b );
@@ -357,14 +357,14 @@
 
 			var links         = slot( 'links' );
 			links.textContent = '';
-			if (app.url && /^https?:\/\//i.test( app.url )) {
-				var a         = document.createElement( 'a' );
-				a.href        = app.url;
-				a.target      = '_blank';
-				a.rel         = 'noopener noreferrer';
-				a.textContent = t.openRepo;
-				links.appendChild( a );
-			}
+		if (app.url && /^https?:\/\//i.test( app.url )) {
+			var a         = document.createElement( 'a' );
+			a.href        = app.url;
+			a.target      = '_blank';
+			a.rel         = 'noopener noreferrer';
+			a.textContent = t.openRepo;
+			links.appendChild( a );
+		}
 		sheet.showModal();
 	}
 
