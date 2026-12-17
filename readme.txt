@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,7 +50,7 @@ Releases and clean installable ZIP packages are published at https://github.com/
 
 == Changelog ==
 
-= 2.0.0 =
+= 2.0.1 =
 * Rebuild the interface: grouped navigation, marketplace style, source switcher with an optional GitHub publisher drop-down.
 * Add a full-screen operation overlay with progress and recoverable errors for installs, updates and Update all.
 * Add catalog categories and sorting, a redesigned app details panel, Installed filters and a live Updates status panel.
