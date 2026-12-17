@@ -828,7 +828,7 @@
 		 * other body children inert (already inert nodes are left alone) and put
 		 * the focus inside it.
 		 */
-		var release   = function () {
+		var release = function () {
 			stop();
 			inerted.forEach(
 				function (node) {
