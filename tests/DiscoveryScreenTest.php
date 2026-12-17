@@ -217,7 +217,7 @@ final class WP_Store_Discovery_Screen_Test extends TestCase {
 		$_GET['tag']    = 'seo';
 		$_GET['sort']   = 'updated';
 		$this->render();
-$this->assertSame( 'updated', $GLOBALS['wp_store_test_api_args']['browse'] );
+		$this->assertSame( 'updated', $GLOBALS['wp_store_test_api_args']['browse'] );
 		$this->assertSame( 'seo', $GLOBALS['wp_store_test_api_args']['tag'] );
 	}
 
