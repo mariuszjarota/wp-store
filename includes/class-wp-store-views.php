@@ -579,6 +579,8 @@ final class WP_Store_Views {
 		$tab = 'theme' === $type ? 'themes' : 'plugins';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog filter.
 		$source = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : 'all';
+		// sanitize_key() drops the dot of the WordPress.org identifier, so restore it.
+		$source = 'wordpressorg' === $source ? 'wordpress.org' : $source;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination.
 		$page     = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
 		$settings = get_option( 'wp_store_settings', array() );
@@ -594,6 +596,11 @@ final class WP_Store_Views {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog filter.
 		$publisher = isset( $_GET['publisher'] ) ? sanitize_key( wp_unslash( $_GET['publisher'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog filter.
+		$tag = isset( $_GET['tag'] ) ? sanitize_title( wp_unslash( $_GET['tag'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog sorting.
+		$sort = isset( $_GET['sort'] ) ? sanitize_key( wp_unslash( $_GET['sort'] ) ) : '';
+		$sort = isset( self::sort_options()[ $sort ] ) ? $sort : 'recommended';
 		if ( isset( $github[ $source ] ) ) {
 			// Links from before the GitHub tab pointed at one account.
 			$publisher = $source;
@@ -614,13 +621,17 @@ final class WP_Store_Views {
 		// Toolbar: source chips on the left, search on the right.
 		echo '<div class="wps-toolbar">';
 		echo '<div class="wps-chips wps-seg" role="group" aria-label="' . esc_attr__( 'Źródło', 'wp-store' ) . '">';
-		$chip = static function ( $key, $label ) use ( $tab, $search, $source ) {
+		$chip = static function ( $key, $label ) use ( $tab, $search, $source, $tag, $sort ) {
 			echo '<a class="wps-chip' . ( $source === $key ? ' is-active' : '' ) . '"' . ( $source === $key ? ' aria-current="true"' : '' ) . ' href="' . esc_url(
 				self::url(
-					array(
-						'tab'    => $tab,
-						's'      => $search,
-						'source' => $key,
+					self::filter_args(
+						array(
+							'tab'    => $tab,
+							's'      => $search,
+							'source' => $key,
+						),
+						$tag,
+						$sort
 					)
 				)
 			) . '">' . esc_html( $label ) . '</a>';
@@ -632,10 +643,14 @@ final class WP_Store_Views {
 		if ( ! empty( $github ) ) {
 			if ( count( $github ) > 1 ) {
 				// GitHub is one provider; its publishers are an optional drop-down, never extra tabs.
-				$base = array(
-					'tab'    => $tab,
-					's'      => $search,
-					'source' => 'github',
+				$base = self::filter_args(
+					array(
+						'tab'    => $tab,
+						's'      => $search,
+						'source' => 'github',
+					),
+					$tag,
+					$sort
 				);
 				echo '<details class="wps-menu wps-srcmenu"><summary class="wps-chip' . ( 'github' === $source ? ' is-active' : '' ) . '" aria-haspopup="true">GitHub';
 				self::icon( 'down' );
@@ -668,8 +683,9 @@ final class WP_Store_Views {
 		echo '<button type="submit" class="wps-search-go">' . esc_html__( 'Szukaj', 'wp-store' ) . '</button></form>';
 		echo '</div>';
 
-		$seen  = array();
-		$items = array();
+		$seen        = array();
+		$items       = array();
+		$github_tags = array();
 		if ( 'wordpress.org' !== $source ) {
 			foreach ( WP_Store_Sources::all_repos( $type ) as $repository ) {
 				if ( '' !== $publisher && $publisher !== $repository['source_id'] ) {
@@ -684,7 +700,20 @@ final class WP_Store_Views {
 					continue;
 				}
 				$seen[ $slug ] = $repository['source_id'];
-				$items[]       = array(
+				$item_tags     = isset( $repository['tags'] ) && is_array( $repository['tags'] ) ? $repository['tags'] : array();
+				foreach ( $item_tags as $item_tag ) {
+					$tag_slug = sanitize_title( (string) $item_tag );
+					if ( '' !== $tag_slug && ! isset( $github_tags[ $tag_slug ] ) ) {
+						$github_tags[ $tag_slug ] = array(
+							'label' => (string) $item_tag,
+							'count' => 0,
+						);
+					}
+					if ( '' !== $tag_slug ) {
+						++$github_tags[ $tag_slug ]['count'];
+					}
+				}
+				$items[] = array(
 					'name'        => $label,
 					'slug'        => $slug,
 					'author'      => ! empty( $repository['author'] ) ? $repository['author'] : ( isset( $github[ $repository['source_id'] ] ) ? WP_Store_Sources::publisher_name( $github[ $repository['source_id'] ] ) : $repository['owner'] ),
@@ -703,8 +732,30 @@ final class WP_Store_Views {
 			}
 		}
 
+		// Slugs stay claimed by GitHub even when a category hides the entry, so the
+		// WordPress.org fallback never offers a second copy of a GitHub-owned package.
+		if ( '' !== $tag ) {
+			$items = array_values(
+				array_filter(
+					$items,
+					static function ( $item ) use ( $tag ) {
+						foreach ( (array) $item['tags'] as $item_tag ) {
+							if ( sanitize_title( (string) $item_tag ) === $tag ) {
+								return true;
+							}
+						}
+						return false;
+					}
+				)
+			);
+		}
+		$items = self::sort_items( $items, $sort );
+
+		$categories = self::categories( $type, $source, $wporg_on, $github_tags, $tag );
+		self::filter_bar( $tab, $search, $source, $publisher, $tag, $sort, $categories );
+
 		$shown = 0;
-		if ( 1 === $page && '' === $search ) {
+		if ( 1 === $page && '' === $search && '' === $tag && 'recommended' === $sort ) {
 			self::featured( $type, self::featured_picks( $type, $items, $seen, $source, $github, $wporg_on ) );
 		}
 		if ( ! empty( $items ) ) {
@@ -717,7 +768,11 @@ final class WP_Store_Views {
 		}
 
 		if ( $wporg_on && ( 'all' === $source || 'wordpress.org' === $source ) ) {
-			$catalog = WP_Store_Catalog::wporg( $type, $search, $page, 24 );
+			$browse  = '' === $search ? array(
+				'popular' => 'popular',
+				'updated' => 'updated',
+			) : array();
+			$catalog = WP_Store_Catalog::wporg( $type, $search, $page, 24, isset( $browse[ $sort ] ) ? $browse[ $sort ] : '', $tag );
 			echo '<section class="wps-section"><div class="wps-section-head"><h2>WordPress.org</h2></div>';
 			if ( is_wp_error( $catalog ) ) {
 				self::banner( 'error', $catalog->get_error_message() );
@@ -731,11 +786,29 @@ final class WP_Store_Views {
 					++$shown;
 				}
 				echo '</div>';
-				self::pagination( $catalog, $tab, $search, $source, $page );
+				self::pagination( $catalog, $tab, $search, $source, $page, self::filter_args( array(), $tag, $sort ) );
 			}
 			echo '</section>';
 		}
-		if ( 0 === $shown ) {
+		if ( 0 === $shown && '' !== $tag ) {
+			self::empty_state(
+				'search',
+				__( 'Brak wyników w tej kategorii', 'wp-store' ),
+				__( 'Wybierz inną kategorię albo wyczyść filtr.', 'wp-store' ),
+				__( 'Wszystkie kategorie', 'wp-store' ),
+				self::url(
+					self::filter_args(
+						array(
+							'tab'    => $tab,
+							's'      => $search,
+							'source' => $source,
+						),
+						'',
+						$sort
+					)
+				)
+			);
+		} elseif ( 0 === $shown ) {
 			self::empty_state(
 				'search',
 				__( 'Nic nie znaleziono', 'wp-store' ),
@@ -747,6 +820,180 @@ final class WP_Store_Views {
 	}
 
 	/**
+	 * Sorting choices of the catalog.
+	 *
+	 * Only orderings that every source can honour are offered: GitHub entries are
+	 * ordered here from their stars and update date, WordPress.org entries by the
+	 * matching WordPress.org listing.
+	 *
+	 * @return array Key => label.
+	 */
+	private static function sort_options() {
+		return array(
+			'recommended' => __( 'Polecane', 'wp-store' ),
+			'popular'     => __( 'Popularne', 'wp-store' ),
+			'updated'     => __( 'Ostatnio aktualizowane', 'wp-store' ),
+		);
+	}
+
+	/**
+	 * Curated WordPress.org tags offered as categories.
+	 *
+	 * @param string $type Resource type.
+	 * @return array Tag slug => label.
+	 */
+	private static function category_labels( $type ) {
+		if ( 'theme' === $type ) {
+			return array(
+				'blog'              => __( 'Blog', 'wp-store' ),
+				'e-commerce'        => __( 'Sklep', 'wp-store' ),
+				'portfolio'         => __( 'Portfolio', 'wp-store' ),
+				'news'              => __( 'Wiadomości', 'wp-store' ),
+				'photography'       => __( 'Fotografia', 'wp-store' ),
+				'education'         => __( 'Edukacja', 'wp-store' ),
+				'full-site-editing' => __( 'Edycja witryny', 'wp-store' ),
+			);
+		}
+		return array(
+			'seo'          => __( 'SEO', 'wp-store' ),
+			'security'     => __( 'Bezpieczeństwo', 'wp-store' ),
+			'cache'        => __( 'Wydajność', 'wp-store' ),
+			'backup'       => __( 'Kopie zapasowe', 'wp-store' ),
+			'contact-form' => __( 'Formularze', 'wp-store' ),
+			'ecommerce'    => __( 'Sklep', 'wp-store' ),
+			'analytics'    => __( 'Statystyki', 'wp-store' ),
+			'email'        => __( 'E-mail', 'wp-store' ),
+			'gallery'      => __( 'Galerie', 'wp-store' ),
+			'social'       => __( 'Social media', 'wp-store' ),
+		);
+	}
+
+	/**
+	 * Categories offered for the current source filter.
+	 *
+	 * WordPress.org contributes its curated tags, GitHub contributes the topics that
+	 * its repositories really carry (most common first). The active tag always stays
+	 * visible so it can be switched off.
+	 *
+	 * @param string $type        Resource type.
+	 * @param string $source      Source filter.
+	 * @param bool   $wporg_on    Whether WordPress.org is enabled.
+	 * @param array  $github_tags GitHub topics: slug => label and count.
+	 * @param string $active      Active tag slug.
+	 * @return array Slug => label.
+	 */
+	private static function categories( $type, $source, $wporg_on, $github_tags, $active ) {
+		$categories = array();
+		if ( $wporg_on && 'github' !== $source ) {
+			$categories = self::category_labels( $type );
+		}
+		if ( 'wordpress.org' !== $source ) {
+			uasort(
+				$github_tags,
+				static function ( $a, $b ) {
+					return $b['count'] <=> $a['count'];
+				}
+			);
+			foreach ( array_slice( $github_tags, 0, 8, true ) as $slug => $data ) {
+				if ( ! isset( $categories[ $slug ] ) ) {
+					$categories[ $slug ] = $data['label'];
+				}
+			}
+		}
+		if ( '' !== $active && ! isset( $categories[ $active ] ) ) {
+			$categories[ $active ] = isset( $github_tags[ $active ] ) ? $github_tags[ $active ]['label'] : $active;
+		}
+		return $categories;
+	}
+
+	/**
+	 * Add the non-default category and sorting to catalog link arguments.
+	 *
+	 * @param array  $args Link arguments.
+	 * @param string $tag  Tag slug.
+	 * @param string $sort Sort key.
+	 * @return array
+	 */
+	private static function filter_args( $args, $tag, $sort ) {
+		if ( '' !== $tag ) {
+			$args['tag'] = $tag;
+		}
+		if ( 'recommended' !== $sort ) {
+			$args['sort'] = $sort;
+		}
+		return $args;
+	}
+
+	/**
+	 * Order GitHub entries; ties keep the saved source order.
+	 *
+	 * @param array  $items Catalog entries.
+	 * @param string $sort  Sort key.
+	 * @return array
+	 */
+	private static function sort_items( $items, $sort ) {
+		if ( 'recommended' === $sort || count( $items ) < 2 ) {
+			return $items;
+		}
+		$indexed = array();
+		foreach ( array_values( $items ) as $position => $item ) {
+			$indexed[] = array( $position, $item );
+		}
+		usort(
+			$indexed,
+			static function ( $a, $b ) use ( $sort ) {
+				if ( 'popular' === $sort ) {
+					$cmp = (int) $b[1]['stars'] <=> (int) $a[1]['stars'];
+				} else {
+					$cmp = (int) strtotime( (string) $b[1]['updated_at'] ) <=> (int) strtotime( (string) $a[1]['updated_at'] );
+				}
+				return 0 !== $cmp ? $cmp : $a[0] <=> $b[0];
+			}
+		);
+		return array_column( $indexed, 1 );
+	}
+
+	/**
+	 * Category chips and the sort menu above the catalog lists.
+	 *
+	 * @param string $tab        Tab.
+	 * @param string $search     Search phrase.
+	 * @param string $source     Source filter.
+	 * @param string $publisher  GitHub publisher filter.
+	 * @param string $tag        Active tag slug.
+	 * @param string $sort       Active sort key.
+	 * @param array  $categories Slug => label.
+	 * @return void
+	 */
+	private static function filter_bar( $tab, $search, $source, $publisher, $tag, $sort, $categories ) {
+		$base = array(
+			'tab'    => $tab,
+			's'      => $search,
+			'source' => $source,
+		);
+		if ( '' !== $publisher ) {
+			$base['publisher'] = $publisher;
+		}
+		echo '<div class="wps-filterbar">';
+		if ( ! empty( $categories ) ) {
+			echo '<div class="wps-cats" role="group" aria-label="' . esc_attr__( 'Kategorie', 'wp-store' ) . '">';
+			echo '<a class="wps-cat' . ( '' === $tag ? ' is-active' : '' ) . '"' . ( '' === $tag ? ' aria-current="true"' : '' ) . ' href="' . esc_url( self::url( self::filter_args( $base, '', $sort ) ) ) . '">' . esc_html__( 'Wszystkie', 'wp-store' ) . '</a>';
+			foreach ( $categories as $slug => $label ) {
+				echo '<a class="wps-cat' . ( $tag === $slug ? ' is-active' : '' ) . '"' . ( $tag === $slug ? ' aria-current="true"' : '' ) . ' href="' . esc_url( self::url( self::filter_args( $base, $slug, $sort ) ) ) . '">' . esc_html( $label ) . '</a>';
+			}
+			echo '</div>';
+		}
+		$options = self::sort_options();
+		echo '<details class="wps-menu wps-sortmenu"><summary class="wps-chip" aria-haspopup="true"><span class="wps-sort-key">' . esc_html__( 'Sortuj:', 'wp-store' ) . '</span> ' . esc_html( $options[ $sort ] );
+		self::icon( 'down' );
+		echo '</summary><div class="wps-menu-pop wps-sortmenu-pop"><span class="wps-sortmenu-label">' . esc_html__( 'Sortowanie', 'wp-store' ) . '</span>';
+		foreach ( $options as $key => $label ) {
+			echo '<a class="wps-sortmenu-item' . ( $sort === $key ? ' is-current' : '' ) . '"' . ( $sort === $key ? ' aria-current="true"' : '' ) . ' href="' . esc_url( self::url( self::filter_args( $base, $tag, $key ) ) ) . '">' . esc_html( $label ) . '</a>';
+		}
+		echo '</div></details></div>';
+	}
+
+	/**
 	 * WordPress.org pagination.
 	 *
 	 * @param array  $catalog Normalized catalog response.
@@ -754,9 +1001,10 @@ final class WP_Store_Views {
 	 * @param string $search  Search phrase.
 	 * @param string $source  Source filter.
 	 * @param int    $page    Current page.
+	 * @param array  $extra   Additional query arguments kept across pages (category, sort).
 	 * @return void
 	 */
-	private static function pagination( $catalog, $tab, $search, $source, $page ) {
+	private static function pagination( $catalog, $tab, $search, $source, $page, $extra = array() ) {
 		echo '<div class="wps-pagination"><span>' . esc_html(
 			sprintf(
 				/* translators: 1: current page, 2: total pages, 3: total results. */
@@ -766,10 +1014,13 @@ final class WP_Store_Views {
 				$catalog['results']
 			)
 		) . '</span>';
-		$args = array(
-			'tab'    => $tab,
-			's'      => $search,
-			'source' => $source,
+		$args = array_merge(
+			array(
+				'tab'    => $tab,
+				's'      => $search,
+				'source' => $source,
+			),
+			$extra
 		);
 		if ( $catalog['page'] > 1 ) {
 			echo '<a class="wps-btn wps-btn--soft" href="' . esc_url( self::url( array_merge( $args, array( 'paged' => $page - 1 ) ) ) ) . '">' . esc_html__( 'Poprzednia', 'wp-store' ) . '</a>';
