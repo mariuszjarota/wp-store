@@ -826,9 +826,12 @@
 			var wait  = Math.min( 180, 3 * Math.pow( 2, failures ) );
 			failures += 1;
 			stop();
-			var tick  = function () {
-				syncOp.fail( text + ' ' + fmt( t.retryIn, [wait] ), { label: t.syncRetry, onClick: function () {
-					stop(); run(); } } );
+			var tick = function () {
+				syncOp.fail(
+					text + ' ' + fmt( t.retryIn, [wait] ),
+					{ label: t.syncRetry, onClick: function () {
+						stop(); run(); } }
+				);
 				if (wait <= 0) {
 					stop(); run(); return; }
 				wait -= 1;
@@ -836,14 +839,17 @@
 			tick();
 			timer = window.setInterval( tick, 1000 );
 		};
-		run           = function () {
+		run               = function () {
 			stop();
 			if ( ! syncOp.isActive()) {
 				return; }
 			syncOp.resume( syncBoot.getAttribute( 'data-text' ) || '' );
 			if (step > 200) {
-				syncOp.fail( t.syncFailed, { label: t.syncRetry, onClick: function () {
-					run(); } } );
+				syncOp.fail(
+					t.syncFailed,
+					{ label: t.syncRetry, onClick: function () {
+						run(); } }
+				);
 				return;
 			}
 			post( 'wp_store_sync_catalog', { step: step } ).then(

@@ -263,9 +263,9 @@
 					}
 					failed = true;
 					overlay.classList.add( 'is-error' );
-					track.hidden         = true;
-					status.textContent   = '';
-					errorBox.hidden      = false;
+					track.hidden       = true;
+					status.textContent = '';
+					errorBox.hidden    = false;
 					if (cancelBtn) {
 						cancelBtn.hidden = true;
 					}
