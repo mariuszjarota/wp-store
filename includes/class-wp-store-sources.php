@@ -1993,8 +1993,9 @@ final class WP_Store_Sources {
 	 * The exact directory slug is the identity boundary. Installed display names and
 	 * authors are deliberately not used to invent a repository assignment.
 	 *
-	 * @param string $slug    Canonical installed plugin slug.
-	 * @param bool   $refresh Bypass the local cache and revalidate the directory record.
+	 * @param string     $slug    Canonical installed plugin slug.
+	 * @param bool       $refresh Bypass the local cache and revalidate the directory record.
+	 * @param object|null $updates Current WordPress plugin update transient.
 	 * @return array|false|WP_Error Canonical directory identity or false when not verified.
 	 */
 	public static function wordpress_org_plugin_candidate( $slug, $refresh = false, $updates = null ) {
