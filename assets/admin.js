@@ -1150,7 +1150,8 @@
 			$( '.wps-menu[open]' ).forEach(
 				function (m) {
 					var pop = m.querySelector( '.wps-menu-pop' );
-					if ( ! m.contains( e.target ) && ( ! pop || ! pop.contains( e.target ) ) ) {
+					var trigger = m.querySelector( 'summary' );
+					if ( ! m.contains( e.target ) && ( ! pop || ! pop.contains( e.target ) ) && ( ! trigger || ! trigger.contains( e.target ) ) ) {
 						closeMenu( m, false );
 					}
 				}
