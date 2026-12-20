@@ -810,7 +810,9 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		if ( ! defined( 'WP_PLUGIN_DIR' ) ) {
 			define( 'WP_PLUGIN_DIR', sys_get_temp_dir() . '/wp-store-test-plugins' );
 		}
-		wp_mkdir_p( WP_PLUGIN_DIR . '/custom-dir' );
+		if ( ! is_dir( WP_PLUGIN_DIR . '/custom-dir' ) ) {
+			mkdir( WP_PLUGIN_DIR . '/custom-dir', 0777, true );
+		}
 		file_put_contents( WP_PLUGIN_DIR . '/custom-dir/wp-security.php', '<?php /* Plugin Name: WP Security */' );
 		$menu = new ReflectionMethod( 'WP_Store_Views', 'overflow_menu' );
 		$menu->setAccessible( true );
@@ -921,7 +923,7 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 			),
 		);
 		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
-			'response' => array(
+			'no_update' => array(
 				'custom-dir/wp-security.php' => (object) array(
 					'slug' => 'wp-security',
 				),
