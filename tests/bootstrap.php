@@ -136,8 +136,9 @@ class WP_Store_Test_Admin_Bar {
 	 */
 	public function add_node( $args ) {
 		$this->added[] = $args;
+		$existing = $this->get_node( $args['id'] );
 		$GLOBALS['wp_store_test_admin_bar_nodes'][ $args['id'] ] = (object) array_merge(
-			(array) $this->get_node( $args['id'] ),
+			$existing ? (array) $existing : array(),
 			$args
 		);
 	}
