@@ -360,6 +360,22 @@ final class WP_Store_Views {
 						'source_ambiguous' => true,
 					);
 				}
+
+				// Use a canonical slug in WordPress core's current update offers to
+				// suggest WordPress.org ownership. This never writes the manifest.
+				$plugin_slug   = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
+				$org_candidate = WP_Store_Sources::wordpress_org_plugin_candidate( $plugin_slug );
+				if ( is_array( $org_candidate ) ) {
+					$org_key = self::repository_index_key( $org_candidate['source_id'], $org_candidate['repo_full_name'] );
+					if ( ! isset( $map[ $org_key ] ) ) {
+						$org_entry = array_merge( $entry, array( 'source_candidate' => true ) );
+						if ( is_array( $mapping ) && isset( $mapping['source_id'] ) && 'wordpress.org' === $mapping['source_id'] ) {
+							$org_entry['source_pinned'] = true;
+							unset( $org_entry['source_candidate'] );
+						}
+						$map[ $org_key ] = $org_entry;
+					}
+				}
 			}
 		}
 
