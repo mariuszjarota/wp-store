@@ -905,6 +905,9 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_index_suggests_wordpress_org_for_an_exact_native_update_slug() {
+		$index_property = new ReflectionProperty( 'WP_Store_Views', 'index' );
+		$index_property->setAccessible( true );
+		$index_property->setValue( null, array() );
 		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
 			'response' => array(
 				'custom-dir/wp-security.php' => (object) array(
