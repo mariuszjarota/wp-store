@@ -111,7 +111,6 @@ final class WP_Store_Admin {
 		$plugins_args         = get_object_vars( $plugins_node );
 		$plugins_args['href'] = self::page_url();
 		$wp_admin_bar->add_node( $plugins_args );
-
 	}
 
 	/**
