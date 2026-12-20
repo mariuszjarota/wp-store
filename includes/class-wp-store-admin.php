@@ -19,6 +19,7 @@ final class WP_Store_Admin {
 	public static function init() {
 		// Late priority so submenu pages other plugins add under Plugins are already registered.
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 9999 );
+		add_action( 'admin_bar_menu', array( __CLASS__, 'admin_bar_plugins_link' ), 9999 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 
 		$ajax = array(
@@ -84,6 +85,39 @@ final class WP_Store_Admin {
 		foreach ( $foreign as $item ) {
 			add_submenu_page( 'wp-store', $item['page_title'], $item['menu_title'], $item['capability'], $item['slug'], '' );
 		}
+	}
+
+	/**
+	 * Route the site-name Plugins admin-bar item to WP Store when the user can access it.
+	 *
+	 * The native plugins.php route remains untouched for users who cannot access the
+	 * WP-Store page. Only the Plugins child of the site-name node is changed.
+	 *
+	 * @param WP_Admin_Bar $wp_admin_bar WordPress admin-bar instance.
+	 * @return void
+	 */
+	public static function admin_bar_plugins_link( $wp_admin_bar ) {
+		if ( ! current_user_can( 'manage_options' ) || ! is_object( $wp_admin_bar ) || ! method_exists( $wp_admin_bar, 'get_node' ) || ! method_exists( $wp_admin_bar, 'add_node' ) ) {
+			return;
+		}
+
+		$plugins_node = $wp_admin_bar->get_node( 'plugins' );
+		if ( ! $plugins_node || 'site-name' !== $plugins_node->parent ) {
+			return;
+		}
+
+		$url = menu_page_url( 'wp-store', false );
+		if ( ! is_string( $url ) || '' === $url ) {
+			return;
+		}
+
+		$wp_admin_bar->add_node(
+			array(
+				'id'     => 'plugins',
+				'parent' => 'site-name',
+				'href'   => $url,
+			)
+		);
 	}
 
 	/**
