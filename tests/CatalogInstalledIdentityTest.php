@@ -764,4 +764,57 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertSame( 'WordPress.org', $this->invoke_view( 'source_label', array( $wporg, 'Fallback' ) ) );
 		$this->assertSame( 'Fallback', $this->invoke_view( 'source_label', array( null, 'Fallback' ) ) );
 	}
+	/**
+	 * Exact WordPress.org plugin slug resolves to a first-class source candidate.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_requires_an_exact_directory_slug() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'site-kit-by-google',
+			'name' => 'Site Kit by Google',
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate( 'site-kit-by-google', true );
+
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
+		$this->assertSame( 'wordpress.org/site-kit-by-google', $candidate['repo_full_name'] );
+		$this->assertSame( 'site-kit-by-google', $GLOBALS['wp_store_test_api_args']['slug'] );
+		$this->assertSame( 'plugin_information', $GLOBALS['wp_store_test_api_action'] );
+	}
+
+	/**
+	 * Do not map a plugin when the WordPress.org API returns a different slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_rejects_a_different_directory_slug() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'different-plugin',
+			'name' => 'A different plugin',
+		);
+
+		$this->assertFalse( WP_Store_Sources::wordpress_org_plugin_candidate( 'site-kit-by-google', true ) );
+	}
+
+	/**
+	 * An unassigned installed plugin menu offers WordPress.org as a valid provider.
+	 *
+	 * @return void
+	 */
+	public function test_unassigned_installed_plugin_menu_offers_wordpress_org_assignment() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'wp-security',
+			'name' => 'WP Security',
+		);
+		$menu = new ReflectionMethod( 'WP_Store_Views', 'overflow_menu' );
+		$menu->setAccessible( true );
+		ob_start();
+		$menu->invoke( null, 'plugin', 'custom-dir/wp-security.php', null, 'wp-security', false );
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'wordpress.org|wordpress.org/wp-security', $html );
+		$this->assertStringContainsString( 'WordPress.org', $html );
+	}
+
 }
