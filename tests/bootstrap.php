@@ -27,6 +27,7 @@ $GLOBALS['wp_store_test_update_checks']   = array(
 );
 $GLOBALS['wp_store_test_filters']         = array();
 $GLOBALS['wp_store_test_admin_menu']      = array();
+$GLOBALS['wp_store_test_actions']         = array();
 $GLOBALS['wp_store_test_github_response'] = null;
 $GLOBALS['wp_store_test_release']         = array(
 	'tag_name' => 'v2.0.0',

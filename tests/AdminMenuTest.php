@@ -129,12 +129,29 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 	public function test_admin_bar_keeps_native_plugins_link_for_users_without_manage_options(): void {
 		$GLOBALS['wp_store_test_capabilities']['manage_options'] = false;
 		$admin_bar = new class() {
+			/**
+			 * Captured admin-bar nodes.
+			 *
+			 * @var array
+			 */
 			public $nodes = array();
 
+			/**
+			 * Read a node by ID.
+			 *
+			 * @param string $id Node ID.
+			 * @return object|false
+			 */
 			public function get_node( $id ) {
 				return isset( $this->nodes[ $id ] ) ? $this->nodes[ $id ] : false;
 			}
 
+			/**
+			 * Add or replace a node.
+			 *
+			 * @param array $args Node arguments.
+			 * @return void
+			 */
 			public function add_node( $args ) {
 				$this->nodes[ $args['id'] ] = (object) $args;
 			}
