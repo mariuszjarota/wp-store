@@ -2010,8 +2010,14 @@ final class WP_Store_Sources {
 				return $cached;
 			}
 			$updates = get_site_transient( 'update_plugins' );
-			if ( is_object( $updates ) && isset( $updates->response ) && is_array( $updates->response ) ) {
-				foreach ( $updates->response as $offer ) {
+			if ( is_object( $updates ) ) {
+				$offers = array();
+				foreach ( array( 'response', 'no_update' ) as $group ) {
+					if ( isset( $updates->{$group} ) && is_array( $updates->{$group} ) ) {
+						$offers = array_merge( $offers, $updates->{$group} );
+					}
+				}
+				foreach ( $offers as $offer ) {
 					if ( ! is_object( $offer ) || empty( $offer->slug ) || sanitize_title( $offer->slug ) !== $slug ) {
 						continue;
 					}
