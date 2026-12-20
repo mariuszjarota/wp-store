@@ -981,33 +981,267 @@
 		);
 	}
 
-	/* Close overflow menus with Escape and return focus to the trigger ---- */
+	/* Viewport-aware overflow menus -------------------------------------- */
+	var openMenus = [];
+
+	/**
+	 * Return the popup belonging to a contextual menu.
+	 *
+	 * @param {HTMLElement} menu Menu details element.
+	 * @return {HTMLElement|null} Popup element.
+	 */
+	function menuPopup(menu) {
+		return menu._wpsPopup || menu.querySelector( '.wps-menu-pop' );
+	}
+
+	/**
+	 * Restore a portaled popup to its original position in the details element.
+	 *
+	 * @param {HTMLElement} menu Menu details element.
+	 * @return {void}
+	 */
+	function restoreMenuPopup(menu) {
+		var popup      = menuPopup( menu );
+		var placeholder = menu._wpsPlaceholder;
+		if ( ! popup) {
+			return;
+		}
+		if (placeholder && placeholder.parentNode) {
+			placeholder.parentNode.insertBefore( popup, placeholder );
+			placeholder.parentNode.removeChild( placeholder );
+		}
+		popup.classList.remove( 'is-portaled' );
+		popup.style.removeProperty( 'left' );
+		popup.style.removeProperty( 'top' );
+		popup.style.removeProperty( 'max-height' );
+		popup.style.removeProperty( 'max-width' );
+		popup.style.removeProperty( 'overflow-y' );
+		if (menuResizeObserver) {
+			menuResizeObserver.unobserve( popup );
+		}
+		popup._wpsMenuOwner = null;
+		menu._wpsPopup       = null;
+		menu._wpsPlaceholder = null;
+	}
+
+	/**
+	 * Position a portaled popup against its trigger inside the visible viewport.
+	 *
+	 * @param {HTMLElement} menu Open details element.
+	 * @return {void}
+	 */
+	function positionMenu(menu) {
+		var trigger = menu.querySelector( 'summary' );
+		var popup   = menuPopup( menu );
+		if ( ! menu.isConnected || ! trigger || ! popup || ! popup.classList.contains( 'is-portaled' )) {
+			return;
+		}
+
+		var rect           = trigger.getBoundingClientRect();
+		var viewport       = window.visualViewport;
+		var viewportWidth  = viewport ? viewport.width : ( document.documentElement.clientWidth || window.innerWidth );
+		var viewportHeight = viewport ? viewport.height : ( document.documentElement.clientHeight || window.innerHeight );
+		var offsetLeft     = viewport ? viewport.offsetLeft : 0;
+		var offsetTop      = viewport ? viewport.offsetTop : 0;
+		var margin         = 8;
+		var gap            = 8;
+		if (rect.bottom <= offsetTop + margin || rect.top >= offsetTop + viewportHeight - margin) {
+			menu.removeAttribute( 'open' );
+			closeMenu( menu );
+			return;
+		}
+		var maxWidth      = Math.max( 0, viewportWidth - ( margin * 2 ) );
+
+		popup.style.maxWidth = maxWidth + 'px';
+		var popupRect        = popup.getBoundingClientRect();
+		var popupWidth       = popupRect.width || popup.offsetWidth || 240;
+		popupWidth           = Math.min( popupWidth, maxWidth );
+		var naturalHeight    = Math.max( popup.scrollHeight || 0, popupRect.height || 0, popup.offsetHeight || 0 );
+		naturalHeight        = Math.max( 1, naturalHeight );
+
+		var availableBelow = Math.max( 0, offsetTop + viewportHeight - rect.bottom - gap - margin );
+		var availableAbove = Math.max( 0, rect.top - offsetTop - gap - margin );
+		var placeAbove     = naturalHeight > availableBelow && availableAbove > availableBelow;
+		var availableSpace = placeAbove ? availableAbove : availableBelow;
+		var popupHeight    = Math.min( naturalHeight, availableSpace );
+		var top            = placeAbove ? rect.top - popupHeight - gap : rect.bottom + gap;
+		top                = Math.max( offsetTop + margin, Math.min( top, offsetTop + viewportHeight - margin - popupHeight ) );
+
+		var alignedLeft = menu.classList.contains( 'wps-srcmenu' ) ? rect.left : rect.right - popupWidth;
+		var left        = Math.max( offsetLeft + margin, Math.min( alignedLeft, offsetLeft + viewportWidth - margin - popupWidth ) );
+		popup.style.left       = left + 'px';
+		popup.style.top        = top + 'px';
+		popup.style.maxHeight  = popupHeight + 'px';
+		popup.style.overflowY  = naturalHeight > popupHeight ? 'auto' : 'visible';
+	}
+
+	/**
+	 * Move the popup out of clipping ancestors and into the document overlay layer.
+	 *
+	 * @param {HTMLElement} menu Open details element.
+	 * @return {void}
+	 */
+	function openMenu(menu) {
+		var popup = menuPopup( menu );
+		var summary = menu.querySelector( 'summary' );
+		if ( ! popup || ! summary || ! menu.isConnected) {
+			return;
+		}
+		if ( ! menu._wpsPopup) {
+			var placeholder = document.createComment( ' WP Store contextual menu ' );
+			popup.parentNode.insertBefore( placeholder, popup );
+			menu._wpsPlaceholder = placeholder;
+			menu._wpsPopup       = popup;
+			popup._wpsMenuOwner  = menu;
+			popup.classList.add( 'is-portaled' );
+			document.body.appendChild( popup );
+			if (menuResizeObserver) {
+				menuResizeObserver.observe( popup );
+			}
+		}
+		summary.setAttribute( 'aria-expanded', 'true' );
+		if (openMenus.indexOf( menu ) === -1) {
+			openMenus.push( menu );
+		}
+		positionMenu( menu );
+	}
+
+	/**
+	 * Close a contextual menu and restore its popup to the original DOM location.
+	 *
+	 * @param {HTMLElement} menu Menu details element.
+	 * @return {void}
+	 */
+	function closeMenu(menu) {
+		var summary = menu.querySelector( 'summary' );
+		if (summary) {
+			summary.setAttribute( 'aria-expanded', 'false' );
+		}
+		restoreMenuPopup( menu );
+		openMenus = openMenus.filter( function (item) {
+			return item !== menu;
+		} );
+	}
+
+	/**
+	 * Bind native details toggle handling to a contextual menu.
+	 *
+	 * @param {HTMLElement} menu Menu details element.
+	 * @return {void}
+	 */
+	function bindMenu(menu) {
+		if (menu._wpsMenuBound) {
+			return;
+		}
+		menu._wpsMenuBound = true;
+		var summary = menu.querySelector( 'summary' );
+		if (summary) {
+			summary.setAttribute( 'aria-expanded', menu.open ? 'true' : 'false' );
+		}
+		menu.addEventListener( 'toggle', function () {
+			if (menu.open) {
+				openMenu( menu );
+			} else {
+				closeMenu( menu );
+			}
+		} );
+		if (menu.open) {
+			openMenu( menu );
+		}
+	}
+
+	/**
+	 * Bind menus in a newly rendered subtree.
+	 *
+	 * @param {Node} context Root node to inspect.
+	 * @return {void}
+	 */
+	function bindMenus(context) {
+		if (context.nodeType === 1 && context.matches && context.matches( '.wps-menu' )) {
+			bindMenu( context );
+		}
+		if (context.querySelectorAll) {
+			$$( '.wps-menu', context ).forEach( bindMenu );
+		}
+	}
+
+	/**
+	 * Reposition every open menu after viewport or scroll changes.
+	 *
+	 * @return {void}
+	 */
+	function repositionOpenMenus() {
+		openMenus.slice().forEach( function (menu) {
+			if ( ! menu.isConnected || ! menu.open) {
+				closeMenu( menu );
+				return;
+			}
+			positionMenu( menu );
+		} );
+	}
+
+	var menuResizeObserver = 'function' === typeof window.ResizeObserver ? new window.ResizeObserver( function (entries) {
+		entries.forEach( function (entry) {
+			if (entry.target._wpsMenuOwner) {
+				positionMenu( entry.target._wpsMenuOwner );
+			}
+		} );
+	} ) : null;
+
+	bindMenus( root );
+	if ('function' === typeof window.MutationObserver) {
+		var menuMutationObserver = new window.MutationObserver( function (records) {
+			records.forEach( function (record) {
+				record.addedNodes.forEach( bindMenus );
+			} );
+			openMenus.slice().forEach( function (menu) {
+				if ( ! menu.isConnected) {
+					closeMenu( menu );
+				}
+			} );
+			repositionOpenMenus();
+		} );
+		menuMutationObserver.observe( root, { childList: true, subtree: true } );
+	}
+
+	window.addEventListener( 'resize', repositionOpenMenus );
+	window.addEventListener( 'scroll', repositionOpenMenus, true );
+	document.addEventListener( 'scroll', repositionOpenMenus, true );
+	if (window.visualViewport) {
+		window.visualViewport.addEventListener( 'resize', repositionOpenMenus );
+		window.visualViewport.addEventListener( 'scroll', repositionOpenMenus );
+	}
+
+	/* Close overflow menus with Escape and return focus to the trigger. */
 	document.addEventListener(
 		'keydown',
 		function (e) {
-			if ('Escape' !== e.key) {
+			if ('Escape' !== e.key || ! openMenus.length) {
 				return;
 			}
-			$$( '.wps-menu[open]' ).forEach(
-				function (m) {
-					var trigger = m.querySelector( 'summary' );
-					m.removeAttribute( 'open' );
-					if (trigger) {
-						trigger.focus(); }
+			e.preventDefault();
+			openMenus.slice().forEach( function (menu) {
+				var trigger = menu.querySelector( 'summary' );
+				menu.removeAttribute( 'open' );
+				closeMenu( menu );
+				if (trigger) {
+					trigger.focus();
 				}
-			);
+			} );
 		}
 	);
 
-	/* Close overflow menus on outside click ------------------------------ */
+	/* Close menus on outside click, but keep clicks inside portaled popups active. */
 	document.addEventListener(
 		'click',
 		function (e) {
-			$$( '.wps-menu[open]' ).forEach(
-				function (m) {
-					if ( ! m.contains( e.target )) {
-									m.removeAttribute( 'open' ); } }
-			);
+			openMenus.slice().forEach( function (menu) {
+				var popup = menuPopup( menu );
+				if ( ! menu.contains( e.target ) && ( ! popup || ! popup.contains( e.target ))) {
+					menu.removeAttribute( 'open' );
+					closeMenu( menu );
+				}
+			} );
 		}
 	);
 })();

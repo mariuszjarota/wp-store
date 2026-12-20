@@ -128,6 +128,7 @@
 .wps-menu summary::-webkit-details-marker{display:none}
 .wps-menu summary:hover,.wps-menu[open] summary{background:rgba(120,120,128,.14)}
 .wps-menu-pop{position:absolute;right:0;top:36px;z-index:20;min-width:240px;padding:12px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--wps-line),0 12px 32px rgba(0,0,0,.16);display:flex;flex-direction:column;gap:10px}
+.wps-menu-pop.is-portaled{--wps-bg:#f7f4fb;--wps-card:#fff;--wps-text:#1b1530;--wps-muted:#655f7a;--wps-line:rgba(0,0,0,.08);--wps-blue:#5b3df5;--wps-blue-d:#4328d6;--wps-green:#1d9b4f;--wps-red:#d70015;--wps-orange:#c76a00;--wps-fill:rgba(91,61,245,.1);position:fixed;top:0;right:auto;left:0;z-index:100000;max-height:calc(100vh - 16px);max-width:calc(100vw - 16px);overflow-y:auto;overscroll-behavior:contain;color:var(--wps-text);font-family:-apple-system,BlinkMacSystemFont,\"SF Pro Text\",\"Segoe UI\",Roboto,sans-serif;box-shadow:0 0 0 1px var(--wps-line),0 12px 32px rgba(0,0,0,.16)}
 .wps-pin-form{display:flex;flex-direction:column;gap:6px;margin:0}
 .wps-pin-form label{font-size:12px;color:var(--wps-muted)}
 .wps-pin-form select{max-width:100%}
@@ -357,7 +358,7 @@
 .wps-seg .wps-chip:focus-visible{outline:2px solid var(--wps-blue);outline-offset:1px}
 .wps-seg .wps-i{width:16px;height:16px;transition:transform var(--wps-fast)}
 .wps-srcmenu[open] summary .wps-i{transform:rotate(180deg)}
-.wps-srcmenu .wps-menu-pop{left:0;right:auto;top:calc(100% + 8px);min-width:240px;padding:8px;gap:2px}
+.wps-srcmenu .wps-menu-pop,.wps-srcmenu-pop{left:0;right:auto;top:calc(100% + 8px);min-width:240px;padding:8px;gap:2px}
 .wps-srcmenu summary{width:auto;height:auto;border-radius:999px}
 .wps-srcmenu summary:hover,.wps-srcmenu[open] summary{background:transparent}
 .wps-srcmenu summary.is-active:hover,.wps-srcmenu[open] summary.is-active{background:#fff}
@@ -412,7 +413,7 @@ body.wps-op-open{overflow:hidden}
 .wps-sortmenu .wps-sort-key{color:var(--wps-muted);font-weight:500}
 .wps-sortmenu .wps-i{width:16px;height:16px;transition:transform var(--wps-fast)}
 .wps-sortmenu[open] summary .wps-i{transform:rotate(180deg)}
-.wps-sortmenu .wps-menu-pop{right:0;left:auto;top:calc(100% + 8px);min-width:220px;padding:8px;gap:2px}
+.wps-sortmenu .wps-menu-pop,.wps-sortmenu-pop{right:0;left:auto;top:calc(100% + 8px);min-width:220px;padding:8px;gap:2px}
 @media (max-width:600px){.wps-filterbar{flex-wrap:wrap}.wps-cats{flex-basis:100%}.wps-sortmenu{margin-left:0}}
 .wps-sortmenu-label{padding:6px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--wps-muted)}
 .wps-sortmenu-item{display:block;padding:9px 10px;border-radius:10px;color:var(--wps-text);font-size:14px;font-weight:500;text-decoration:none}
