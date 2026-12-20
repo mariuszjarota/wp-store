@@ -807,6 +807,11 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 			'slug' => 'wp-security',
 			'name' => 'WP Security',
 		);
+		if ( ! defined( 'WP_PLUGIN_DIR' ) ) {
+			define( 'WP_PLUGIN_DIR', sys_get_temp_dir() . '/wp-store-test-plugins' );
+		}
+		wp_mkdir_p( WP_PLUGIN_DIR . '/custom-dir' );
+		file_put_contents( WP_PLUGIN_DIR . '/custom-dir/wp-security.php', '<?php /* Plugin Name: WP Security */' );
 		$menu = new ReflectionMethod( 'WP_Store_Views', 'overflow_menu' );
 		$menu->setAccessible( true );
 		ob_start();
@@ -908,6 +913,13 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$index_property = new ReflectionProperty( 'WP_Store_Views', 'index' );
 		$index_property->setAccessible( true );
 		$index_property->setValue( null, array() );
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'custom-dir/wp-security.php' => array(
+				'Name'    => 'WP Security',
+				'Author'  => 'Mariusz Jarota',
+				'Version' => '1.5.14',
+			),
+		);
 		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
 			'response' => array(
 				'custom-dir/wp-security.php' => (object) array(
