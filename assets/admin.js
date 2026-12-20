@@ -1105,7 +1105,7 @@
 		positionMenu( menu );
 	}
 
-	root.addEventListener(
+	document.addEventListener(
 		'toggle',
 		function (e) {
 			var menu = e.target;
