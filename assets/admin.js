@@ -982,8 +982,8 @@
 	}
 
 	/* Viewport-aware overflow menus -------------------------------------- */
-	var openMenus = [];
-	var menuPopupSequence = 0;
+	var openMenus             = [];
+	var menuPopupSequence     = 0;
 	var menuFocusableSelector = 'summary,a[href],button:not([disabled]),input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 	/**
@@ -1003,7 +1003,7 @@
 	 * @return {void}
 	 */
 	function restoreMenuPopup(menu) {
-		var popup      = menuPopup( menu );
+		var popup       = menuPopup( menu );
 		var placeholder = menu._wpsPlaceholder;
 		if ( ! popup) {
 			return;
@@ -1022,7 +1022,7 @@
 		if (menuResizeObserver) {
 			menuResizeObserver.unobserve( popup );
 		}
-		popup._wpsMenuOwner = null;
+		popup._wpsMenuOwner  = null;
 		menu._wpsPopup       = null;
 		menu._wpsPlaceholder = null;
 	}
@@ -1053,7 +1053,7 @@
 			closeMenu( menu );
 			return;
 		}
-		var maxWidth      = Math.max( 0, viewportWidth - ( margin * 2 ) );
+		var maxWidth = Math.max( 0, viewportWidth - ( margin * 2 ) );
 
 		popup.style.maxWidth = maxWidth + 'px';
 		popup.style.minWidth = Math.min( menu.classList.contains( 'wps-sortmenu' ) ? 220 : 240, maxWidth ) + 'px';
@@ -1071,12 +1071,12 @@
 		var top            = placeAbove ? rect.top - popupHeight - gap : rect.bottom + gap;
 		top                = Math.max( offsetTop + margin, Math.min( top, offsetTop + viewportHeight - margin - popupHeight ) );
 
-		var alignedLeft = menu.classList.contains( 'wps-srcmenu' ) ? rect.left : rect.right - popupWidth;
-		var left        = Math.max( offsetLeft + margin, Math.min( alignedLeft, offsetLeft + viewportWidth - margin - popupWidth ) );
-		popup.style.left       = left + 'px';
-		popup.style.top        = top + 'px';
-		popup.style.maxHeight  = popupHeight + 'px';
-		popup.style.overflowY  = naturalHeight > popupHeight ? 'auto' : 'visible';
+		var alignedLeft       = menu.classList.contains( 'wps-srcmenu' ) ? rect.left : rect.right - popupWidth;
+		var left              = Math.max( offsetLeft + margin, Math.min( alignedLeft, offsetLeft + viewportWidth - margin - popupWidth ) );
+		popup.style.left      = left + 'px';
+		popup.style.top       = top + 'px';
+		popup.style.maxHeight = popupHeight + 'px';
+		popup.style.overflowY = naturalHeight > popupHeight ? 'auto' : 'visible';
 	}
 
 	/**
@@ -1086,7 +1086,7 @@
 	 * @return {void}
 	 */
 	function openMenu(menu) {
-		var popup = menuPopup( menu );
+		var popup   = menuPopup( menu );
 		var summary = menu.querySelector( 'summary' );
 		if ( ! popup || ! summary || ! menu.isConnected) {
 			return;
@@ -1122,9 +1122,11 @@
 			summary.setAttribute( 'aria-expanded', 'false' );
 		}
 		restoreMenuPopup( menu );
-		openMenus = openMenus.filter( function (item) {
-			return item !== menu;
-		} );
+		openMenus = openMenus.filter(
+			function (item) {
+				return item !== menu;
+			}
+		);
 	}
 
 	/**
@@ -1138,8 +1140,8 @@
 			return;
 		}
 		menu._wpsMenuBound = true;
-		var summary = menu.querySelector( 'summary' );
-		var popup   = menuPopup( menu );
+		var summary        = menu.querySelector( 'summary' );
+		var popup          = menuPopup( menu );
 		if (summary) {
 			if (popup && ! popup.id) {
 				menuPopupSequence++;
@@ -1150,13 +1152,16 @@
 			}
 			summary.setAttribute( 'aria-expanded', menu.open ? 'true' : 'false' );
 		}
-		menu.addEventListener( 'toggle', function () {
-			if (menu.open) {
-				openMenu( menu );
-			} else {
-				closeMenu( menu );
+		menu.addEventListener(
+			'toggle',
+			function () {
+				if (menu.open) {
+					openMenu( menu );
+				} else {
+					closeMenu( menu );
+				}
 			}
-		} );
+		);
 		if (menu.open) {
 			openMenu( menu );
 		}
@@ -1183,36 +1188,48 @@
 	 * @return {void}
 	 */
 	function repositionOpenMenus() {
-		openMenus.slice().forEach( function (menu) {
-			if ( ! menu.isConnected || ! menu.open) {
-				closeMenu( menu );
-				return;
+		openMenus.slice().forEach(
+			function (menu) {
+				if ( ! menu.isConnected || ! menu.open) {
+						closeMenu( menu );
+						return;
+				}
+				positionMenu( menu );
 			}
-			positionMenu( menu );
-		} );
+		);
 	}
 
-	var menuResizeObserver = 'function' === typeof window.ResizeObserver ? new window.ResizeObserver( function (entries) {
-		entries.forEach( function (entry) {
-			if (entry.target._wpsMenuOwner) {
-				positionMenu( entry.target._wpsMenuOwner );
-			}
-		} );
-	} ) : null;
+	var menuResizeObserver = 'function' === typeof window.ResizeObserver ? new window.ResizeObserver(
+		function (entries) {
+			entries.forEach(
+				function (entry) {
+					if (entry.target._wpsMenuOwner) {
+							positionMenu( entry.target._wpsMenuOwner );
+					}
+				}
+			);
+		}
+	) : null;
 
 	bindMenus( root );
 	if ('function' === typeof window.MutationObserver) {
-		var menuMutationObserver = new window.MutationObserver( function (records) {
-			records.forEach( function (record) {
-				record.addedNodes.forEach( bindMenus );
-			} );
-			openMenus.slice().forEach( function (menu) {
-				if ( ! menu.isConnected) {
-					closeMenu( menu );
-				}
-			} );
-			repositionOpenMenus();
-		} );
+		var menuMutationObserver = new window.MutationObserver(
+			function (records) {
+				records.forEach(
+					function (record) {
+						record.addedNodes.forEach( bindMenus );
+					}
+				);
+				openMenus.slice().forEach(
+					function (menu) {
+						if ( ! menu.isConnected) {
+								closeMenu( menu );
+						}
+					}
+				);
+				repositionOpenMenus();
+			}
+		);
 		menuMutationObserver.observe( root, { childList: true, subtree: true } );
 	}
 
@@ -1232,14 +1249,16 @@
 				return;
 			}
 			e.preventDefault();
-			openMenus.slice().forEach( function (menu) {
-				var trigger = menu.querySelector( 'summary' );
-				menu.removeAttribute( 'open' );
-				closeMenu( menu );
-				if (trigger) {
-					trigger.focus();
+			openMenus.slice().forEach(
+				function (menu) {
+					var trigger = menu.querySelector( 'summary' );
+					menu.removeAttribute( 'open' );
+					closeMenu( menu );
+					if (trigger) {
+							trigger.focus();
+					}
 				}
-			} );
+			);
 		}
 	);
 
@@ -1252,9 +1271,11 @@
 	 */
 	function nextFocusableAfterMenu(menu, popup) {
 		var items = $$( menuFocusableSelector, document );
-		var index = items.findIndex( function (item) {
-			return menu.contains( item );
-		} );
+		var index = items.findIndex(
+			function (item) {
+				return menu.contains( item );
+			}
+		);
 		if (index < 0) {
 			return null;
 		}
@@ -1275,18 +1296,22 @@
 			if ('Tab' !== e.key || ! openMenus.length) {
 				return;
 			}
-			var menu = openMenus.find( function (item) {
-				var popup = menuPopup( item );
-				return item.contains( e.target ) || ( popup && popup.contains( e.target ));
-			} );
+			var menu = openMenus.find(
+				function (item) {
+					var popup = menuPopup( item );
+					return item.contains( e.target ) || ( popup && popup.contains( e.target ));
+				}
+			);
 			if ( ! menu) {
 				return;
 			}
 			var popup     = menuPopup( menu );
 			var summary   = menu.querySelector( 'summary' );
-			var focusable = popup ? $$( menuFocusableSelector, popup ).filter( function (item) {
-				return ! item.disabled && ! item.hidden && 'true' !== item.getAttribute( 'aria-hidden' );
-			} ) : [];
+			var focusable = popup ? $$( menuFocusableSelector, popup ).filter(
+				function (item) {
+					return ! item.disabled && ! item.hidden && 'true' !== item.getAttribute( 'aria-hidden' );
+				}
+			) : [];
 			if (e.target === summary && ! e.shiftKey && focusable.length) {
 				e.preventDefault();
 				focusable[0].focus();
@@ -1311,13 +1336,15 @@
 	document.addEventListener(
 		'click',
 		function (e) {
-			openMenus.slice().forEach( function (menu) {
-				var popup = menuPopup( menu );
-				if ( ! menu.contains( e.target ) && ( ! popup || ! popup.contains( e.target ))) {
-					menu.removeAttribute( 'open' );
-					closeMenu( menu );
+			openMenus.slice().forEach(
+				function (menu) {
+					var popup = menuPopup( menu );
+					if ( ! menu.contains( e.target ) && ( ! popup || ! popup.contains( e.target ))) {
+							menu.removeAttribute( 'open' );
+							closeMenu( menu );
+					}
 				}
-			} );
+			);
 		}
 	);
 })();
