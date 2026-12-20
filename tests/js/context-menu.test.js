@@ -23,7 +23,7 @@ const PAGE = `
           <li class="wps-list-row">
             <details class="wps-menu" id="plugin-menu">
               <summary aria-label="Plugin actions">•••</summary>
-              <div class="wps-menu-pop"><p>Nie znaleziono pasującego repozytorium GitHub.</p><button type="button">Action</button></div>
+              <div class="wps-menu-pop"><p>Nie znaleziono pasującego repozytorium GitHub.</p><button type="button">Action</button><button type="button">Second action</button></div>
             </details>
           </li>
           <li class="wps-list-row">
