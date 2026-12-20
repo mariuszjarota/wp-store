@@ -2074,13 +2074,6 @@ final class WP_Store_Views {
 			echo '<input type="hidden" name="action" value="wp_store_pin_source"><input type="hidden" name="type" value="' . esc_attr( $type ) . '"><input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $file ) . '">';
 			wp_nonce_field( 'wp_store_pin_source' );
 			echo '<select name="target" required>' . $options . '</select><button type="submit" class="wps-btn wps-btn--soft">' . esc_html( $button_label ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped when built above.
-		} elseif ( 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' ) ) {
-			echo '<p class="wps-menu-item">' . esc_html__( 'Nie znaleziono pasującego repozytorium GitHub.', 'wp-store' ) . '</p>';
-			$discover_action = 'plugin' === $type ? 'wp_store_discover_plugin' : 'wp_store_discover_theme';
-			$discover_field  = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( $discover_action ) . '"><input type="hidden" name="' . esc_attr( $discover_field ) . '" value="' . esc_attr( $file ) . '">';
-			wp_nonce_field( 'plugin' === $type ? 'wp_store_discover_plugin' : 'wp_store_discover_theme' );
-			echo '<button type="submit" class="wps-menu-item">' . esc_html__( 'Ponów wykrywanie repozytoriów', 'wp-store' ) . '</button></form>';
 		}
 
 		if ( 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' ) ) {
@@ -2089,6 +2082,11 @@ final class WP_Store_Views {
 			wp_nonce_field( 'wp_store_pin_source' );
 			echo '<input type="text" name="repo" value="" placeholder="' . esc_attr__( 'Slug, np. wordpress-seo', 'wp-store' ) . '" pattern="[a-z0-9][a-z0-9-]*" required>';
 			echo '<button type="submit" class="wps-btn wps-btn--soft">' . esc_html__( 'Sprawdź i przypisz', 'wp-store' ) . '</button></form>';
+		}
+		if ( 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' ) ) {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_discover_plugin"><input type="hidden" name="plugin_file" value="' . esc_attr( $file ) . '">';
+			wp_nonce_field( 'wp_store_discover_plugin' );
+			echo '<button type="submit" class="wps-menu-item">' . esc_html__( 'Ponów wykrywanie repozytoriów GitHub', 'wp-store' ) . '</button></form>';
 		}
 		if ( $can_discover ) {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wp_store_discover_theme"><input type="hidden" name="stylesheet" value="' . esc_attr( $file ) . '">';
