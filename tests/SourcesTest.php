@@ -69,6 +69,28 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'wordpress-seo', $candidate['slug'] );
 	}
 
+
+	/**
+	 * Allow a manually supplied WordPress.org slug when the installed folder differs.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_verifies_manual_slug() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'wordpress-seo',
+			'name' => 'Yoast SEO',
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+			'custom-folder/custom-plugin.php',
+			array( 'Name' => 'Custom Plugin' ),
+			true,
+			'wordpress-seo'
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org/wordpress-seo', $candidate['repo_full_name'] );
+		$this->assertSame( 'wordpress-seo', $candidate['slug'] );
+	}
+
 	/**
 	 * Reject WordPress.org API responses that do not identify the exact installed slug.
 	 *
