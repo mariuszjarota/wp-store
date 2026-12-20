@@ -1294,7 +1294,7 @@ final class WP_Store_Admin {
 	}
 
 	/**
-	 * Pin an installed plugin or theme to a selected GitHub source.
+	 * Assign an installed plugin or theme to a verified update source.
 	 *
 	 * @return void
 	 */
@@ -1411,10 +1411,10 @@ final class WP_Store_Admin {
 	}
 
 	/**
-	 * Persist a verified repository assignment and invalidate its cached update offer.
+	 * Persist a verified update-source assignment and invalidate its cached update offer.
 	 *
 	 * @param array $mapping             Existing or newly built installed-resource mapping.
-	 * @param array $selected_repository Verified GitHub repository candidate.
+	 * @param array $selected_repository Verified GitHub or WordPress.org source candidate.
 	 * @return true|WP_Error
 	 */
 	private static function persist_pinned_source( $mapping, $selected_repository ) {
