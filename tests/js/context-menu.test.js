@@ -179,3 +179,16 @@ test( 'the native summary remains available and a second activation closes the m
 	assert.equal( contextMenu.parentNode, document.getElementById( 'scroll-panel' ) );
 	assert.equal( trigger.isConnected, true );
 } );
+
+test( 'clicking the portalled summary a second time closes and restores the details element', async () => {
+	const { window, document, open, contextMenu } = createFixture();
+	const trigger = contextMenu.querySelector( 'summary' );
+	open( contextMenu );
+	assert.equal( contextMenu.parentNode.classList.contains( 'wps-menu-portal' ), true );
+
+	trigger.dispatchEvent( new window.MouseEvent( 'click', { bubbles: true, cancelable: true } ) );
+	await new Promise( ( resolve ) => window.setTimeout( resolve, 0 ) );
+	assert.equal( contextMenu.hasAttribute( 'open' ), false );
+	assert.equal( contextMenu.parentNode, document.getElementById( 'scroll-panel' ) );
+	assert.equal( contextMenu.classList.contains( 'is-portalled' ), false );
+} );
