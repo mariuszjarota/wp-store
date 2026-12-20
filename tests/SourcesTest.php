@@ -101,6 +101,9 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertFalse(
 			WP_Store_Sources::wordpress_org_plugin_candidate( 'google-site-kit/google-site-kit.php', array( 'Name' => 'Site Kit by Google' ), true )
 		);
+		$this->assertFalse(
+			WP_Store_Sources::wordpress_org_plugin_candidate( 'custom-folder/custom-plugin.php', array( 'Name' => 'Custom Plugin' ), true, '../invalid slug' )
+		);
 		$GLOBALS['wp_store_test_api_response'] = new WP_Error( 'directory_unavailable', 'unavailable' );
 		$this->assertInstanceOf(
 			WP_Error::class,
