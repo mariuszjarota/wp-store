@@ -1961,10 +1961,11 @@ final class WP_Store_Sources {
 	 *
 	 * @param string $plugin_file Installed plugin basename.
 	 * @param array  $plugin_data Installed plugin headers.
-	 * @param bool   $refresh     Bypass the local cache and query the directory.
+	 * @param bool   $refresh       Bypass the local cache and query the directory.
+	 * @param string $requested_slug Optional exact directory slug supplied by the administrator.
 	 * @return array|false|WP_Error Verified directory identity, false for no match.
 	 */
-	public static function wordpress_org_plugin_candidate( $plugin_file, $plugin_data, $refresh = false ) {
+	public static function wordpress_org_plugin_candidate( $plugin_file, $plugin_data, $refresh = false, $requested_slug = '' ) {
 		$plugin_file = ltrim( (string) $plugin_file, '/' );
 		if ( ! function_exists( 'plugins_api' ) && defined( 'ABSPATH' ) ) {
 			$plugin_install_file = ABSPATH . 'wp-admin/includes/plugin-install.php';
@@ -1976,7 +1977,9 @@ final class WP_Store_Sources {
 			return false;
 		}
 		$directory = dirname( $plugin_file );
-		$slug      = '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory );
+		$slug      = '' !== trim( (string) $requested_slug )
+			? sanitize_title( preg_replace( '#^wordpress\.org/#i', '', trim( (string) $requested_slug ) ) )
+			: ( '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory ) );
 		if ( '' === $slug || ! function_exists( 'plugins_api' ) ) {
 			return false;
 		}
