@@ -364,7 +364,7 @@ final class WP_Store_Views {
 				// Use a canonical slug in WordPress core's current update offers to
 				// suggest WordPress.org ownership. This never writes the manifest.
 				$plugin_slug   = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
-				$org_candidate = WP_Store_Sources::wordpress_org_plugin_candidate( $plugin_slug );
+				$org_candidate = WP_Store_Sources::wordpress_org_plugin_candidate( $plugin_slug, false, $updates );
 				if ( is_array( $org_candidate ) ) {
 					$org_key = self::repository_index_key( $org_candidate['source_id'], $org_candidate['repo_full_name'] );
 					if ( ! isset( $map[ $org_key ] ) ) {
