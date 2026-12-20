@@ -195,6 +195,25 @@ test( 'clicking outside closes the menu and restores its original DOM position',
   assert.equal( ctx.summary.getAttribute( 'aria-expanded' ), 'false' );
 });
 
+test( 'Tab and Shift+Tab preserve the menu position in the original keyboard order', async () => {
+  const ctx = boot();
+  ctx.summary.click();
+  await ctx.tick();
+
+  ctx.summary.focus();
+  ctx.summary.dispatchEvent( new ctx.window.KeyboardEvent( 'keydown', { key: 'Tab', bubbles: true, cancelable: true } ) );
+  assert.equal( ctx.doc.activeElement, ctx.popup.querySelector( 'button' ) );
+
+  ctx.popup.querySelector( 'button' ).dispatchEvent( new ctx.window.KeyboardEvent( 'keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true } ) );
+  assert.equal( ctx.doc.activeElement, ctx.summary );
+
+  const last = ctx.popup.querySelectorAll( 'button' )[1];
+  last.focus();
+  last.dispatchEvent( new ctx.window.KeyboardEvent( 'keydown', { key: 'Tab', bubbles: true, cancelable: true } ) );
+  assert.equal( ctx.doc.activeElement, ctx.doc.querySelector( '#theme-menu summary' ) );
+  assert.equal( ctx.summary.getAttribute( 'aria-controls' ), ctx.popup.id );
+});
+
 test( 'clicks inside a portaled menu do not trigger outside-click dismissal', async () => {
   const ctx = boot();
   ctx.summary.click();

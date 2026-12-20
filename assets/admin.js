@@ -983,6 +983,8 @@
 
 	/* Viewport-aware overflow menus -------------------------------------- */
 	var openMenus = [];
+	var menuPopupSequence = 0;
+	var menuFocusableSelector = 'summary,a[href],button:not([disabled]),input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 	/**
 	 * Return the popup belonging to a contextual menu.
@@ -1137,7 +1139,15 @@
 		}
 		menu._wpsMenuBound = true;
 		var summary = menu.querySelector( 'summary' );
+		var popup   = menuPopup( menu );
 		if (summary) {
+			if (popup && ! popup.id) {
+				menuPopupSequence++;
+				popup.id = 'wps-menu-popup-' + menuPopupSequence;
+			}
+			if (popup) {
+				summary.setAttribute( 'aria-controls', popup.id );
+			}
 			summary.setAttribute( 'aria-expanded', menu.open ? 'true' : 'false' );
 		}
 		menu.addEventListener( 'toggle', function () {
@@ -1230,6 +1240,69 @@
 					trigger.focus();
 				}
 			} );
+		}
+	);
+
+	/**
+	 * Find the next focusable control after a menu in its original page order.
+	 *
+	 * @param {HTMLElement} menu Menu details element.
+	 * @param {HTMLElement} popup Portaled popup.
+	 * @return {HTMLElement|null} Next focusable control.
+	 */
+	function nextFocusableAfterMenu(menu, popup) {
+		var items = $( menuFocusableSelector, document );
+		var index = items.findIndex( function (item) {
+			return menu.contains( item );
+		} );
+		if (index < 0) {
+			return null;
+		}
+		for (var i = index + 1; i < items.length; i++) {
+			var item = items[i];
+			if ( ! menu.contains( item ) && ! popup.contains( item ) && ! item.disabled && ! item.hidden && 'true' !== item.getAttribute( 'aria-hidden' )) {
+				return item;
+			}
+		}
+		return null;
+	}
+
+	/* Keep Tab navigation in the menu's original position after its popup is portaled. */
+	document.addEventListener(
+		'keydown',
+		function (e) {
+			if ('Tab' !== e.key || ! openMenus.length) {
+				return;
+			}
+			var menu = openMenus.find( function (item) {
+				var popup = menuPopup( item );
+				return item.contains( e.target ) || ( popup && popup.contains( e.target ));
+			} );
+			if ( ! menu) {
+				return;
+			}
+			var popup     = menuPopup( menu );
+			var summary   = menu.querySelector( 'summary' );
+			var focusable = popup ? $( menuFocusableSelector, popup ).filter( function (item) {
+				return ! item.disabled && ! item.hidden && 'true' !== item.getAttribute( 'aria-hidden' );
+			} ) : [];
+			if (e.target === summary && ! e.shiftKey && focusable.length) {
+				e.preventDefault();
+				focusable[0].focus();
+				return;
+			}
+			if (e.shiftKey && focusable.length && e.target === focusable[0]) {
+				e.preventDefault();
+				summary.focus();
+				return;
+			}
+			if ( ! e.shiftKey && focusable.length && e.target === focusable[ focusable.length - 1 ]) {
+				var next = nextFocusableAfterMenu( menu, popup );
+				if (next) {
+					e.preventDefault();
+					next.focus();
+				}
+			}
 		}
 	);
 
