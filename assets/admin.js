@@ -981,6 +981,153 @@
 		);
 	}
 
+	/* Keep contextual menus in a body-level layer so ancestor overflow cannot clip them. */
+	var menuPortalLayer = document.createElement( 'div' );
+	menuPortalLayer.className = 'wps-menu-portal';
+	menuPortalLayer.setAttribute( 'data-wps-menu-portal', '' );
+	document.body.appendChild( menuPortalLayer );
+
+	var activeMenu = null;
+	var menuPositionFrame = 0;
+
+	function restoreMenu( menu ) {
+		if ( ! menu ) {
+			return;
+		}
+		var parent = menu.__wpsMenuParent;
+		if ( parent ) {
+			var next = menu.__wpsMenuNext;
+			if ( next && next.parentNode === parent ) {
+				parent.insertBefore( menu, next );
+			} else {
+				parent.appendChild( menu );
+			}
+		}
+		menu.classList.remove( 'is-portalled', 'is-above' );
+		menu.style.removeProperty( '--wps-menu-x' );
+		menu.style.removeProperty( '--wps-menu-y' );
+		menu.style.removeProperty( '--wps-menu-max-height' );
+		menu.style.removeProperty( '--wps-menu-min-width' );
+		menu.style.removeProperty( '--wps-menu-origin' );
+		menu.removeAttribute( 'data-wps-menu-placement' );
+		menu.__wpsMenuParent = null;
+		menu.__wpsMenuNext = null;
+		if ( activeMenu === menu ) {
+			activeMenu = null;
+		}
+	}
+
+	function closeMenu( menu, returnFocus ) {
+		if ( ! menu ) {
+			return;
+		}
+		var trigger = menu.querySelector( 'summary' );
+		menu.removeAttribute( 'open' );
+		restoreMenu( menu );
+		if ( returnFocus && trigger ) {
+			trigger.focus();
+		}
+	}
+
+	function menuViewport() {
+		var vv = window.visualViewport;
+		return {
+			width: vv ? vv.width : document.documentElement.clientWidth || window.innerWidth,
+			height: vv ? vv.height : document.documentElement.clientHeight || window.innerHeight,
+			left: vv ? vv.offsetLeft : 0,
+			top: vv ? vv.offsetTop : 0
+		};
+	}
+
+	function positionMenu( menu ) {
+		if ( ! menu || ! menu.classList.contains( 'is-portalled' ) ) {
+			return;
+		}
+		var trigger = menu.querySelector( 'summary' );
+		var pop     = menu.querySelector( '.wps-menu-pop' );
+		if ( ! trigger || ! pop ) {
+			return;
+		}
+		var rect     = trigger.getBoundingClientRect();
+		var view     = menuViewport();
+		var margin   = 8;
+		var gap      = 8;
+		var minWidth = menu.classList.contains( 'wps-sortmenu' ) ? 220 : 240;
+		var width    = Math.min( Math.max( pop.offsetWidth, minWidth ), Math.max( 160, view.width - margin * 2 ) );
+		var natural  = pop.scrollHeight || pop.offsetHeight;
+		var below    = view.top + view.height - margin - rect.bottom - gap;
+		var above    = rect.top - view.top - margin - gap;
+		var useAbove = natural > below && above > below;
+		var available = Math.max( 96, useAbove ? above : below );
+		var height    = Math.min( natural, available );
+		var left      = menu.classList.contains( 'wps-srcmenu' ) ? rect.left : rect.right - width;
+		left = Math.max( view.left + margin, Math.min( left, view.left + view.width - width - margin ) );
+		var top = useAbove ? rect.top - gap - height : rect.bottom + gap;
+		top = Math.max( view.top + margin, Math.min( top, view.top + view.height - height - margin ) );
+
+		menu.classList.toggle( 'is-above', useAbove );
+		menu.setAttribute( 'data-wps-menu-placement', useAbove ? 'top' : 'bottom' );
+		menu.style.setProperty( '--wps-menu-x', Math.round( left ) + 'px' );
+		menu.style.setProperty( '--wps-menu-y', Math.round( top ) + 'px' );
+		menu.style.setProperty( '--wps-menu-max-height', Math.floor( height ) + 'px' );
+		menu.style.setProperty( '--wps-menu-min-width', Math.floor( width ) + 'px' );
+		menu.style.setProperty( '--wps-menu-origin', useAbove ? 'bottom right' : 'top right' );
+	}
+
+	function scheduleMenuPosition() {
+		if ( ! activeMenu || menuPositionFrame ) {
+			return;
+		}
+		var request = window.requestAnimationFrame || function (fn) { return window.setTimeout( fn, 16 ); };
+		menuPositionFrame = request(
+			function () {
+				menuPositionFrame = 0;
+				if ( activeMenu && activeMenu.isConnected && activeMenu.hasAttribute( 'open' ) ) {
+					positionMenu( activeMenu );
+				}
+			}
+		);
+	}
+
+	function openMenu( menu ) {
+		if ( activeMenu && activeMenu !== menu ) {
+			closeMenu( activeMenu, false );
+		}
+		var pop = menu.querySelector( '.wps-menu-pop' );
+		if ( ! pop ) {
+			return;
+		}
+		menu.__wpsMenuParent = menu.parentNode;
+		menu.__wpsMenuNext = menu.nextSibling;
+		activeMenu = menu;
+		menuPortalLayer.appendChild( menu );
+		menu.classList.add( 'is-portalled' );
+		positionMenu( menu );
+	}
+
+	root.addEventListener(
+		'toggle',
+		function (e) {
+			var menu = e.target;
+			if ( ! menu || ! menu.matches || ! menu.matches( '.wps-menu' ) ) {
+				return;
+			}
+			if ( menu.hasAttribute( 'open' ) ) {
+				openMenu( menu );
+			} else if ( activeMenu === menu ) {
+				restoreMenu( menu );
+			}
+		},
+		true
+	);
+
+	window.addEventListener( 'resize', scheduleMenuPosition, { passive: true } );
+	window.addEventListener( 'scroll', scheduleMenuPosition, { passive: true, capture: true } );
+	if ( window.visualViewport ) {
+		window.visualViewport.addEventListener( 'resize', scheduleMenuPosition, { passive: true } );
+		window.visualViewport.addEventListener( 'scroll', scheduleMenuPosition, { passive: true } );
+	}
+
 	/* Close overflow menus with Escape and return focus to the trigger ---- */
 	document.addEventListener(
 		'keydown',
@@ -988,12 +1135,9 @@
 			if ('Escape' !== e.key) {
 				return;
 			}
-			$$( '.wps-menu[open]' ).forEach(
+			$( '.wps-menu[open]' ).forEach(
 				function (m) {
-					var trigger = m.querySelector( 'summary' );
-					m.removeAttribute( 'open' );
-					if (trigger) {
-						trigger.focus(); }
+					closeMenu( m, true );
 				}
 			);
 		}
@@ -1003,10 +1147,13 @@
 	document.addEventListener(
 		'click',
 		function (e) {
-			$$( '.wps-menu[open]' ).forEach(
+			$( '.wps-menu[open]' ).forEach(
 				function (m) {
-					if ( ! m.contains( e.target )) {
-									m.removeAttribute( 'open' ); } }
+					var pop = m.querySelector( '.wps-menu-pop' );
+					if ( ! m.contains( e.target ) && ( ! pop || ! pop.contains( e.target ) ) ) {
+						closeMenu( m, false );
+					}
+				}
 			);
 		}
 	);
