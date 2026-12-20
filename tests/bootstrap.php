@@ -62,7 +62,10 @@ function get_plugins() {
 /**
  * Stub WordPress action registration.
  *
- * @param string $hook Hook name.
+ * @param string   $hook         Hook name.
+ * @param callable $callback     Callback to register.
+ * @param int      $priority     Hook priority.
+ * @param int      $accepted_args Number of accepted arguments.
  * @return bool
  */
 function add_action( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {
