@@ -1954,6 +1954,110 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Verify an installed plugin against the official WordPress.org directory.
+	 *
+	 * The installed directory slug is the canonical lookup key. Display names and
+	 * authors are deliberately not used to guess an identity.
+	 *
+	 * @param string $plugin_file Installed plugin basename.
+	 * @param array  $plugin_data Installed plugin headers.
+	 * @param bool   $refresh       Bypass the local cache and query the directory.
+	 * @param string $requested_slug Optional exact directory slug supplied by the administrator.
+	 * @return array|false|WP_Error Verified directory identity, false for no match.
+	 */
+	public static function wordpress_org_plugin_candidate( $plugin_file, $plugin_data, $refresh = false, $requested_slug = '' ) {
+		$plugin_file = ltrim( (string) $plugin_file, '/' );
+		if ( ! function_exists( 'plugins_api' ) && defined( 'ABSPATH' ) ) {
+			$plugin_install_file = ABSPATH . 'wp-admin/includes/plugin-install.php';
+			if ( is_file( $plugin_install_file ) ) {
+				require_once $plugin_install_file;
+			}
+		}
+		if ( '' === $plugin_file || 0 !== validate_file( $plugin_file ) ) {
+			return false;
+		}
+		$directory = dirname( $plugin_file );
+		$requested_slug = (string) preg_replace( '#^wordpress\.org/#i', '', trim( (string) $requested_slug ) );
+		if ( '' !== $requested_slug && ( strlen( $requested_slug ) > 191 || ! preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $requested_slug ) ) ) {
+			return false;
+		}
+		$slug = '' !== $requested_slug
+			? $requested_slug
+			: ( '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory ) );
+		if ( '' === $slug || ! function_exists( 'plugins_api' ) ) {
+			return false;
+		}
+		$key    = 'wps_wporg_plugin_' . md5( $slug );
+		$cached = get_transient( $key );
+		if ( ! $refresh && is_array( $cached ) && isset( $cached['slug'] ) && $cached['slug'] === $slug ) {
+			return $cached;
+		}
+		if ( ! $refresh ) {
+			$updates = get_site_transient( 'update_plugins' );
+			if ( is_object( $updates ) ) {
+				foreach ( array( 'response', 'no_update' ) as $bucket ) {
+					if ( isset( $updates->{$bucket} ) && is_array( $updates->{$bucket} ) && isset( $updates->{$bucket}[ $plugin_file ] ) ) {
+						$entry = $updates->{$bucket}[ $plugin_file ];
+						$entry = is_object( $entry ) ? $entry : (object) $entry;
+						if ( isset( $entry->slug ) && sanitize_title( $entry->slug ) === $slug ) {
+							$candidate = array(
+								'source_id'      => 'wordpress.org',
+							'repo_full_name' => 'wordpress.org/' . $slug,
+							'full'           => 'wordpress.org/' . $slug,
+							'repo'           => $slug,
+							'slug'           => $slug,
+							'label'          => 'WordPress.org',
+						);
+						set_transient( $key, $candidate, 12 * HOUR_IN_SECONDS );
+						return $candidate;
+						}
+					}
+				}
+			}
+			// Offer the exact installed directory slug as a manual choice. The POST
+			// handler always performs a fresh authoritative API lookup before saving.
+			return array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/' . $slug,
+				'full'           => 'wordpress.org/' . $slug,
+				'repo'           => $slug,
+				'slug'           => $slug,
+				'label'          => 'WordPress.org',
+				'manual_assignment' => true,
+			);
+		}
+		$result = plugins_api(
+			'plugin_information',
+			array(
+				'slug'   => $slug,
+				'fields' => array(
+					'sections'     => false,
+					'ratings'      => false,
+					'downloaded'   => false,
+					'downloadlink' => false,
+					'tags'         => false,
+				),
+			)
+		);
+		if ( is_wp_error( $result ) ) {
+			return new WP_Error( 'wp_store_wporg_plugin_lookup_failed', __( 'Nie udało się zweryfikować wtyczki w katalogu WordPress.org. Spróbuj ponownie.', 'wp-store' ) );
+		}
+		if ( ! is_object( $result ) || empty( $result->slug ) || sanitize_title( $result->slug ) !== $slug ) {
+			return false;
+		}
+		$candidate = array(
+			'source_id'      => 'wordpress.org',
+			'repo_full_name' => 'wordpress.org/' . $slug,
+			'full'           => 'wordpress.org/' . $slug,
+			'repo'           => $slug,
+			'slug'           => $slug,
+			'label'          => isset( $result->name ) ? sanitize_text_field( $result->name ) : ( isset( $plugin_data['Name'] ) ? sanitize_text_field( $plugin_data['Name'] ) : $slug ),
+		);
+		set_transient( $key, $candidate, 12 * HOUR_IN_SECONDS );
+		return $candidate;
+	}
+
+	/**
 	 * Revalidate a selected GitHub theme repository against the live installed theme.
 	 *
 	 * @param string $source_id Source key submitted by the form.

@@ -27,6 +27,113 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_site_transients']     = array();
 	}
 	/**
+	 * Resolve an installed plugin only through its exact canonical WordPress.org slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_uses_exact_directory_slug() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'google-site-kit',
+			'name' => 'Site Kit by Google',
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+			'google-site-kit/google-site-kit.php',
+			array( 'Name' => 'Site Kit by Google' ),
+			true
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
+		$this->assertSame( 'wordpress.org/google-site-kit', $candidate['repo_full_name'] );
+		$this->assertSame( 'google-site-kit', $candidate['slug'] );
+		$this->assertSame( 'google-site-kit', $GLOBALS['wp_store_test_api_args']['slug'] );
+	}
+
+
+
+	/**
+	 * Detect an official plugin from WordPress Core's exact no-update transient entry.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_detects_core_update_transient_slug() {
+		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
+			'response' => array(),
+			'no_update' => array(
+				'google-site-kit/google-site-kit.php' => (object) array( 'slug' => 'google-site-kit' ),
+			),
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+			'google-site-kit/google-site-kit.php',
+			array( 'Name' => 'Site Kit by Google' )
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org/google-site-kit', $candidate['repo_full_name'] );
+		$this->assertSame( 'wordpress.org/google-site-kit', $candidate['full'] );
+	}
+
+	/**
+	 * Resolve Yoast SEO through its canonical WordPress.org directory slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_yoast_candidate_uses_canonical_slug() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'wordpress-seo',
+			'name' => 'Yoast SEO',
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+			'wordpress-seo/wp-seo.php',
+			array( 'Name' => 'Yoast SEO' ),
+			true
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org/wordpress-seo', $candidate['repo_full_name'] );
+		$this->assertSame( 'wordpress-seo', $candidate['slug'] );
+	}
+
+
+	/**
+	 * Allow a manually supplied WordPress.org slug when the installed folder differs.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_verifies_manual_slug() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'wordpress-seo',
+			'name' => 'Yoast SEO',
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+			'custom-folder/custom-plugin.php',
+			array( 'Name' => 'Custom Plugin' ),
+			true,
+			'wordpress-seo'
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org/wordpress-seo', $candidate['repo_full_name'] );
+		$this->assertSame( 'wordpress-seo', $candidate['slug'] );
+	}
+
+	/**
+	 * Reject WordPress.org API responses that do not identify the exact installed slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_rejects_slug_mismatch_and_api_errors() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'different-plugin', 'name' => 'Different Plugin' );
+		$this->assertFalse(
+			WP_Store_Sources::wordpress_org_plugin_candidate( 'google-site-kit/google-site-kit.php', array( 'Name' => 'Site Kit by Google' ), true )
+		);
+		$this->assertFalse(
+			WP_Store_Sources::wordpress_org_plugin_candidate( 'custom-folder/custom-plugin.php', array( 'Name' => 'Custom Plugin' ), true, '../invalid slug' )
+		);
+		$GLOBALS['wp_store_test_api_response'] = new WP_Error( 'directory_unavailable', 'unavailable' );
+		$this->assertInstanceOf(
+			WP_Error::class,
+			WP_Store_Sources::wordpress_org_plugin_candidate( 'google-site-kit/google-site-kit.php', array( 'Name' => 'Site Kit by Google' ), true )
+		);
+	}
+
+	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
 	 *
 	 * @return void
@@ -1489,4 +1596,40 @@ final class WP_Store_Sources_Test extends TestCase {
 			WP_Store_Sources::find_plugin_candidate( 'github-someone-else', 'ExampleOrg/security-suite', 'wp-security/wp-security.php', $plugin_data )
 		);
 	}
+	/**
+	 * Persist a verified WordPress.org plugin assignment through the shared manifest path.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_assignment_persists_native_provider_identity() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'google-site-kit/google-site-kit.php' => array( 'Version' => '1.194.0' ),
+		);
+		$candidate = array(
+			'source_id'      => 'wordpress.org',
+			'repo'           => 'google-site-kit',
+			'full'           => 'wordpress.org/google-site-kit',
+			'repo_full_name' => 'wordpress.org/google-site-kit',
+			'slug'           => 'google-site-kit',
+			'label'          => 'Site Kit by Google',
+		);
+		$method = new ReflectionMethod( 'WP_Store_Admin', 'persist_pinned_source' );
+		$method->setAccessible( true );
+		$result = $method->invoke(
+			null,
+			array(
+				'type'        => 'plugin',
+				'slug'        => 'site-kit',
+				'plugin_file' => 'google-site-kit/google-site-kit.php',
+				'version'     => '1.194.0',
+			),
+			$candidate
+		);
+		$this->assertTrue( $result );
+		$mapping = WP_Store_Manifest::by_file( 'google-site-kit/google-site-kit.php' );
+		$this->assertSame( 'wordpress.org', $mapping['source_id'] );
+		$this->assertSame( 'wordpress.org/google-site-kit', $mapping['repo_full_name'] );
+		$this->assertTrue( $mapping['source_pinned'] );
+	}
+
 }
