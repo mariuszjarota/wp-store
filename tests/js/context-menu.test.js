@@ -169,6 +169,19 @@ test( 'menu closes when scrolling moves its trigger completely outside the viewp
   assert.equal( ctx.popup.parentNode, ctx.menu );
 });
 
+test( 'activating the native summary again closes and restores its popup', async () => {
+  const ctx = boot();
+  ctx.summary.click();
+  await ctx.tick();
+  assert.equal( ctx.popup.parentNode, ctx.doc.body );
+
+  ctx.summary.click();
+  await ctx.tick();
+  assert.equal( ctx.menu.open, false );
+  assert.equal( ctx.popup.parentNode, ctx.menu );
+  assert.equal( ctx.popup.classList.contains( 'is-portaled' ), false );
+});
+
 test( 'clicking outside closes the menu and restores its original DOM position', async () => {
   const ctx = boot();
   ctx.summary.click();
