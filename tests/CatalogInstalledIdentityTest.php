@@ -915,7 +915,7 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 				),
 			),
 		);
-		$index = new ReflectionMethod( 'WP_Store_Views', 'index' );
+		$index = new ReflectionMethod( 'WP_Store_Views', 'installed_index' );
 		$index->setAccessible( true );
 		$map = $index->invoke( null, 'plugin' );
 		$key = '__wp_store_repo_' . md5( 'wordpress.org|wordpress.org/wp-security' );
