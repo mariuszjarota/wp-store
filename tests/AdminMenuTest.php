@@ -23,6 +23,8 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 			'removed' => array(),
 			'added'   => array(),
 		);
+		$GLOBALS['wp_store_test_actions']       = array();
+		$GLOBALS['wp_store_test_capabilities']  = array( 'activate_plugins' => true, 'manage_options' => true );
 		unset( $GLOBALS['submenu'] );
 	}
 
@@ -33,6 +35,7 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 	 */
 	protected function tearDown(): void {
 		unset( $GLOBALS['submenu'] );
+		unset( $GLOBALS['wp_store_test_actions'], $GLOBALS['wp_store_test_capabilities'] );
 	}
 
 	/**
@@ -48,6 +51,164 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 		$this->assertSame( 'Wtyczki', $GLOBALS['wp_store_test_admin_menu']['added'][0][0] );
 		$this->assertSame( 'Wtyczki', $GLOBALS['wp_store_test_admin_menu']['added'][0][1] );
 		$this->assertSame( 'wp-store', $GLOBALS['wp_store_test_admin_menu']['added'][0][3] );
+	}
+
+	/**
+	 * Register the admin-bar callback independently of dashboard-only hooks.
+	 *
+	 * @return void
+	 */
+	public function test_admin_bar_hook_is_registered_for_frontend_and_backend(): void {
+		WP_Store_Admin::init_admin_bar();
+
+		$this->assertSame(
+			array( 'admin_bar_menu', array( WP_Store_Admin::class, 'admin_bar_menu' ), 999, 1 ),
+			$GLOBALS['wp_store_test_actions'][0]
+		);
+	}
+
+	/**
+	 * Route the core Plugins node to WP-Store and retain an explicit native route.
+	 *
+	 * @return void
+	 */
+	public function test_admin_bar_plugins_node_uses_registered_store_page_and_keeps_native_route(): void {
+		$admin_bar = new class() {
+			/**
+			 * Captured admin-bar nodes.
+			 *
+			 * @var array
+			 */
+			public $nodes = array();
+
+			/**
+			 * Read a node by ID.
+			 *
+			 * @param string $id Node ID.
+			 * @return object|false
+			 */
+			public function get_node( $id ) {
+				return isset( $this->nodes[ $id ] ) ? $this->nodes[ $id ] : false;
+			}
+
+			/**
+			 * Add or replace a node.
+			 *
+			 * @param array $args Node arguments.
+			 * @return void
+			 */
+			public function add_node( $args ) {
+				$this->nodes[ $args['id'] ] = (object) $args;
+			}
+		};
+		$admin_bar->add_node(
+			array(
+				'parent' => 'site-name',
+				'id'     => 'plugins',
+				'title'  => 'Plugins',
+				'href'   => 'https://example.test/wp-admin/plugins.php',
+				'group'  => false,
+				'meta'   => array( 'class' => 'original-core-node' ),
+			)
+		);
+
+		WP_Store_Admin::admin_bar_menu( $admin_bar );
+
+		$this->assertSame( 'https://example.test/wp-admin/admin.php?page=wp-store', $admin_bar->get_node( 'plugins' )->href );
+		$this->assertSame( 'Plugins', $admin_bar->get_node( 'plugins' )->title );
+		$this->assertSame( array( 'class' => 'original-core-node' ), $admin_bar->get_node( 'plugins' )->meta );
+		$this->assertSame( 'https://example.test/wp-admin/plugins.php', $admin_bar->get_node( 'wp-store-native-plugins' )->href );
+		$this->assertSame( 'site-name', $admin_bar->get_node( 'wp-store-native-plugins' )->parent );
+	}
+
+	/**
+	 * Do not redirect users who cannot access the WP-Store management page.
+	 *
+	 * @return void
+	 */
+	public function test_admin_bar_keeps_native_plugins_link_for_users_without_manage_options(): void {
+		$GLOBALS['wp_store_test_capabilities']['manage_options'] = false;
+		$admin_bar = new class() {
+			/**
+			 * Captured admin-bar nodes.
+			 *
+			 * @var array
+			 */
+			public $nodes = array();
+
+			/**
+			 * Read a node by ID.
+			 *
+			 * @param string $id Node ID.
+			 * @return object|false
+			 */
+			public function get_node( $id ) {
+				return isset( $this->nodes[ $id ] ) ? $this->nodes[ $id ] : false;
+			}
+
+			/**
+			 * Add or replace a node.
+			 *
+			 * @param array $args Node arguments.
+			 * @return void
+			 */
+			public function add_node( $args ) {
+				$this->nodes[ $args['id'] ] = (object) $args;
+			}
+		};
+		$admin_bar->add_node(
+			array(
+				'parent' => 'site-name',
+				'id'     => 'plugins',
+				'title'  => 'Plugins',
+				'href'   => 'https://example.test/wp-admin/plugins.php',
+			)
+		);
+
+		WP_Store_Admin::admin_bar_menu( $admin_bar );
+
+		$this->assertSame( 'https://example.test/wp-admin/plugins.php', $admin_bar->get_node( 'plugins' )->href );
+		$this->assertFalse( $admin_bar->get_node( 'wp-store-native-plugins' ) );
+	}
+
+	/**
+	 * Do nothing when WordPress has not registered its Plugins node.
+	 *
+	 * @return void
+	 */
+	public function test_admin_bar_does_not_create_plugins_entry_when_core_node_is_missing(): void {
+		$admin_bar = new class() {
+			/**
+			 * Captured admin-bar nodes.
+			 *
+			 * @var array
+			 */
+			public $nodes = array();
+
+			/**
+			 * Read a node by ID.
+			 *
+			 * @param string $id Node ID.
+			 * @return object|false
+			 */
+			public function get_node( $id ) {
+				return isset( $this->nodes[ $id ] ) ? $this->nodes[ $id ] : false;
+			}
+
+			/**
+			 * Add or replace a node.
+			 *
+			 * @param array $args Node arguments.
+			 * @return void
+			 */
+			public function add_node( $args ) {
+				$this->nodes[ $args['id'] ] = (object) $args;
+			}
+		};
+
+		WP_Store_Admin::admin_bar_menu( $admin_bar );
+
+		$this->assertSame( array(), $admin_bar->nodes );
 	}
 
 	/**

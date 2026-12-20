@@ -27,6 +27,7 @@ $GLOBALS['wp_store_test_update_checks']   = array(
 );
 $GLOBALS['wp_store_test_filters']         = array();
 $GLOBALS['wp_store_test_admin_menu']      = array();
+$GLOBALS['wp_store_test_actions']         = array();
 $GLOBALS['wp_store_test_github_response'] = null;
 $GLOBALS['wp_store_test_release']         = array(
 	'tag_name' => 'v2.0.0',
@@ -61,12 +62,30 @@ function get_plugins() {
 /**
  * Stub WordPress action registration.
  *
- * @param string $hook Hook name.
+ * @param string   $hook         Hook name.
+ * @param callable $callback     Callback to register.
+ * @param int      $priority     Hook priority.
+ * @param int      $accepted_args Number of accepted arguments.
  * @return bool
  */
-function add_action( $hook ) {
-	unset( $hook );
+function add_action( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {
+	$GLOBALS['wp_store_test_actions'][] = array( $hook, $callback, $priority, $accepted_args );
 	return true;
+}
+
+if ( ! function_exists( 'current_user_can' ) ) {
+	/**
+	 * Test capability check with an overridable per-test capability map.
+	 *
+	 * @param string $capability Capability to check.
+	 * @return bool
+	 */
+	function current_user_can( $capability ) {
+		$capabilities = isset( $GLOBALS['wp_store_test_capabilities'] ) && is_array( $GLOBALS['wp_store_test_capabilities'] )
+			? $GLOBALS['wp_store_test_capabilities']
+			: array( 'activate_plugins' => true, 'manage_options' => true );
+		return ! array_key_exists( $capability, $capabilities ) || ! empty( $capabilities[ $capability ] );
+	}
 }
 
 /**

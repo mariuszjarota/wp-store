@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP Store
  * Description: GitHub and WordPress.org catalog, secure installer and source-aware updates.
- * Version: 2.0.1
+ * Version: 2.0.2
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Mariusz Jarota
@@ -15,7 +15,7 @@
  */
 
 defined( 'ABSPATH' ) || exit;
-define( 'WP_STORE_VERSION', '2.0.1' );
+define( 'WP_STORE_VERSION', '2.0.2' );
 define( 'WP_STORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WP_STORE_URL', plugin_dir_url( __FILE__ ) );
 foreach ( array( 'crypto', 'release-parser', 'package-retry', 'sources', 'manifest', 'github', 'zip', 'installer', 'updater', 'catalog', 'featured', 'views', 'admin' ) as $wp_store_component ) {
@@ -29,6 +29,7 @@ add_action(
 		WP_Store_Updater::init();
 		WP_Store_Installer::init();
 		WP_Store_Catalog::init();
+		WP_Store_Admin::init_admin_bar();
 		if ( is_admin() ) {
 			WP_Store_Admin::init();
 		}
