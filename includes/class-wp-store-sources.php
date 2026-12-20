@@ -1997,7 +1997,7 @@ final class WP_Store_Sources {
 	 * @param bool   $refresh Bypass the local cache and revalidate the directory record.
 	 * @return array|false|WP_Error Canonical directory identity or false when not verified.
 	 */
-	public static function wordpress_org_plugin_candidate( $slug, $refresh = false ) {
+	public static function wordpress_org_plugin_candidate( $slug, $refresh = false, $updates = null ) {
 		$slug = sanitize_title( $slug );
 		if ( '' === $slug || ! function_exists( 'plugins_api' ) ) {
 			return false;
@@ -2009,7 +2009,9 @@ final class WP_Store_Sources {
 			if ( is_array( $cached ) && isset( $cached['slug'], $cached['source_id'], $cached['repo_full_name'] ) ) {
 				return $cached;
 			}
-			$updates = get_site_transient( 'update_plugins' );
+			if ( ! is_object( $updates ) ) {
+				$updates = get_site_transient( 'update_plugins' );
+			}
 			if ( is_object( $updates ) ) {
 				$offers = array();
 				foreach ( array( 'response', 'no_update' ) as $group ) {
