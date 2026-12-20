@@ -112,6 +112,7 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 
 		$this->assertCount( 1, $GLOBALS['wp_store_test_admin_menu']['added'] );
 	}
+
 	/**
 	 * Site-name Plugins entry points to the registered WP-Store page for administrators.
 	 *
@@ -133,7 +134,8 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 		$this->assertCount( 1, $admin_bar->added );
 		$this->assertSame( 'plugins', $admin_bar->added[0]['id'] );
 		$this->assertSame( 'site-name', $admin_bar->added[0]['parent'] );
-		$this->assertSame( 'https://example.test/wp-admin/admin.php?page=wp-store', $admin_bar->added[0]['href'] );
+		$this->assertSame( 'Wtyczki', $GLOBALS['wp_store_test_admin_bar_nodes']['plugins']->title );
+		$this->assertSame( 'https://example.test/wp-admin/admin.php?page=wp-store', $GLOBALS['wp_store_test_admin_bar_nodes']['plugins']->href );
 	}
 
 	/**
@@ -176,5 +178,4 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 
 		$this->assertSame( array(), $admin_bar->added );
 	}
-
 }
