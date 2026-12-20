@@ -1015,6 +1015,7 @@
 		popup.style.removeProperty( 'top' );
 		popup.style.removeProperty( 'max-height' );
 		popup.style.removeProperty( 'max-width' );
+		popup.style.removeProperty( 'min-width' );
 		popup.style.removeProperty( 'overflow-y' );
 		if (menuResizeObserver) {
 			menuResizeObserver.unobserve( popup );
@@ -1053,6 +1054,7 @@
 		var maxWidth      = Math.max( 0, viewportWidth - ( margin * 2 ) );
 
 		popup.style.maxWidth = maxWidth + 'px';
+		popup.style.minWidth = Math.min( menu.classList.contains( 'wps-sortmenu' ) ? 220 : 240, maxWidth ) + 'px';
 		var popupRect        = popup.getBoundingClientRect();
 		var popupWidth       = popupRect.width || popup.offsetWidth || 240;
 		popupWidth           = Math.min( popupWidth, maxWidth );

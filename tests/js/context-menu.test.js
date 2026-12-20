@@ -101,6 +101,17 @@ test( 'menu near the viewport bottom flips upward and is portaled outside clippi
   assert.equal( ctx.doc.querySelector( '.wps-shell' ).contains( ctx.popup ), false );
 });
 
+test( 'popup width is constrained when the viewport is narrower than its default minimum width', async () => {
+  const ctx = boot( 600, 180 );
+  ctx.setRect( { top: 100, right: 150, bottom: 132, left: 118, width: 32, height: 32 } );
+  ctx.summary.click();
+  await ctx.tick();
+
+  assert.equal( ctx.popup.style.maxWidth, '164px' );
+  assert.equal( ctx.popup.style.minWidth, '164px' );
+  assert.equal( ctx.popup.style.left, '8px' );
+});
+
 test( 'menu near the top opens downward', async () => {
   const ctx = boot();
   ctx.setRect( { top: 10, right: 760, bottom: 42, left: 728, width: 32, height: 32 } );
