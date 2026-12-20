@@ -1372,7 +1372,7 @@ final class WP_Store_Admin {
 		$target         = self::post( 'target' );
 		$target_parts   = explode( '|', $target, 2 );
 		$source_id      = 'wordpressorg' === sanitize_key( $target_parts[0] ) ? 'wordpress.org' : sanitize_key( $target_parts[0] );
-		$repo           = isset( $target_parts[1] ) ? sanitize_text_field( $target_parts[1] ) : self::post( 'repo' );
+		$repo           = isset( $target_parts[1] ) && '' !== $target_parts[1] ? sanitize_text_field( $target_parts[1] ) : self::post( 'repo' );
 		$installed_file = '' !== self::post( 'plugin_file' ) ? self::post( 'plugin_file' ) : self::post( 'stylesheet' );
 		if ( ! in_array( $type, array( 'plugin', 'theme' ), true ) || '' === $installed_file ) {
 			self::go( 'installed', '', __( 'Nieprawidłowy zasób.', 'wp-store' ) );
@@ -1385,11 +1385,12 @@ final class WP_Store_Admin {
 			}
 			$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
 			if ( 'wordpress.org' === $source_id ) {
-				$selected_repository = WP_Store_Sources::wordpress_org_plugin_candidate( $installed_file, $plugin_data, true );
+				$selected_repository = WP_Store_Sources::wordpress_org_plugin_candidate( $installed_file, $plugin_data, true, $repo );
 				if ( is_wp_error( $selected_repository ) ) {
 					self::go( 'installed', '', $selected_repository->get_error_message() );
 				}
-				if ( ! is_array( $selected_repository ) || 0 !== strcasecmp( $selected_repository['repo_full_name'], $repo ) ) {
+				$expected_slug = sanitize_title( preg_replace( '#^wordpress\.org/#i', '', $repo ) );
+				if ( ! is_array( $selected_repository ) || $selected_repository['slug'] !== $expected_slug ) {
 					self::go( 'installed', '', __( 'Nie udało się potwierdzić tej wtyczki w katalogu WordPress.org. Źródło nie zostało zmienione.', 'wp-store' ) );
 				}
 			} else {
