@@ -45,7 +45,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
 		$this->assertSame( 'wordpress.org/site-kit', $candidate['repo_full_name'] );
 		$this->assertSame( 'site-kit', $candidate['slug'] );
-		$this->assertSame( 'site-kit', $GLOBALS['wp_store_test_api_args']->slug ?? $GLOBALS['wp_store_test_api_args']['slug'] ?? null );
+		$this->assertSame( 'site-kit', $GLOBALS['wp_store_test_api_args']['slug'] );
 	}
 
 	/**
@@ -1528,4 +1528,40 @@ final class WP_Store_Sources_Test extends TestCase {
 			WP_Store_Sources::find_plugin_candidate( 'github-someone-else', 'ExampleOrg/security-suite', 'wp-security/wp-security.php', $plugin_data )
 		);
 	}
+	/**
+	 * Persist a verified WordPress.org plugin assignment through the shared manifest path.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_assignment_persists_native_provider_identity() {
+		$GLOBALS['wp_store_test_plugins'] = array(
+			'site-kit/google-site-kit.php' => array( 'Version' => '1.194.0' ),
+		);
+		$candidate = array(
+			'source_id'      => 'wordpress.org',
+			'repo'           => 'site-kit',
+			'full'           => 'wordpress.org/site-kit',
+			'repo_full_name' => 'wordpress.org/site-kit',
+			'slug'           => 'site-kit',
+			'label'          => 'Site Kit by Google',
+		);
+		$method = new ReflectionMethod( 'WP_Store_Admin', 'persist_pinned_source' );
+		$method->setAccessible( true );
+		$result = $method->invoke(
+			null,
+			array(
+				'type'        => 'plugin',
+				'slug'        => 'site-kit',
+				'plugin_file' => 'site-kit/google-site-kit.php',
+				'version'     => '1.194.0',
+			),
+			$candidate
+		);
+		$this->assertTrue( $result );
+		$mapping = WP_Store_Manifest::by_file( 'site-kit/google-site-kit.php' );
+		$this->assertSame( 'wordpress.org', $mapping['source_id'] );
+		$this->assertSame( 'wordpress.org/site-kit', $mapping['repo_full_name'] );
+		$this->assertTrue( $mapping['source_pinned'] );
+	}
+
 }
