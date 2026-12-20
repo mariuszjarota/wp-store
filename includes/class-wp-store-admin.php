@@ -1383,10 +1383,20 @@ final class WP_Store_Admin {
 			if ( 0 !== validate_file( $installed_file ) || ! file_exists( WP_PLUGIN_DIR . '/' . $installed_file ) ) {
 				self::go( 'installed', '', __( 'Zainstalowany plik wtyczki nie istnieje.', 'wp-store' ) );
 			}
-			$plugin_data         = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
-			$selected_repository = WP_Store_Sources::find_plugin_candidate( $source_id, $repo, $installed_file, $plugin_data );
-			if ( is_wp_error( $selected_repository ) ) {
-				self::go( 'installed', '', $selected_repository->get_error_message() );
+			$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $installed_file, false, false );
+			if ( 'wordpress.org' === $source_id ) {
+				$selected_repository = WP_Store_Sources::wordpress_org_plugin_candidate( $installed_file, $plugin_data, true );
+				if ( is_wp_error( $selected_repository ) ) {
+					self::go( 'installed', '', $selected_repository->get_error_message() );
+				}
+				if ( ! is_array( $selected_repository ) || 0 !== strcasecmp( $selected_repository['repo_full_name'], $repo ) ) {
+					self::go( 'installed', '', __( 'Nie udało się potwierdzić tej wtyczki w katalogu WordPress.org. Źródło nie zostało zmienione.', 'wp-store' ) );
+				}
+			} else {
+				$selected_repository = WP_Store_Sources::find_plugin_candidate( $source_id, $repo, $installed_file, $plugin_data );
+				if ( is_wp_error( $selected_repository ) ) {
+					self::go( 'installed', '', $selected_repository->get_error_message() );
+				}
 			}
 		} else {
 			require_once ABSPATH . 'wp-admin/includes/theme.php';
