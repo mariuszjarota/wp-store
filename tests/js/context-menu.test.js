@@ -38,7 +38,7 @@ function createFixture() {
 	const popSizes = new WeakMap();
 	function setTriggerRect( element, rect ) {
 		triggerRects.set( element, rect );
-		 element.getBoundingClientRect = () => Object.assign(
+		element.getBoundingClientRect = () => Object.assign(
 			{ x: rect.left, y: rect.top, width: rect.width, height: rect.height, right: rect.left + rect.width, bottom: rect.top + rect.height, toJSON: () => ({}) },
 			rect
 		);
