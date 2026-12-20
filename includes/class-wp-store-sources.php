@@ -1976,8 +1976,8 @@ final class WP_Store_Sources {
 		if ( '' === $plugin_file || 0 !== validate_file( $plugin_file ) ) {
 			return false;
 		}
-		$directory = dirname( $plugin_file );
-		$requested_slug = (string) preg_replace( '#^wordpress\.org/#i', '', trim( (string) $requested_slug ) );
+		$directory      = dirname( $plugin_file );
+		$requested_slug = (string) preg_replace( '#^WordPress\.org/#i', '', trim( (string) $requested_slug ) );
 		if ( '' !== $requested_slug && ( strlen( $requested_slug ) > 191 || ! preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $requested_slug ) ) ) {
 			return false;
 		}
@@ -2002,14 +2002,14 @@ final class WP_Store_Sources {
 						if ( isset( $entry->slug ) && sanitize_title( $entry->slug ) === $slug ) {
 							$candidate = array(
 								'source_id'      => 'wordpress.org',
-							'repo_full_name' => 'wordpress.org/' . $slug,
-							'full'           => 'wordpress.org/' . $slug,
-							'repo'           => $slug,
-							'slug'           => $slug,
-							'label'          => 'WordPress.org',
-						);
-						set_transient( $key, $candidate, 12 * HOUR_IN_SECONDS );
-						return $candidate;
+								'repo_full_name' => 'wordpress.org/' . $slug,
+								'full'           => 'wordpress.org/' . $slug,
+								'repo'           => $slug,
+								'slug'           => $slug,
+								'label'          => 'WordPress.org',
+							);
+							set_transient( $key, $candidate, 12 * HOUR_IN_SECONDS );
+							return $candidate;
 						}
 					}
 				}
@@ -2017,12 +2017,12 @@ final class WP_Store_Sources {
 			// Offer the exact installed directory slug as a manual choice. The POST
 			// handler always performs a fresh authoritative API lookup before saving.
 			return array(
-				'source_id'      => 'wordpress.org',
-				'repo_full_name' => 'wordpress.org/' . $slug,
-				'full'           => 'wordpress.org/' . $slug,
-				'repo'           => $slug,
-				'slug'           => $slug,
-				'label'          => 'WordPress.org',
+				'source_id'         => 'wordpress.org',
+				'repo_full_name'    => 'wordpress.org/' . $slug,
+				'full'              => 'wordpress.org/' . $slug,
+				'repo'              => $slug,
+				'slug'              => $slug,
+				'label'             => 'WordPress.org',
 				'manual_assignment' => true,
 			);
 		}

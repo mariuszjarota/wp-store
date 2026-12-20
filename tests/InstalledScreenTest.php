@@ -154,7 +154,7 @@ final class WP_Store_Installed_Screen_Test extends TestCase {
 				'repo_full_name' => 'ExampleOrg/github-plugin',
 			),
 		);
-		$plugins = array(
+		$plugins    = array(
 			'google-site-kit/google-site-kit.php' => array( 'Name' => 'Site Kit by Google' ),
 			'wordpress-seo/wp-seo.php'            => array( 'Name' => 'Yoast SEO' ),
 			'github-plugin/github-plugin.php'     => array( 'Name' => 'GitHub Plugin' ),
@@ -166,5 +166,4 @@ final class WP_Store_Installed_Screen_Test extends TestCase {
 		$this->call( 'render_unassigned_notice', array( $unassigned ) );
 		$this->assertStringContainsString( 'Liczba wtyczek bez przypisanego źródła: 1', $this->output );
 	}
-
 }

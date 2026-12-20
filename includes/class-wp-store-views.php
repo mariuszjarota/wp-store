@@ -2002,8 +2002,8 @@ final class WP_Store_Views {
 		if ( empty( $current ) && 'plugin' === $type && current_user_can( 'manage_options' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			if ( 0 === validate_file( $file ) && file_exists( WP_PLUGIN_DIR . '/' . $file ) ) {
-				$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $file, false, false );
-				$candidates  = WP_Store_Sources::plugin_candidates( $file, $plugin_data );
+				$plugin_data   = get_plugin_data( WP_PLUGIN_DIR . '/' . $file, false, false );
+				$candidates    = WP_Store_Sources::plugin_candidates( $file, $plugin_data );
 				$org_candidate = WP_Store_Sources::wordpress_org_plugin_candidate( $file, $plugin_data );
 				if ( is_array( $org_candidate ) ) {
 					$candidates[] = $org_candidate;

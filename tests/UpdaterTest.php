@@ -914,7 +914,7 @@ final class WP_Store_Updater_Test extends TestCase {
 				'plugin_file'    => 'site-kit/google-site-kit.php',
 			)
 		);
-		$offer = (object) array(
+		$offer     = (object) array(
 			'slug'        => 'site-kit',
 			'plugin'      => 'site-kit/google-site-kit.php',
 			'new_version' => '2.0.0',
@@ -924,7 +924,7 @@ final class WP_Store_Updater_Test extends TestCase {
 			'checked'  => array( 'site-kit/google-site-kit.php' => '1.0.0' ),
 			'response' => array( 'site-kit/google-site-kit.php' => $offer ),
 		);
-		$result = WP_Store_Updater::plugins( $transient );
+		$result    = WP_Store_Updater::plugins( $transient );
 		$this->assertSame( $offer, $result->response['site-kit/google-site-kit.php'] );
 	}
 
@@ -943,7 +943,7 @@ final class WP_Store_Updater_Test extends TestCase {
 				'stylesheet'     => 'twentytwentyfive',
 			)
 		);
-		$offer = array(
+		$offer     = array(
 			'theme'       => 'twentytwentyfive',
 			'new_version' => '2.0.0',
 			'package'     => 'https://downloads.wordpress.org/theme/twentytwentyfive.2.0.0.zip',
@@ -952,7 +952,7 @@ final class WP_Store_Updater_Test extends TestCase {
 			'checked'  => array( 'twentytwentyfive' => '1.0.0' ),
 			'response' => array( 'twentytwentyfive' => $offer ),
 		);
-		$result = WP_Store_Updater::themes( $transient );
+		$result    = WP_Store_Updater::themes( $transient );
 		$this->assertSame( $offer, $result->response['twentytwentyfive'] );
 	}
 }

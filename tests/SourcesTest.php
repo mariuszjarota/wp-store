@@ -36,7 +36,7 @@ final class WP_Store_Sources_Test extends TestCase {
 			'slug' => 'google-site-kit',
 			'name' => 'Site Kit by Google',
 		);
-		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+		$candidate                             = WP_Store_Sources::wordpress_org_plugin_candidate(
 			'google-site-kit/google-site-kit.php',
 			array( 'Name' => 'Site Kit by Google' ),
 			true
@@ -57,7 +57,7 @@ final class WP_Store_Sources_Test extends TestCase {
 	 */
 	public function test_wordpress_org_plugin_candidate_detects_core_update_transient_slug() {
 		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
-			'response' => array(),
+			'response'  => array(),
 			'no_update' => array(
 				'google-site-kit/google-site-kit.php' => (object) array( 'slug' => 'google-site-kit' ),
 			),
@@ -81,7 +81,7 @@ final class WP_Store_Sources_Test extends TestCase {
 			'slug' => 'wordpress-seo',
 			'name' => 'Yoast SEO',
 		);
-		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+		$candidate                             = WP_Store_Sources::wordpress_org_plugin_candidate(
 			'wordpress-seo/wp-seo.php',
 			array( 'Name' => 'Yoast SEO' ),
 			true
@@ -102,7 +102,7 @@ final class WP_Store_Sources_Test extends TestCase {
 			'slug' => 'wordpress-seo',
 			'name' => 'Yoast SEO',
 		);
-		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+		$candidate                             = WP_Store_Sources::wordpress_org_plugin_candidate(
 			'custom-folder/custom-plugin.php',
 			array( 'Name' => 'Custom Plugin' ),
 			true,
@@ -119,7 +119,10 @@ final class WP_Store_Sources_Test extends TestCase {
 	 * @return void
 	 */
 	public function test_wordpress_org_plugin_candidate_rejects_slug_mismatch_and_api_errors() {
-		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'different-plugin', 'name' => 'Different Plugin' );
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'different-plugin',
+			'name' => 'Different Plugin',
+		);
 		$this->assertFalse(
 			WP_Store_Sources::wordpress_org_plugin_candidate( 'google-site-kit/google-site-kit.php', array( 'Name' => 'Site Kit by Google' ), true )
 		);
@@ -1605,7 +1608,7 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_plugins'] = array(
 			'google-site-kit/google-site-kit.php' => array( 'Version' => '1.194.0' ),
 		);
-		$candidate = array(
+		$candidate                        = array(
 			'source_id'      => 'wordpress.org',
 			'repo'           => 'google-site-kit',
 			'full'           => 'wordpress.org/google-site-kit',
@@ -1613,7 +1616,7 @@ final class WP_Store_Sources_Test extends TestCase {
 			'slug'           => 'google-site-kit',
 			'label'          => 'Site Kit by Google',
 		);
-		$method = new ReflectionMethod( 'WP_Store_Admin', 'persist_pinned_source' );
+		$method                           = new ReflectionMethod( 'WP_Store_Admin', 'persist_pinned_source' );
 		$method->setAccessible( true );
 		$result = $method->invoke(
 			null,
@@ -1631,5 +1634,4 @@ final class WP_Store_Sources_Test extends TestCase {
 		$this->assertSame( 'wordpress.org/google-site-kit', $mapping['repo_full_name'] );
 		$this->assertTrue( $mapping['source_pinned'] );
 	}
-
 }
