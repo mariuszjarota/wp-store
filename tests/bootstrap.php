@@ -5,6 +5,33 @@
  * @package WP_Store
  */
 
+require_once __DIR__ . '/class-wp-store-test-admin-bar.php';
+
+/**
+ * Stub the current user's capabilities.
+ *
+ * @param string $capability Capability to check.
+ * @return bool
+ */
+function current_user_can( $capability ) {
+	return ! empty( $GLOBALS['wp_store_test_capabilities'][ $capability ] );
+}
+
+/**
+ * Stub the canonical URL of the registered WP-Store admin page.
+ *
+ * @param string $menu_slug Menu slug.
+ * @param bool   $echo Whether to echo the URL.
+ * @return string
+ */
+function menu_page_url( $menu_slug, $echo = true ) {
+	$url = 'wp-store' === $menu_slug ? 'https://example.test/wp-admin/admin.php?page=wp-store' : '';
+	if ( $echo ) {
+		echo esc_url( $url );
+	}
+	return $url;
+}
+
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- These are deliberate WordPress core API test doubles.
 
 define( 'ABSPATH', __DIR__ . '/' );
@@ -109,64 +136,6 @@ function remove_submenu_page( $parent, $menu_slug ) {
 function add_submenu_page( $parent, $page_title, $menu_title, $capability, $menu_slug, $callback = '' ) {
 	$GLOBALS['wp_store_test_admin_menu']['added'][] = array( $parent, $page_title, $menu_title, $capability, $menu_slug, $callback );
 	return 'plugins_page_' . $menu_slug;
-}
-
-/**
- * Minimal WP_Admin_Bar test double.
- */
-class WP_Store_Test_Admin_Bar {
-	/** @var array<int,array<string,mixed>> Added admin-bar nodes. */
-	public $added = array();
-
-	/**
-	 * Retrieve a test node.
-	 *
-	 * @param string $id Node ID.
-	 * @return object|null
-	 */
-	public function get_node( $id ) {
-		return isset( $GLOBALS['wp_store_test_admin_bar_nodes'][ $id ] ) ? $GLOBALS['wp_store_test_admin_bar_nodes'][ $id ] : null;
-	}
-
-	/**
-	 * Add or replace a test node.
-	 *
-	 * @param array $args Node arguments.
-	 * @return void
-	 */
-	public function add_node( $args ) {
-		$this->added[] = $args;
-		$existing = $this->get_node( $args['id'] );
-		$GLOBALS['wp_store_test_admin_bar_nodes'][ $args['id'] ] = (object) array_merge(
-			$existing ? (array) $existing : array(),
-			$args
-		);
-	}
-}
-
-/**
- * Stub the current user's capabilities.
- *
- * @param string $capability Capability to check.
- * @return bool
- */
-function current_user_can( $capability ) {
-	return ! empty( $GLOBALS['wp_store_test_capabilities'][ $capability ] );
-}
-
-/**
- * Stub the canonical URL of the registered WP-Store admin page.
- *
- * @param string $menu_slug Menu slug.
- * @param bool   $echo Whether to echo the URL.
- * @return string
- */
-function menu_page_url( $menu_slug, $echo = true ) {
-	$url = 'wp-store' === $menu_slug ? 'https://example.test/wp-admin/admin.php?page=wp-store' : '';
-	if ( $echo ) {
-		echo esc_url( $url );
-	}
-	return $url;
 }
 
 /**
