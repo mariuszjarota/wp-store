@@ -1128,6 +1128,21 @@
 		window.visualViewport.addEventListener( 'scroll', scheduleMenuPosition, { passive: true } );
 	}
 
+	/* A click on a portalled summary is still an inside click for its menu. */
+	document.addEventListener(
+		'click',
+		function (e) {
+			var menu = activeMenu;
+			if ( menu && menu.classList.contains( 'is-portalled' ) ) {
+				var trigger = menu.querySelector( 'summary' );
+				if ( trigger && trigger.contains( e.target ) ) {
+					return;
+				}
+			}
+		},
+		true
+	);
+
 	/* Close overflow menus with Escape and return focus to the trigger ---- */
 	document.addEventListener(
 		'keydown',
