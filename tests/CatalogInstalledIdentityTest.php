@@ -899,4 +899,28 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringNotContainsString( 'wordpress.org|wordpress.org/site-kit-by-google', $html );
 	}
 
+	/**
+	 * Exact WordPress.org update slugs are exposed as candidates without persisting ownership.
+	 *
+	 * @return void
+	 */
+	public function test_index_suggests_wordpress_org_for_an_exact_native_update_slug() {
+		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
+			'response' => array(
+				'custom-dir/wp-security.php' => (object) array(
+					'slug' => 'wp-security',
+				),
+			),
+		);
+		$index = new ReflectionMethod( 'WP_Store_Views', 'index' );
+		$index->setAccessible( true );
+		$map = $index->invoke( null, 'plugin' );
+		$key = '__wp_store_repo_' . md5( 'wordpress.org|wordpress.org/wp-security' );
+
+		$this->assertArrayHasKey( $key, $map );
+		$this->assertSame( 'custom-dir/wp-security.php', $map[ $key ]['file'] );
+		$this->assertTrue( $map[ $key ]['source_candidate'] );
+		$this->assertNull( WP_Store_Manifest::by_file( 'custom-dir/wp-security.php' ) );
+	}
+
 }
