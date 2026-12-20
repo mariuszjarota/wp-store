@@ -1988,6 +1988,80 @@ final class WP_Store_Sources {
 	}
 
 	/**
+	 * Verify an installed plugin against the official WordPress.org plugin directory.
+	 *
+	 * The exact directory slug is the identity boundary. Installed display names and
+	 * authors are deliberately not used to invent a repository assignment.
+	 *
+	 * @param string $slug    Canonical installed plugin slug.
+	 * @param bool   $refresh Bypass the local cache and revalidate the directory record.
+	 * @return array|false|WP_Error Canonical directory identity or false when not verified.
+	 */
+	public static function wordpress_org_plugin_candidate( $slug, $refresh = false ) {
+		$slug = sanitize_title( $slug );
+		if ( '' === $slug || ! function_exists( 'plugins_api' ) ) {
+			return false;
+		}
+
+		$key    = 'wps_wporg_plugin_' . md5( $slug );
+		$cached = get_transient( $key );
+		if ( ! $refresh ) {
+			if ( is_array( $cached ) && isset( $cached['slug'], $cached['source_id'], $cached['repo_full_name'] ) ) {
+				return $cached;
+			}
+			$updates = get_site_transient( 'update_plugins' );
+			if ( is_object( $updates ) && isset( $updates->response ) && is_array( $updates->response ) ) {
+				foreach ( $updates->response as $offer ) {
+					if ( ! is_object( $offer ) || empty( $offer->slug ) || sanitize_title( $offer->slug ) !== $slug ) {
+						continue;
+					}
+					$candidate = array(
+						'source_id'      => 'wordpress.org',
+						'repo_full_name' => 'wordpress.org/' . $slug,
+						'full'           => 'wordpress.org/' . $slug,
+						'repo'           => $slug,
+						'slug'           => $slug,
+						'label'          => 'WordPress.org',
+					);
+					set_transient( $key, $candidate, 12 * HOUR_IN_SECONDS );
+					return $candidate;
+				}
+			}
+			return false;
+		}
+
+		$result = plugins_api(
+			'plugin_information',
+			array(
+				'slug'   => $slug,
+				'fields' => array(
+					'sections'     => false,
+					'ratings'      => false,
+					'downloadlink' => false,
+					'tags'         => false,
+					'contributors' => false,
+				),
+			)
+		);
+		if ( is_wp_error( $result ) ) {
+			return new WP_Error( 'wp_store_wporg_plugin_lookup_failed', __( 'Nie udało się zweryfikować wtyczki w katalogu WordPress.org. Spróbuj ponownie.', 'wp-store' ) );
+		}
+		if ( ! is_object( $result ) || empty( $result->slug ) || sanitize_title( $result->slug ) !== $slug ) {
+			return false;
+		}
+		$candidate = array(
+			'source_id'      => 'wordpress.org',
+			'repo_full_name' => 'wordpress.org/' . $slug,
+			'full'           => 'wordpress.org/' . $slug,
+			'repo'           => $slug,
+			'slug'           => $slug,
+			'label'          => 'WordPress.org',
+		);
+		set_transient( $key, $candidate, 12 * HOUR_IN_SECONDS );
+		return $candidate;
+	}
+
+	/**
 	 * Verify an installed theme against the official WordPress.org theme directory.
 	 *
 	 * @param string $stylesheet Installed theme stylesheet.
