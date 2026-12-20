@@ -83,7 +83,10 @@ if ( ! function_exists( 'current_user_can' ) ) {
 	function current_user_can( $capability ) {
 		$capabilities = isset( $GLOBALS['wp_store_test_capabilities'] ) && is_array( $GLOBALS['wp_store_test_capabilities'] )
 			? $GLOBALS['wp_store_test_capabilities']
-			: array( 'activate_plugins' => true, 'manage_options' => true );
+			: array(
+				'activate_plugins' => true,
+				'manage_options'   => true,
+			);
 		return ! array_key_exists( $capability, $capabilities ) || ! empty( $capabilities[ $capability ] );
 	}
 }

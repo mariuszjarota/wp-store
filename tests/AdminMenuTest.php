@@ -19,12 +19,15 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 	 * @return void
 	 */
 	protected function setUp(): void {
-		$GLOBALS['wp_store_test_admin_menu'] = array(
+		$GLOBALS['wp_store_test_admin_menu']   = array(
 			'removed' => array(),
 			'added'   => array(),
 		);
-		$GLOBALS['wp_store_test_actions']       = array();
-		$GLOBALS['wp_store_test_capabilities']  = array( 'activate_plugins' => true, 'manage_options' => true );
+		$GLOBALS['wp_store_test_actions']      = array();
+		$GLOBALS['wp_store_test_capabilities'] = array(
+			'activate_plugins' => true,
+			'manage_options'   => true,
+		);
 		unset( $GLOBALS['submenu'] );
 	}
 
