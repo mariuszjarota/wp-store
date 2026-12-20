@@ -166,3 +166,16 @@ test( 'menu without a panel is left alone', () => {
 	open( menu );
 	assert.equal( menu.classList.contains( 'is-portalled' ), false );
 } );
+
+test( 'the native summary remains available and a second activation closes the menu', () => {
+	const { window, document, open, contextMenu } = createFixture();
+	const trigger = contextMenu.querySelector( 'summary' );
+	open( contextMenu );
+	assert.equal( contextMenu.parentNode.classList.contains( 'wps-menu-portal' ), true );
+
+	contextMenu.removeAttribute( 'open' );
+	contextMenu.dispatchEvent( new window.Event( 'toggle' ) );
+	assert.equal( contextMenu.hasAttribute( 'open' ), false );
+	assert.equal( contextMenu.parentNode, document.getElementById( 'scroll-panel' ) );
+	assert.equal( trigger.isConnected, true );
+} );
