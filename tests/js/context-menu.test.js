@@ -137,7 +137,7 @@ test( 'open menus stay anchored after page or panel scrolling and viewport resiz
   assert.equal( ctx.popup.style.top, '290px' );
 
   ctx.setRect( { top: 500, right: 760, bottom: 532, left: 728, width: 32, height: 32 } );
-  ctx.window.dispatchEvent( new ctx.window.Event( 'scroll' ) );
+  ctx.doc.dispatchEvent( new ctx.window.Event( 'scroll' ) );
   assert.equal( ctx.popup.style.top, '312px' );
 
   ctx.setRect( { top: 300, right: 760, bottom: 332, left: 728, width: 32, height: 32 } );
