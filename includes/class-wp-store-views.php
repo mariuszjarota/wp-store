@@ -303,7 +303,7 @@ final class WP_Store_Views {
 			}
 		}
 
-		// Reuse the repository discovery rules for unassigned installations. This
+		// Reuse provider discovery rules for unassigned installations. This
 		// index is built once per request, so catalog rows do not rescan every plugin.
 		if ( 'plugin' === $type ) {
 			foreach ( $plugins as $file => $data ) {
