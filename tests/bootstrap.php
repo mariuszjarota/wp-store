@@ -406,8 +406,9 @@ function is_wp_error( $value ) {
  * @return mixed
  */
 function plugins_api( $action, $args ) {
-	$GLOBALS['wp_store_test_api_args'] = $args;
-	return $GLOBALS['wp_store_test_api_response'];
+	$GLOBALS['wp_store_test_api_action'] = $action;
+	$GLOBALS['wp_store_test_api_args']   = $args;
+	return isset( $GLOBALS['wp_store_test_api_response'] ) ? $GLOBALS['wp_store_test_api_response'] : false;
 }
 
 /**
