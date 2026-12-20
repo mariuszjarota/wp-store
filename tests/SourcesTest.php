@@ -27,6 +27,45 @@ final class WP_Store_Sources_Test extends TestCase {
 		$GLOBALS['wp_store_test_site_transients']     = array();
 	}
 	/**
+	 * Resolve an installed plugin only through its exact canonical WordPress.org slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_uses_exact_directory_slug() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'site-kit',
+			'name' => 'Site Kit by Google',
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+			'site-kit/google-site-kit.php',
+			array( 'Name' => 'Site Kit by Google' ),
+			true
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org', $candidate['source_id'] );
+		$this->assertSame( 'wordpress.org/site-kit', $candidate['repo_full_name'] );
+		$this->assertSame( 'site-kit', $candidate['slug'] );
+		$this->assertSame( 'site-kit', $GLOBALS['wp_store_test_api_args']->slug ?? $GLOBALS['wp_store_test_api_args']['slug'] ?? null );
+	}
+
+	/**
+	 * Reject WordPress.org API responses that do not identify the exact installed slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_rejects_slug_mismatch_and_api_errors() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array( 'slug' => 'different-plugin', 'name' => 'Different Plugin' );
+		$this->assertFalse(
+			WP_Store_Sources::wordpress_org_plugin_candidate( 'site-kit/google-site-kit.php', array( 'Name' => 'Site Kit by Google' ), true )
+		);
+		$GLOBALS['wp_store_test_api_response'] = new WP_Error( 'directory_unavailable', 'unavailable' );
+		$this->assertInstanceOf(
+			WP_Error::class,
+			WP_Store_Sources::wordpress_org_plugin_candidate( 'site-kit/google-site-kit.php', array( 'Name' => 'Site Kit by Google' ), true )
+		);
+	}
+
+	/**
 	 * Serve the last known-good repository list when GitHub is rate-limited.
 	 *
 	 * @return void
