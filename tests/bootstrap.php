@@ -112,6 +112,63 @@ function add_submenu_page( $parent, $page_title, $menu_title, $capability, $menu
 }
 
 /**
+ * Minimal WP_Admin_Bar test double.
+ */
+class WP_Store_Test_Admin_Bar {
+	/** @var array<int,array<string,mixed>> Added admin-bar nodes. */
+	public $added = array();
+
+	/**
+	 * Retrieve a test node.
+	 *
+	 * @param string $id Node ID.
+	 * @return object|null
+	 */
+	public function get_node( $id ) {
+		return isset( $GLOBALS['wp_store_test_admin_bar_nodes'][ $id ] ) ? $GLOBALS['wp_store_test_admin_bar_nodes'][ $id ] : null;
+	}
+
+	/**
+	 * Add or replace a test node.
+	 *
+	 * @param array $args Node arguments.
+	 * @return void
+	 */
+	public function add_node( $args ) {
+		$this->added[] = $args;
+		$GLOBALS['wp_store_test_admin_bar_nodes'][ $args['id'] ] = (object) array_merge(
+			(array) $this->get_node( $args['id'] ),
+			$args
+		);
+	}
+}
+
+/**
+ * Stub the current user's capabilities.
+ *
+ * @param string $capability Capability to check.
+ * @return bool
+ */
+function current_user_can( $capability ) {
+	return ! empty( $GLOBALS['wp_store_test_capabilities'][ $capability ] );
+}
+
+/**
+ * Stub the canonical URL of the registered WP-Store admin page.
+ *
+ * @param string $menu_slug Menu slug.
+ * @param bool   $echo Whether to echo the URL.
+ * @return string
+ */
+function menu_page_url( $menu_slug, $echo = true ) {
+	$url = 'wp-store' === $menu_slug ? 'https://example.test/wp-admin/admin.php?page=wp-store' : '';
+	if ( $echo ) {
+		echo esc_url( $url );
+	}
+	return $url;
+}
+
+/**
  * Read a test option.
  *
  * @param string $key Option key.
