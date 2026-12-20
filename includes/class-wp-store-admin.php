@@ -12,6 +12,13 @@ defined( 'ABSPATH' ) || exit;
  */
 final class WP_Store_Admin {
 	/**
+	 * Registered top-level WP-Store menu slug.
+	 *
+	 * @var string
+	 */
+	const MENU_SLUG = 'wp-store';
+
+	/**
 	 * Register admin hooks.
 	 *
 	 * @return void
@@ -63,6 +70,66 @@ final class WP_Store_Admin {
 	}
 
 	/**
+	 * Register the admin-bar integration on both frontend and backend requests.
+	 *
+	 * This hook is initialized separately from the dashboard-only administration hooks.
+	 *
+	 * @return void
+	 */
+	public static function init_admin_bar() {
+		add_action( 'admin_bar_menu', array( __CLASS__, 'admin_bar_menu' ), 999 );
+	}
+
+	/**
+	 * Route the core Plugins admin-bar item to WP-Store while preserving a native route.
+	 *
+	 * @param WP_Admin_Bar $wp_admin_bar WordPress admin-bar instance.
+	 * @return void
+	 */
+	public static function admin_bar_menu( $wp_admin_bar ) {
+		if ( ! is_object( $wp_admin_bar ) || ! method_exists( $wp_admin_bar, 'get_node' ) || ! method_exists( $wp_admin_bar, 'add_node' ) ) {
+			return;
+		}
+
+		// The WP-Store page requires manage_options; do not redirect users who can only
+		// manage plugins to a screen they are not authorized to open.
+		if ( ! current_user_can( 'activate_plugins' ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$plugins_node = $wp_admin_bar->get_node( 'plugins' );
+		if ( ! is_object( $plugins_node ) ) {
+			return;
+		}
+
+		// Preserve core/third-party node metadata while changing only its destination.
+		$plugins_args         = get_object_vars( $plugins_node );
+		$plugins_args['href'] = self::page_url();
+		$wp_admin_bar->add_node( $plugins_args );
+
+		// Keep the native screen deliberately reachable without redirecting plugins.php.
+		if ( ! $wp_admin_bar->get_node( 'wp-store-native-plugins' ) ) {
+			$wp_admin_bar->add_node(
+				array(
+					'parent' => isset( $plugins_node->parent ) && '' !== $plugins_node->parent ? $plugins_node->parent : 'site-name',
+					'id'     => 'wp-store-native-plugins',
+					'title'  => __( 'Natywne wtyczki', 'wp-store' ),
+					'href'   => admin_url( 'plugins.php' ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Build the canonical URL for the registered WP-Store admin page.
+	 *
+	 * @return string
+	 */
+	private static function page_url() {
+		return add_query_arg( array( 'page' => self::MENU_SLUG ), admin_url( 'admin.php' ) );
+	}
+
+	/**
 	 * Replace the native Plugins menu with WP Store.
 	 *
 	 * @return void
@@ -74,7 +141,7 @@ final class WP_Store_Admin {
 			__( 'Wtyczki', 'wp-store' ),
 			__( 'Wtyczki', 'wp-store' ),
 			'manage_options',
-			'wp-store',
+			self::MENU_SLUG,
 			array( __CLASS__, 'page' ),
 			'dashicons-admin-plugins',
 			65

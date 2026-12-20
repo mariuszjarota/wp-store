@@ -29,6 +29,7 @@ add_action(
 		WP_Store_Updater::init();
 		WP_Store_Installer::init();
 		WP_Store_Catalog::init();
+		WP_Store_Admin::init_admin_bar();
 		if ( is_admin() ) {
 			WP_Store_Admin::init();
 		}

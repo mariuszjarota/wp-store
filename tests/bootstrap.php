@@ -64,9 +64,24 @@ function get_plugins() {
  * @param string $hook Hook name.
  * @return bool
  */
-function add_action( $hook ) {
-	unset( $hook );
+function add_action( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {
+	$GLOBALS['wp_store_test_actions'][] = array( $hook, $callback, $priority, $accepted_args );
 	return true;
+}
+
+if ( ! function_exists( 'current_user_can' ) ) {
+	/**
+	 * Test capability check with an overridable per-test capability map.
+	 *
+	 * @param string $capability Capability to check.
+	 * @return bool
+	 */
+	function current_user_can( $capability ) {
+		$capabilities = isset( $GLOBALS['wp_store_test_capabilities'] ) && is_array( $GLOBALS['wp_store_test_capabilities'] )
+			? $GLOBALS['wp_store_test_capabilities']
+			: array( 'activate_plugins' => true, 'manage_options' => true );
+		return ! empty( $capabilities[ $capability ] );
+	}
 }
 
 /**
