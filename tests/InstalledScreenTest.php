@@ -123,4 +123,48 @@ final class WP_Store_Installed_Screen_Test extends TestCase {
 		$this->assertStringContainsString( 'tab=installed', $this->output );
 		$this->assertMatchesRegularExpression( '/href="[^"]*kind=themes"[^>]*>Wszystkie/', $this->output );
 	}
+	/**
+	 * WordPress.org and GitHub assignments are excluded from the global unassigned warning.
+	 *
+	 * @return void
+	 */
+	public function test_unassigned_warning_counts_only_plugins_without_a_valid_source(): void {
+		$github_source = WP_Store_Sources::add( 'ExampleOrg' );
+		$GLOBALS['wp_store_test_options']['wp_store_blocked_plugins'] = array();
+		$GLOBALS['wp_store_test_options']['wp_store_manifest']        = array(
+			'plugin:google-site-kit' => array(
+				'type'           => 'plugin',
+				'slug'           => 'google-site-kit',
+				'plugin_file'    => 'google-site-kit/google-site-kit.php',
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/google-site-kit',
+			),
+			'plugin:wordpress-seo'   => array(
+				'type'           => 'plugin',
+				'slug'           => 'wordpress-seo',
+				'plugin_file'    => 'wordpress-seo/wp-seo.php',
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/wordpress-seo',
+			),
+			'plugin:github-plugin'   => array(
+				'type'           => 'plugin',
+				'slug'           => 'github-plugin',
+				'plugin_file'    => 'github-plugin/github-plugin.php',
+				'source_id'      => $github_source['id'],
+				'repo_full_name' => 'ExampleOrg/github-plugin',
+			),
+		);
+		$plugins = array(
+			'google-site-kit/google-site-kit.php' => array( 'Name' => 'Site Kit by Google' ),
+			'wordpress-seo/wp-seo.php'            => array( 'Name' => 'Yoast SEO' ),
+			'github-plugin/github-plugin.php'     => array( 'Name' => 'GitHub Plugin' ),
+			'custom-plugin/custom-plugin.php'     => array( 'Name' => 'Custom Plugin' ),
+		);
+		$unassigned = $this->call( 'unassigned_resources', array( $plugins, array(), 'wp-store/wp-store.php' ) );
+		$this->assertCount( 1, $unassigned );
+		$this->assertSame( 'custom-plugin/custom-plugin.php', $unassigned[0]['file'] );
+		$this->call( 'render_unassigned_notice', array( $unassigned ) );
+		$this->assertStringContainsString( 'Liczba wtyczek bez przypisanego źródła: 1', $this->output );
+	}
+
 }
