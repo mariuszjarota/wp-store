@@ -2002,7 +2002,13 @@ final class WP_Store_Views {
 		if ( empty( $current ) && 'plugin' === $type && current_user_can( 'manage_options' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			if ( 0 === validate_file( $file ) && file_exists( WP_PLUGIN_DIR . '/' . $file ) ) {
-				$candidates = WP_Store_Sources::plugin_candidates( $file, get_plugin_data( WP_PLUGIN_DIR . '/' . $file, false, false ) );
+				$plugin_data   = get_plugin_data( WP_PLUGIN_DIR . '/' . $file, false, false );
+				$candidates    = WP_Store_Sources::plugin_candidates( $file, $plugin_data );
+				$plugin_slug   = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
+				$org_candidate = WP_Store_Sources::wordpress_org_plugin_candidate( $plugin_slug );
+				if ( is_array( $org_candidate ) ) {
+					$candidates[] = $org_candidate;
+				}
 			}
 		} elseif ( 'theme' === $type && current_user_can( 'manage_options' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/theme.php';
@@ -2070,7 +2076,7 @@ final class WP_Store_Views {
 			wp_nonce_field( 'wp_store_pin_source' );
 			echo '<select name="target" required>' . $options . '</select><button type="submit" class="wps-btn wps-btn--soft">' . esc_html( $button_label ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped when built above.
 		} elseif ( 'plugin' === $type && empty( $current ) && current_user_can( 'manage_options' ) ) {
-			echo '<p class="wps-menu-item">' . esc_html__( 'Nie znaleziono pasującego repozytorium GitHub.', 'wp-store' ) . '</p>';
+			echo '<p class="wps-menu-item">' . esc_html__( 'Nie znaleziono automatycznie pasującego źródła aktualizacji. Możesz wybrać WordPress.org lub wykryte repozytorium GitHub.', 'wp-store' ) . '</p>';
 			$discover_action = 'plugin' === $type ? 'wp_store_discover_plugin' : 'wp_store_discover_theme';
 			$discover_field  = 'plugin' === $type ? 'plugin_file' : 'stylesheet';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( $discover_action ) . '"><input type="hidden" name="' . esc_attr( $discover_field ) . '" value="' . esc_attr( $file ) . '">';
