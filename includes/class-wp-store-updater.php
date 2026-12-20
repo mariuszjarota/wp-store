@@ -581,7 +581,8 @@ final class WP_Store_Updater {
 			if ( empty( $mapping['plugin_file'] ) || ! isset( $transient->checked[ $mapping['plugin_file'] ] ) ) {
 				continue;
 			}
-			if ( 'plugin' !== $mapping['type'] ) {
+			if ( 'plugin' !== $mapping['type'] || 'wordpress.org' === $mapping['source_id'] ) {
+				// WordPress Core owns the native WordPress.org update transient and package.
 				continue;
 			}
 			$offer = self::offer( $mapping, $allow_network );
@@ -628,7 +629,7 @@ final class WP_Store_Updater {
 			$transient->response = array();
 		}
 		foreach ( self::watched() as $mapping ) {
-			if ( 'theme' !== $mapping['type'] || empty( $mapping['stylesheet'] ) || ! isset( $transient->checked[ $mapping['stylesheet'] ] ) ) {
+			if ( 'theme' !== $mapping['type'] || 'wordpress.org' === $mapping['source_id'] || empty( $mapping['stylesheet'] ) || ! isset( $transient->checked[ $mapping['stylesheet'] ] ) ) {
 				continue;
 			}
 			$offer = self::offer( $mapping, $allow_network );
