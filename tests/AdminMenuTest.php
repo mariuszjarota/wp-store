@@ -75,7 +75,7 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_admin_bar_plugins_node_uses_registered_store_page_and_keeps_native_route(): void {
+	public function test_admin_bar_plugins_node_uses_registered_store_page_and_removes_native_route(): void {
 		$admin_bar = new class() {
 			/**
 			 * Captured admin-bar nodes.
@@ -138,6 +138,7 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 		$this->assertSame( 'https://example.test/wp-admin/admin.php?page=wp-store', $admin_bar->get_node( 'plugins' )->href );
 		$this->assertSame( 'Plugins', $admin_bar->get_node( 'plugins' )->title );
 		$this->assertSame( array( 'class' => 'original-core-node' ), $admin_bar->get_node( 'plugins' )->meta );
+		$this->assertCount( 1, $admin_bar->nodes, 'only the WP-Store-routed Plugins node remains in the site menu' );
 		$this->assertFalse( $admin_bar->get_node( 'wp-store-native-plugins' ) );
 	}
 
