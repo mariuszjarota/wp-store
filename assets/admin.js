@@ -1251,7 +1251,7 @@
 	 * @return {HTMLElement|null} Next focusable control.
 	 */
 	function nextFocusableAfterMenu(menu, popup) {
-		var items = $( menuFocusableSelector, document );
+		var items = $$( menuFocusableSelector, document );
 		var index = items.findIndex( function (item) {
 			return menu.contains( item );
 		} );
@@ -1283,7 +1283,7 @@
 			}
 			var popup     = menuPopup( menu );
 			var summary   = menu.querySelector( 'summary' );
-			var focusable = popup ? $( menuFocusableSelector, popup ).filter( function (item) {
+			var focusable = popup ? $$( menuFocusableSelector, popup ).filter( function (item) {
 				return ! item.disabled && ! item.hidden && 'true' !== item.getAttribute( 'aria-hidden' );
 			} ) : [];
 			if (e.target === summary && ! e.shiftKey && focusable.length) {
