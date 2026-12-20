@@ -1258,7 +1258,8 @@
 		if (index < 0) {
 			return null;
 		}
-		for (var i = index + 1; i < items.length; i++) {
+		var itemCount = items.length;
+		for (var i = index + 1; i < itemCount; i++) {
 			var item = items[i];
 			if ( ! menu.contains( item ) && ! popup.contains( item ) && ! item.disabled && ! item.hidden && 'true' !== item.getAttribute( 'aria-hidden' )) {
 				return item;
