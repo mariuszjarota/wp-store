@@ -2001,7 +2001,17 @@ final class WP_Store_Sources {
 					}
 				}
 			}
-			return false;
+			// Offer the exact installed directory slug as a manual choice. The POST
+			// handler always performs a fresh authoritative API lookup before saving.
+			return array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/' . $slug,
+				'full'           => 'wordpress.org/' . $slug,
+				'repo'           => $slug,
+				'slug'           => $slug,
+				'label'          => 'WordPress.org',
+				'manual_assignment' => true,
+			);
 		}
 		$result = plugins_api(
 			'plugin_information',
