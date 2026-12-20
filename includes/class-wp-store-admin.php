@@ -1389,8 +1389,8 @@ final class WP_Store_Admin {
 				if ( is_wp_error( $selected_repository ) ) {
 					self::go( 'installed', '', $selected_repository->get_error_message() );
 				}
-				$expected_slug = sanitize_title( preg_replace( '#^wordpress\.org/#i', '', $repo ) );
-				if ( ! is_array( $selected_repository ) || $selected_repository['slug'] !== $expected_slug ) {
+				$expected_slug = sanitize_title( (string) preg_replace( '#^wordpress\.org/#i', '', $repo ) );
+				if ( ! is_array( $selected_repository ) || empty( $selected_repository['slug'] ) || $selected_repository['slug'] !== $expected_slug ) {
 					self::go( 'installed', '', __( 'Nie udało się potwierdzić tej wtyczki w katalogu WordPress.org. Źródło nie zostało zmienione.', 'wp-store' ) );
 				}
 			} else {
