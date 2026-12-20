@@ -8,6 +8,7 @@
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/wp-core-stubs.php';
+require_once __DIR__ . '/wp-admin/includes/plugin.php';
 
 /**
  * Catalog identity must use canonical repository and verified plugin identity.
