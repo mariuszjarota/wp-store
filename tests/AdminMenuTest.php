@@ -112,4 +112,69 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 
 		$this->assertCount( 1, $GLOBALS['wp_store_test_admin_menu']['added'] );
 	}
+	/**
+	 * Site-name Plugins entry points to the registered WP-Store page for administrators.
+	 *
+	 * @return void
+	 */
+	public function test_site_name_plugins_admin_bar_link_uses_registered_wp_store_url(): void {
+		$GLOBALS['wp_store_test_capabilities'] = array( 'manage_options' => true );
+		$GLOBALS['wp_store_test_admin_bar_nodes'] = array(
+			'plugins' => (object) array(
+				'id'     => 'plugins',
+				'parent' => 'site-name',
+				'href'   => 'https://example.test/wp-admin/plugins.php',
+				'title'  => 'Wtyczki',
+			),
+		);
+		$admin_bar = new WP_Store_Test_Admin_Bar();
+		WP_Store_Admin::admin_bar_plugins_link( $admin_bar );
+
+		$this->assertCount( 1, $admin_bar->added );
+		$this->assertSame( 'plugins', $admin_bar->added[0]['id'] );
+		$this->assertSame( 'site-name', $admin_bar->added[0]['parent'] );
+		$this->assertSame( 'https://example.test/wp-admin/admin.php?page=wp-store', $admin_bar->added[0]['href'] );
+	}
+
+	/**
+	 * Users without the WP-Store page capability retain the native Plugins URL.
+	 *
+	 * @return void
+	 */
+	public function test_site_name_plugins_admin_bar_link_keeps_native_url_without_capability(): void {
+		$GLOBALS['wp_store_test_capabilities'] = array( 'manage_options' => false );
+		$GLOBALS['wp_store_test_admin_bar_nodes'] = array(
+			'plugins' => (object) array(
+				'id'     => 'plugins',
+				'parent' => 'site-name',
+				'href'   => 'https://example.test/wp-admin/plugins.php',
+			),
+		);
+		$admin_bar = new WP_Store_Test_Admin_Bar();
+		WP_Store_Admin::admin_bar_plugins_link( $admin_bar );
+
+		$this->assertSame( array(), $admin_bar->added );
+		$this->assertSame( 'https://example.test/wp-admin/plugins.php', $GLOBALS['wp_store_test_admin_bar_nodes']['plugins']->href );
+	}
+
+	/**
+	 * Do not change unrelated Plugins admin-bar nodes.
+	 *
+	 * @return void
+	 */
+	public function test_site_name_plugins_admin_bar_link_does_not_change_other_nodes(): void {
+		$GLOBALS['wp_store_test_capabilities'] = array( 'manage_options' => true );
+		$GLOBALS['wp_store_test_admin_bar_nodes'] = array(
+			'plugins' => (object) array(
+				'id'     => 'plugins',
+				'parent' => 'some-other-parent',
+				'href'   => 'https://example.test/wp-admin/plugins.php',
+			),
+		);
+		$admin_bar = new WP_Store_Test_Admin_Bar();
+		WP_Store_Admin::admin_bar_plugins_link( $admin_bar );
+
+		$this->assertSame( array(), $admin_bar->added );
+	}
+
 }
