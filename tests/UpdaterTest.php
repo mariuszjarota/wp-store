@@ -899,4 +899,60 @@ final class WP_Store_Updater_Test extends TestCase {
 		$this->assertSame( true, $result->response['wp-security/wp-security.php']->_wp_store_source );
 		$this->assertSame( 'repo-main.php', WP_Store_Manifest::by_file( 'wp-security/wp-security.php' )['repository_plugin_file'] );
 	}
+	/**
+	 * Keep native WordPress.org plugin offers when an explicit WordPress.org mapping exists.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_mapping_preserves_native_update_offer() {
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/site-kit',
+				'type'           => 'plugin',
+				'slug'           => 'site-kit',
+				'plugin_file'    => 'site-kit/google-site-kit.php',
+			)
+		);
+		$offer = (object) array(
+			'slug'        => 'site-kit',
+			'plugin'      => 'site-kit/google-site-kit.php',
+			'new_version' => '2.0.0',
+			'package'     => 'https://downloads.wordpress.org/plugin/site-kit.2.0.0.zip',
+		);
+		$transient = (object) array(
+			'checked'  => array( 'site-kit/google-site-kit.php' => '1.0.0' ),
+			'response' => array( 'site-kit/google-site-kit.php' => $offer ),
+		);
+		$result = WP_Store_Updater::plugins( $transient );
+		$this->assertSame( $offer, $result->response['site-kit/google-site-kit.php'] );
+	}
+
+	/**
+	 * Keep native WordPress.org theme offers when an explicit WordPress.org mapping exists.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_theme_mapping_preserves_native_update_offer() {
+		WP_Store_Manifest::put(
+			array(
+				'source_id'      => 'wordpress.org',
+				'repo_full_name' => 'wordpress.org/twentytwentyfive',
+				'type'           => 'theme',
+				'slug'           => 'twentytwentyfive',
+				'stylesheet'     => 'twentytwentyfive',
+			)
+		);
+		$offer = array(
+			'theme'       => 'twentytwentyfive',
+			'new_version' => '2.0.0',
+			'package'     => 'https://downloads.wordpress.org/theme/twentytwentyfive.2.0.0.zip',
+		);
+		$transient = (object) array(
+			'checked'  => array( 'twentytwentyfive' => '1.0.0' ),
+			'response' => array( 'twentytwentyfive' => $offer ),
+		);
+		$result = WP_Store_Updater::themes( $transient );
+		$this->assertSame( $offer, $result->response['twentytwentyfive'] );
+	}
 }
