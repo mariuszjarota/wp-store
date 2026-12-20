@@ -817,4 +817,86 @@ final class WP_Store_Catalog_Installed_Identity_Test extends TestCase {
 		$this->assertStringContainsString( 'WordPress.org', $html );
 	}
 
+	/**
+	 * A verified WordPress.org assignment persists canonical provider ownership.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_assignment_persists_the_canonical_mapping() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'site-kit-by-google',
+			'name' => 'Site Kit by Google',
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate( 'site-kit-by-google', true );
+		$this->assertIsArray( $candidate );
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => $candidate['source_id'],
+					'repo_full_name' => $candidate['repo_full_name'],
+					'type'           => 'plugin',
+					'slug'           => $candidate['slug'],
+					'plugin_file'    => 'site-kit-by-google/google-site-kit.php',
+					'source_pinned'  => true,
+				)
+			)
+		);
+		$mapping = WP_Store_Manifest::by_file( 'site-kit-by-google/google-site-kit.php' );
+
+		$this->assertSame( 'wordpress.org', $mapping['source_id'] );
+		$this->assertSame( 'wordpress.org/site-kit-by-google', $mapping['repo_full_name'] );
+		$this->assertSame( 'site-kit-by-google', $mapping['slug'] );
+	}
+
+	/**
+	 * A WordPress.org assignment is not offered when the API confirms another slug.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_slug_mismatch_does_not_create_a_candidate() {
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'not-site-kit',
+			'name' => 'Unrelated plugin',
+		);
+		$this->assertFalse( WP_Store_Sources::wordpress_org_plugin_candidate( 'site-kit-by-google', true ) );
+		$this->assertNull( WP_Store_Manifest::by_file( 'site-kit-by-google/google-site-kit.php' ) );
+	}
+
+	/**
+	 * An existing GitHub assignment remains authoritative when the directory has a matching slug.
+	 *
+	 * @return void
+	 */
+	public function test_github_owned_plugin_is_not_relabelled_as_wordpress_org() {
+		$this->assertTrue(
+			WP_Store_Manifest::put(
+				array(
+					'source_id'      => $this->source['id'],
+					'repo_full_name' => 'ExampleOrg/site-kit-by-google',
+					'type'           => 'plugin',
+					'slug'           => 'site-kit-by-google',
+					'plugin_file'    => 'site-kit-by-google/google-site-kit.php',
+				)
+			)
+		);
+		$GLOBALS['wp_store_test_api_response'] = (object) array(
+			'slug' => 'site-kit-by-google',
+			'name' => 'Site Kit by Google',
+		);
+		$menu = new ReflectionMethod( 'WP_Store_Views', 'overflow_menu' );
+		$menu->setAccessible( true );
+		ob_start();
+		$menu->invoke(
+			null,
+			'plugin',
+			'site-kit-by-google/google-site-kit.php',
+			WP_Store_Manifest::by_file( 'site-kit-by-google/google-site-kit.php' ),
+			'site-kit-by-google',
+			false
+		);
+		$html = ob_get_clean();
+
+		$this->assertStringNotContainsString( 'wordpress.org|wordpress.org/site-kit-by-google', $html );
+	}
+
 }
