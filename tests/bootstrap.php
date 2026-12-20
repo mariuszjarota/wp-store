@@ -8,6 +8,7 @@
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- These are deliberate WordPress core API test doubles.
 
 define( 'ABSPATH', __DIR__ . '/' );
+define( 'WP_PLUGIN_DIR', sys_get_temp_dir() . '/wp-store-test-plugins' );
 define( 'WP_STORE_ENCRYPTION_KEY', 'wp-store-phpunit-test-encryption-key' );
 define( 'WP_STORE_DIR', dirname( __DIR__ ) . '/' );
 define( 'WP_STORE_URL', 'https://example.test/wp-store/' );
