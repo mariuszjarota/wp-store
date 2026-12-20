@@ -49,6 +49,28 @@ final class WP_Store_Sources_Test extends TestCase {
 	}
 
 
+
+	/**
+	 * Detect an official plugin from WordPress Core's exact no-update transient entry.
+	 *
+	 * @return void
+	 */
+	public function test_wordpress_org_plugin_candidate_detects_core_update_transient_slug() {
+		$GLOBALS['wp_store_test_site_transients']['update_plugins'] = (object) array(
+			'response' => array(),
+			'no_update' => array(
+				'google-site-kit/google-site-kit.php' => (object) array( 'slug' => 'google-site-kit' ),
+			),
+		);
+		$candidate = WP_Store_Sources::wordpress_org_plugin_candidate(
+			'google-site-kit/google-site-kit.php',
+			array( 'Name' => 'Site Kit by Google' )
+		);
+		$this->assertIsArray( $candidate );
+		$this->assertSame( 'wordpress.org/google-site-kit', $candidate['repo_full_name'] );
+		$this->assertSame( 'wordpress.org/google-site-kit', $candidate['full'] );
+	}
+
 	/**
 	 * Resolve Yoast SEO through its canonical WordPress.org directory slug.
 	 *
