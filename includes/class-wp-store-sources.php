@@ -1977,8 +1977,12 @@ final class WP_Store_Sources {
 			return false;
 		}
 		$directory = dirname( $plugin_file );
-		$slug      = '' !== trim( (string) $requested_slug )
-			? sanitize_title( preg_replace( '#^wordpress\.org/#i', '', trim( (string) $requested_slug ) ) )
+		$requested_slug = preg_replace( '#^wordpress\.org/#i', '', trim( (string) $requested_slug ) );
+		if ( '' !== $requested_slug && ( strlen( $requested_slug ) > 191 || ! preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $requested_slug ) ) ) {
+			return false;
+		}
+		$slug = '' !== $requested_slug
+			? $requested_slug
 			: ( '.' === $directory ? sanitize_title( basename( $plugin_file, '.php' ) ) : sanitize_title( $directory ) );
 		if ( '' === $slug || ! function_exists( 'plugins_api' ) ) {
 			return false;
