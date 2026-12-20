@@ -1966,6 +1966,12 @@ final class WP_Store_Sources {
 	 */
 	public static function wordpress_org_plugin_candidate( $plugin_file, $plugin_data, $refresh = false ) {
 		$plugin_file = ltrim( (string) $plugin_file, '/' );
+		if ( ! function_exists( 'plugins_api' ) && defined( 'ABSPATH' ) ) {
+			$plugin_install_file = ABSPATH . 'wp-admin/includes/plugin-install.php';
+			if ( is_file( $plugin_install_file ) ) {
+				require_once $plugin_install_file;
+			}
+		}
 		if ( '' === $plugin_file || 0 !== validate_file( $plugin_file ) ) {
 			return false;
 		}
