@@ -81,7 +81,7 @@ final class WP_Store_Admin {
 	}
 
 	/**
-	 * Route the core Plugins admin-bar item to WP-Store while preserving a native route.
+	 * Route the core Plugins admin-bar item to WP-Store and remove the redundant native route.
 	 *
 	 * @param WP_Admin_Bar $wp_admin_bar WordPress admin-bar instance.
 	 * @return void
@@ -89,6 +89,11 @@ final class WP_Store_Admin {
 	public static function admin_bar_menu( $wp_admin_bar ) {
 		if ( ! is_object( $wp_admin_bar ) || ! method_exists( $wp_admin_bar, 'get_node' ) || ! method_exists( $wp_admin_bar, 'add_node' ) ) {
 			return;
+		}
+
+		// Remove the legacy node if another callback or an earlier invocation added it.
+		if ( method_exists( $wp_admin_bar, 'remove_node' ) ) {
+			$wp_admin_bar->remove_node( 'wp-store-native-plugins' );
 		}
 
 		// The WP-Store page requires manage_options; do not redirect users who can only
@@ -106,18 +111,6 @@ final class WP_Store_Admin {
 		$plugins_args         = get_object_vars( $plugins_node );
 		$plugins_args['href'] = self::page_url();
 		$wp_admin_bar->add_node( $plugins_args );
-
-		// Keep the native screen deliberately reachable without redirecting plugins.php.
-		if ( ! $wp_admin_bar->get_node( 'wp-store-native-plugins' ) ) {
-			$wp_admin_bar->add_node(
-				array(
-					'parent' => isset( $plugins_node->parent ) && '' !== $plugins_node->parent ? $plugins_node->parent : 'site-name',
-					'id'     => 'wp-store-native-plugins',
-					'title'  => __( 'Natywne wtyczki', 'wp-store' ),
-					'href'   => admin_url( 'plugins.php' ),
-				)
-			);
-		}
 	}
 
 	/**

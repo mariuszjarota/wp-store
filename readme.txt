@@ -4,7 +4,7 @@ Tags: plugin-installer, plugin-updates, theme-installer, github
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.3
+Stable tag: 2.0.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,9 @@ No. WordPress Core updates continue to use the official WordPress update channel
 Releases and clean installable ZIP packages are published at https://github.com/mariuszjarota/wp-store/releases.
 
 == Changelog ==
+
+= 2.0.4 =
+* Remove the redundant native Plugins item from the site-name admin-bar dropdown; keep the primary Plugins entry routed to WP Store.
 
 = 2.0.2 =
 * Route the WordPress admin-bar Plugins link to WP Store on frontend and dashboard requests.

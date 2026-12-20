@@ -1,4 +1,4 @@
-<!-- WP_STORE_VERSION=2.0.3 -->
+<!-- WP_STORE_VERSION=2.0.4 -->
 <div align="center">
 
 <img src="assets/logo.svg" alt="WP Store logo" width="220">
@@ -20,6 +20,10 @@
 </div>
 
 WP Store combines WordPress.org discovery with GitHub-hosted plugin and theme packages. It records source ownership for installed resources and supplies source-aware updates through WordPress' native upgrader.
+
+## What's new in 2.0.4
+
+- Remove the redundant native Plugins item from the site-name admin-bar dropdown while keeping the main Plugins entry routed to WP-Store.
 
 ## What's new in 2.0.0
 

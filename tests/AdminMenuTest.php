@@ -71,11 +71,11 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 	}
 
 	/**
-	 * Route the core Plugins node to WP-Store and retain an explicit native route.
+	 * Route the core Plugins node to WP-Store and remove the redundant native route.
 	 *
 	 * @return void
 	 */
-	public function test_admin_bar_plugins_node_uses_registered_store_page_and_keeps_native_route(): void {
+	public function test_admin_bar_plugins_node_uses_registered_store_page_and_removes_native_route(): void {
 		$admin_bar = new class() {
 			/**
 			 * Captured admin-bar nodes.
@@ -103,7 +103,25 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 			public function add_node( $args ) {
 				$this->nodes[ $args['id'] ] = (object) $args;
 			}
+
+			/**
+			 * Remove a node by ID.
+			 *
+			 * @param string $id Node ID.
+			 * @return void
+			 */
+			public function remove_node( $id ) {
+				unset( $this->nodes[ $id ] );
+			}
 		};
+		$admin_bar->add_node(
+			array(
+				'parent' => 'site-name',
+				'id'     => 'wp-store-native-plugins',
+				'title'  => 'Natywne wtyczki',
+				'href'   => 'https://example.test/wp-admin/plugins.php',
+			)
+		);
 		$admin_bar->add_node(
 			array(
 				'parent' => 'site-name',
@@ -120,8 +138,12 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 		$this->assertSame( 'https://example.test/wp-admin/admin.php?page=wp-store', $admin_bar->get_node( 'plugins' )->href );
 		$this->assertSame( 'Plugins', $admin_bar->get_node( 'plugins' )->title );
 		$this->assertSame( array( 'class' => 'original-core-node' ), $admin_bar->get_node( 'plugins' )->meta );
-		$this->assertSame( 'https://example.test/wp-admin/plugins.php', $admin_bar->get_node( 'wp-store-native-plugins' )->href );
-		$this->assertSame( 'site-name', $admin_bar->get_node( 'wp-store-native-plugins' )->parent );
+		$this->assertCount(
+			1,
+			$admin_bar->nodes,
+			'only the WP-Store-routed Plugins node remains in the site menu'
+		);
+		$this->assertFalse( $admin_bar->get_node( 'wp-store-native-plugins' ) );
 	}
 
 	/**
@@ -158,7 +180,25 @@ final class WP_Store_Admin_Menu_Test extends TestCase {
 			public function add_node( $args ) {
 				$this->nodes[ $args['id'] ] = (object) $args;
 			}
+
+			/**
+			 * Remove a node by ID.
+			 *
+			 * @param string $id Node ID.
+			 * @return void
+			 */
+			public function remove_node( $id ) {
+				unset( $this->nodes[ $id ] );
+			}
 		};
+		$admin_bar->add_node(
+			array(
+				'parent' => 'site-name',
+				'id'     => 'wp-store-native-plugins',
+				'title'  => 'Natywne wtyczki',
+				'href'   => 'https://example.test/wp-admin/plugins.php',
+			)
+		);
 		$admin_bar->add_node(
 			array(
 				'parent' => 'site-name',
