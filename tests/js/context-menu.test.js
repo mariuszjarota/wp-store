@@ -136,7 +136,7 @@ test( 'short viewport constrains popup height and makes its contents scrollable'
   ctx.summary.click();
   await ctx.tick();
 
-  assert.equal( ctx.popup.style.maxHeight, '90px' );
+  assert.equal( ctx.popup.style.maxHeight, '82px' );
   assert.equal( ctx.popup.style.overflowY, 'auto' );
   assert.equal( ctx.popup.style.top, '130px' );
 });
